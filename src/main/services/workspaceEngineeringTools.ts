@@ -22,7 +22,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { lstat, readFile, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, readdir, readFile, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const MAX_PATCH_FILE_BYTES = 1024 * 1024;
@@ -145,6 +145,120 @@ export function killProcessTree(child: ChildProcess): void {
   }
 }
 
+function compileGlobMatcher(glob: string): RegExp {
+  const normalized = glob.replace(/\\/g, "/").replace(/^\.\//, "");
+  let rx = "^";
+  for (let i = 0; i < normalized.length; i += 1) {
+    const ch = normalized[i];
+    if (ch === "*" && normalized[i + 1] === "*") {
+      if (normalized[i + 2] === "/") {
+        rx += "(?:.*/)?";
+        i += 2;
+      } else {
+        rx += ".*";
+        i += 1;
+      }
+    } else if (ch === "*") {
+      rx += "[^/]*";
+    } else if (ch === "?") {
+      rx += "[^/]";
+    } else if (/[.+^${}()|[\]\\]/.test(ch)) {
+      rx += "\\" + ch;
+    } else {
+      rx += ch;
+    }
+  }
+  rx += "$";
+  return new RegExp(rx, process.platform === "win32" ? "i" : "");
+}
+
+async function workspaceGrepNodeFallback(
+  rootReal: string,
+  pattern: string,
+  opts: { glob?: string; maxMatches: number; signal?: AbortSignal }
+): Promise<{ matches: string[]; truncated: boolean }> {
+  let regex: RegExp;
+  try {
+    regex = new RegExp(pattern);
+  } catch {
+    const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    regex = new RegExp(escaped);
+  }
+  const globRx = opts.glob ? compileGlobMatcher(opts.glob) : null;
+  const maxMatches = opts.maxMatches;
+  const maxFiles = 4000;
+  const maxFileBytes = 1024 * 1024;
+  const maxPerFile = 20;
+  const deadline = Date.now() + 8_000;
+  const matches: string[] = [];
+  let truncated = false;
+  let scannedFiles = 0;
+  const queue: string[] = [""];
+
+  while (queue.length > 0 && scannedFiles < maxFiles) {
+    if (opts.signal?.aborted) throw new Error("ABORTED: grep 已取消");
+    if (Date.now() > deadline) {
+      truncated = true;
+      break;
+    }
+    const relDir = queue.shift()!;
+    const absDir = relDir ? join(rootReal, relDir) : rootReal;
+    let entries;
+    try {
+      entries = await readdir(absDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const entry of entries) {
+      if (opts.signal?.aborted) throw new Error("ABORTED: grep 已取消");
+      if (entry.isSymbolicLink()) continue;
+      const rel = relDir ? `${relDir}/${entry.name}` : entry.name;
+      if (isSensitiveRelPath(rel)) continue;
+      const absPath = join(absDir, entry.name);
+      if (entry.isDirectory()) {
+        queue.push(rel);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      if (globRx && !globRx.test(rel) && !globRx.test(entry.name)) continue;
+      scannedFiles += 1;
+      if (scannedFiles > maxFiles) {
+        truncated = true;
+        break;
+      }
+      let st;
+      try {
+        st = await lstat(absPath);
+      } catch {
+        continue;
+      }
+      if (!st.isFile() || st.isSymbolicLink() || st.size > maxFileBytes) continue;
+      let buf: Buffer;
+      try {
+        buf = await readFile(absPath);
+      } catch {
+        continue;
+      }
+      if (buf.includes(0)) continue;
+      const lines = buf.toString("utf8").split(/\r?\n/);
+      let fileHits = 0;
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (!regex.test(line)) continue;
+        if (matches.length >= maxMatches) {
+          truncated = true;
+          return { matches, truncated };
+        }
+        matches.push(`./${rel}:${i + 1}:${line}`);
+        fileHits += 1;
+        if (fileHits >= maxPerFile) break;
+      }
+    }
+  }
+  return { matches, truncated };
+}
+
 export async function workspaceGrep(
   rootPath: string,
   pattern: string,
@@ -165,9 +279,15 @@ export async function workspaceGrep(
     }
   }
   const rootReal = await resolveWorkspaceRoot(rootPath);
-  const rgPath = resolveExecutableOnPath("rg");
-  if (!rgPath) throw new Error("workspace_grep 不可用：本机未找到 ripgrep (rg)");
   const maxMatches = Math.min(Math.max(opts.maxMatches ?? 80, 1), 200);
+  const rgPath = resolveExecutableOnPath("rg");
+  if (!rgPath) {
+    return workspaceGrepNodeFallback(rootReal, pattern, {
+      glob: opts.glob,
+      maxMatches,
+      signal: opts.signal,
+    });
+  }
   const args = [
     "--no-config",
     "--line-number",

@@ -67,6 +67,8 @@ class Stage5Services {
   #scheduler;
   #hud = null;
   #im;
+  #acpReview = null;
+  #imTransport = null;
   #accelerator;
   #killSwitchRegistered = false;
   #maintenance = false;
@@ -109,7 +111,9 @@ class Stage5Services {
       onHudUpdate: (state) => this.#applyHudState(state),
     });
 
-    this.#im = new ImRemoteBridge();
+    this.#acpReview = typeof deps.acpReview === "function" ? deps.acpReview : null;
+    this.#imTransport = deps.imTransport ?? null;
+    this.#im = new ImRemoteBridge(this.#imTransport ? { transport: this.#imTransport } : undefined);
 
     if (this.#electron?.BrowserWindow && this.#electron?.screen && deps.paths?.hudHtml && deps.paths?.hudPreload) {
       this.#hud = new HudOverlayManager({
@@ -195,8 +199,8 @@ class Stage5Services {
       runner: this.#runner,
       guiEngine: this.#guiEngine,
       repositoryReady: () => this.#stage4.repositoryCapability().ok,
-      acpReview: null,
-      acpReady: () => false,
+      acpReview: this.#acpReview,
+      acpReady: () => Boolean(this.#acpReview),
     });
     if (this.#flag("windowsGuiAutomation")) this.#registerKillSwitch();
     if (this.#flag("workflowScheduler")) {
@@ -328,6 +332,8 @@ class Stage5Services {
     const imStatus = getImBridgeStatus({
       imRemoteBridge: this.#flag("imRemoteBridge"),
       workflowScheduler: this.#flag("workflowScheduler"),
+      transportWired: Boolean(this.#imTransport),
+      configured: this.#im.isConfigured(),
     });
     return {
       enabled: this.#flag("workstationStudio"),
@@ -354,7 +360,7 @@ class Stage5Services {
             ? (this.#hud ? "" : "HUD_WINDOW_UNAVAILABLE")
             : "feature workstationHud is off",
         },
-        im: { available: false, reason: imStatus.reason },
+        im: { available: imStatus.enabled, reason: imStatus.enabled ? "" : imStatus.reason },
       },
       gate,
       tools: toolStatus,
@@ -365,6 +371,8 @@ class Stage5Services {
       lastDiagnostic: this.#lastDiagnostic,
       modelWired: this.#stage4.status().modelWired === true,
       visionWired: this.#guiEngine.hasVisionProvider === true,
+      acpWired: Boolean(this.#acpReview),
+      imWired: Boolean(this.#imTransport),
     };
   }
 
@@ -934,9 +942,38 @@ class Stage5Services {
     }
   }
 
-  // IM skeleton: always refuses, never triggers or replies.
-  async handleImIncoming(message, rawPayload) {
-    return this.#im.handleIncoming(message, rawPayload);
+  // IM bridge entry: fails closed unless imRemoteBridge flag + wired & configured transport.
+  async handleImIncoming(message, rawPayload, meta) {
+    if (!this.#flag("imRemoteBridge") && this.#imTransport) {
+      return { accepted: false, reason: "IM_DISABLED" };
+    }
+    return this.#im.handleIncoming(message, rawPayload, meta);
+  }
+
+  async handleImWebhook(reqInfo) {
+    if (!this.#flag("imRemoteBridge")) {
+      return { status: 503, body: { ok: false, reason: "IM_DISABLED" } };
+    }
+    if (!this.#imTransport || typeof this.#imTransport.handleHttpWebhook !== "function") {
+      return { status: 503, body: { ok: false, reason: "IM_CHANNEL_NOT_WIRED" } };
+    }
+    return this.#imTransport.handleHttpWebhook(reqInfo);
+  }
+
+  async enqueueWorkflowFromIm({ workflowId, argsText }) {
+    if (!this.#flag("imRemoteBridge") || !this.#scheduler.isAutomationReady) {
+      fail("IM_SCHEDULER_DISABLED", "调度器未就绪或 IM 桥未开启");
+    }
+    const workflow = this.#stage4.getWorkflow(String(workflowId));
+    if (!workflow || !workflow.enabled) {
+      fail("IM_WORKFLOW_NOT_FOUND", "工作流不存在或未启用");
+    }
+    const input = typeof argsText === "string" ? argsText.slice(0, 4096) : "";
+    void this.#scheduler.triggerWorkflow(workflow.id, "im", input).catch((err) => {
+      this.#lastDiagnostic = boundedString(err?.message, 200) || "IM_TRIGGER_FAILED";
+      this.#emitState();
+    });
+    return { workflowId: workflow.id, status: "queued" };
   }
 }
 

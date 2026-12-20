@@ -39,6 +39,7 @@ var LocalGatewayServer = class {
 	recentTraffic = [];
 	onTraffic;
 	fetchImpl;
+	imWebhookHandler = null;
 	flags = disabledFeatureFlags();
 	circuitBreaker = new gatewaySecurity.GatewayCircuitBreaker();
 	constructor(db, onTraffic, fetchImpl) {
@@ -60,6 +61,9 @@ var LocalGatewayServer = class {
 	}
 	setFetchImpl(fn) {
 		this.fetchImpl = fn;
+	}
+	setImWebhookHandler(fn) {
+		this.imWebhookHandler = typeof fn === "function" ? fn : null;
 	}
 	getStatus() {
 		return {
@@ -249,6 +253,26 @@ var LocalGatewayServer = class {
 		}
 		if (urlPath === "/mcp" && method === "POST") {
 			await this.handleMcpRpc(req, res, ua);
+			return;
+		}
+		if (method === "POST" && /^\/im\/webhook\/(feishu|wecom|telegram)$/.test(urlPath)) {
+			if (!flags.isEnabled("imRemoteBridge") || !this.imWebhookHandler) {
+				writeJson(res, 503, { ok: false, reason: "IM_DISABLED" });
+				return;
+			}
+			let rawBody = "";
+			try {
+				const buf = await gatewaySecurity.readBoundedBody(req, 64 * 1024);
+				rawBody = buf.toString("utf8");
+			} catch (err) {
+				writeJson(res, 413, { ok: false, reason: err instanceof Error ? err.message : "IM_BODY_TOO_LARGE" });
+				return;
+			}
+			const provider = urlPath.split("/")[3];
+			const parsedUrl = new URL(req.url || urlPath, `http://127.0.0.1:${this.port}`);
+			const query = Object.fromEntries(parsedUrl.searchParams.entries());
+			const result = await this.imWebhookHandler({ provider, headers: req.headers, query, rawBody });
+			writeJson(res, result?.status || 200, result?.body ?? { ok: false });
 			return;
 		}
 		if (method === "POST" && (urlPath === "/v1/chat/completions" || urlPath === "/v1/responses" || urlPath === "/v1/messages")) {

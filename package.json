@@ -1,7 +1,7 @@
 {
   "name": "patter",
-  "version": "5.5.0",
-  "description": "Patter（淅语）5.5 — 灵境中枢驾驶舱、双档位推理控台、可视化任务看板、中转站额度池与多智能体生态工作台",
+  "version": "5.6.0",
+  "description": "Patter（淅语）5.6 — 云端直连多智能体工作站、双档位推理控台、可视化任务看板、中转站额度池与苏州生态工作台",
   "main": "./out/main/index.js",
   "author": "Patter",
   "license": "MIT",
@@ -14,14 +14,15 @@
     "build:core": "node tools/build-stage12.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:stage12": "node tools/verify-stage12.js",
-    "predist:win": "npm run build:core && npm run verify",
-    "prepack:win": "npm run build:core && npm run verify",
+    "predist:win": "npm run build:core && npm run build:renderer-v55 && npm run verify",
+    "prepack:win": "npm run build:core && npm run build:renderer-v55 && npm run verify",
     "verify:stage3": "node tools/verify-stage3.js",
     "verify:stage4": "node tools/verify-stage4.js",
     "verify:stage5": "node --test tools/verify-stage5.js",
     "build:renderer-stage5": "node tools/build-renderer-v55.js",
     "build:renderer-v55": "node tools/build-renderer-v55.js",
-    "verify:stage67": "node --test tools/verify-stage67.js"
+    "verify:stage67": "node --test tools/verify-stage67.js",
+    "verify:wiring": "node --test tools/verify-production-wiring.js"
   },
   "dependencies": {
     "diff": "^9.0.0",

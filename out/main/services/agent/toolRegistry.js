@@ -783,13 +783,20 @@ var ToolRegistry = class {
 					undoable: true
 				};
 			} else if (tool.name === "workspace.runCommand") {
+				intent.command = input.command;
+				intent.args = input.args ?? [];
+				intent.bindings.cwd = ctx.workspacePath ?? null;
+				// Evaluate deterministic hard-deny rules BEFORE PATH lookup so
+				// destructive commands (e.g. rm -rf / on Windows) always return
+				// APPROVAL_HARD_DENY rather than COMMAND_NOT_FOUND.
+				const preRisk = approvalEngine.classifyToolActionRisk(intent);
+				if (preRisk.tier === "L3_HARD_DENY") {
+					return fail("APPROVAL_HARD_DENY", preRisk.reason);
+				}
 				const resolved = engineering.resolveExecutableOnPath(input.command);
 				if (!resolved) return fail("COMMAND_NOT_FOUND", `命令未找到：${input.command}`);
 				prepared = { resolvedExecutable: resolved };
-				intent.command = input.command;
-				intent.args = input.args ?? [];
 				intent.bindings.resolvedExecutable = resolved;
-				intent.bindings.cwd = ctx.workspacePath ?? null;
 				display = {
 					requesterLabel: `执行本地命令 · ${input.command}`,
 					riskNotice: "非沙箱执行：命令以当前用户权限运行，可访问工作区外资源；不可通过文件 Undo 撤销。环境变量已脱敏。",

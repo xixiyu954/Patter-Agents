@@ -232,9 +232,18 @@ export function createStage5Panel(host: HostBindings) {
 
     React.useEffect(() => {
       alive.current = true;
-
+      const onOtherDrawer = (event: Event): void => {
+        const detail = (event as CustomEvent)?.detail;
+        if (detail && detail !== "stage5") setOpen(false);
+      };
+      if (typeof window !== "undefined") {
+        window.addEventListener("patter:drawer-open", onOtherDrawer);
+      }
       return () => {
         alive.current = false;
+        if (typeof window !== "undefined") {
+          window.removeEventListener("patter:drawer-open", onOtherDrawer);
+        }
       };
     }, []);
 
@@ -749,7 +758,15 @@ export function createStage5Panel(host: HostBindings) {
             "外部副作用可能无法撤销。",
         }),
 
-        hint("IM 远程桥尚未接通，不接受远程执行指令。"),
+        hint(
+          status.capabilities.im.available
+            ? "IM 远程桥已就绪（企微/飞书/Telegram 官方签名验真 + 防重放），仅触发已映射工作流。"
+            : status.capabilities.im.reason === "IM_CHANNEL_NOT_CONFIGURED"
+              ? "IM 协议层已接线，尚未配置企微/飞书/Telegram 机器人凭据与白名单，当前拒绝远端触发。"
+              : status.capabilities.im.reason === "IM_DISABLED"
+                ? "IM 协议层已接线（企微/飞书/Telegram），imRemoteBridge 开关默认关闭，需配置凭据后开启。"
+                : "IM 远程桥尚未接通，不接受远程执行指令。"
+        ),
       ],
     });
 
@@ -839,7 +856,13 @@ export function createStage5Panel(host: HostBindings) {
 
             button(
               open ? "收起工作站" : "工作站",
-              () => setOpen((previous) => !previous)
+              () => setOpen((previous) => {
+                const next = !previous;
+                if (next && typeof window !== "undefined") {
+                  try { window.dispatchEvent(new CustomEvent("patter:drawer-open", { detail: "stage5" })); } catch { /* ignore */ }
+                }
+                return next;
+              })
             ),
           ],
         }),

@@ -62,15 +62,27 @@ export interface ImBridgeResult {
 
 export interface ImBridgeStatus {
   enabled: boolean;
-  wired: false;
+  wired: boolean;
   reason:
     | "IM_DISABLED"
     | "IM_SCHEDULER_DISABLED"
-    | "IM_CHANNEL_NOT_WIRED";
+    | "IM_CHANNEL_NOT_WIRED"
+    | "IM_CHANNEL_NOT_CONFIGURED"
+    | "IM_READY";
+}
+
+export interface ImBridgeTransport {
+  isConfigured: () => boolean;
+  handleIncoming: (
+    message: IncomingImMessage,
+    rawPayload?: string,
+    meta?: Record<string, unknown>
+  ) => Promise<ImBridgeResult>;
 }
 
 export interface ImBridgeDeps {
-  getConfig: () => ImBridgeConfig;
+  getConfig?: () => ImBridgeConfig;
+  transport?: ImBridgeTransport;
 
   /**
    * 保留既有装配接口的兼容位置。
@@ -91,11 +103,13 @@ export interface ImBridgeDeps {
 export function getImBridgeStatus(flags: {
   imRemoteBridge: boolean;
   workflowScheduler: boolean;
+  transportWired?: boolean;
+  configured?: boolean;
 }): ImBridgeStatus {
   if (!flags.imRemoteBridge) {
     return {
       enabled: false,
-      wired: false,
+      wired: Boolean(flags.transportWired),
       reason: "IM_DISABLED",
     };
   }
@@ -103,15 +117,31 @@ export function getImBridgeStatus(flags: {
   if (!flags.workflowScheduler) {
     return {
       enabled: false,
-      wired: false,
+      wired: Boolean(flags.transportWired),
       reason: "IM_SCHEDULER_DISABLED",
     };
   }
 
+  if (!flags.transportWired) {
+    return {
+      enabled: false,
+      wired: false,
+      reason: "IM_CHANNEL_NOT_WIRED",
+    };
+  }
+
+  if (!flags.configured) {
+    return {
+      enabled: false,
+      wired: true,
+      reason: "IM_CHANNEL_NOT_CONFIGURED",
+    };
+  }
+
   return {
-    enabled: false,
-    wired: false,
-    reason: "IM_CHANNEL_NOT_WIRED",
+    enabled: true,
+    wired: true,
+    reason: "IM_READY",
   };
 }
 
@@ -151,7 +181,19 @@ function verifyHmac(
  * 不通过布尔配置、传入假 secret 或注入回调改变此规则。
  */
 export class ImRemoteBridge {
-  constructor(_deps?: ImBridgeDeps) {}
+  private readonly transport: ImBridgeTransport | null;
+
+  constructor(deps?: ImBridgeDeps) {
+    this.transport = deps?.transport ?? null;
+  }
+
+  get isTransportWired(): boolean {
+    return this.transport !== null;
+  }
+
+  isConfigured(): boolean {
+    return this.transport ? this.transport.isConfigured() === true : false;
+  }
 
   verifySignature(
     rawPayload: string,
@@ -166,13 +208,17 @@ export class ImRemoteBridge {
   }
 
   async handleIncoming(
-    _message: IncomingImMessage,
-    _rawPayload = ""
+    message: IncomingImMessage,
+    rawPayload = "",
+    meta?: Record<string, unknown>
   ): Promise<ImBridgeResult> {
-    return {
-      accepted: false,
-      reason: "IM_CHANNEL_NOT_WIRED",
-    };
+    if (!this.transport) {
+      return {
+        accepted: false,
+        reason: "IM_CHANNEL_NOT_WIRED",
+      };
+    }
+    return this.transport.handleIncoming(message, rawPayload, meta);
   }
 }
 

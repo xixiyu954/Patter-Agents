@@ -55,6 +55,12 @@ const { Stage5Services } = require("./services/stage5Services.js");
 // All flags default off; Fleet/OpenUI/diagram-export side
 // effects go through unified approval, no third execution system.
 const { Stage67Services } = require("./services/stage67Services.js");
+const {
+	createProductionModelAdapter,
+	createProductionVisionProvider,
+	createProductionAcpReviewer,
+	createProductionImTransport
+} = require("./services/productionAdapters.js");
 const { UndoCheckpointManager } = require("../stage12/main/services/undoCheckpointManager.js");
 const { ConfigSnapshotTimeline } = require("../stage12/main/services/crossToolConfigSyncHub.js");
 const { AutoUpdateService } = require("./services/updater/autoUpdateService.js");
@@ -106,18 +112,13 @@ var stage67Services;
 var stage4QuitState = "idle"; // idle | draining | drained
 var stage4QuitInProgress = false;
 var quitCleanupStarted = false;
-// Stage 5 route-d renderer: the generated renderer-v55 copy is loaded
-// only when workstationStudio is on AND the generated entry exists;
-// otherwise the untouched v5.0.0 renderer is the cold fallback. The
-// secure-IPC / trusted-frame checks use this same resolved entry.
+// Stage 5/6+7 route-d renderer: prefer the generated renderer-v55 copy
+// whenever present (both Stage 5 and Stage 6+7 panels return null while
+// their feature flags are off, while the cloud-direct footer & version
+// normalizer runs cleanly for every user); fall back to the untouched
+// v5.0.0 renderer only if renderer-v55 is absent.
 function stage5RendererEntryPath() {
 	const original = (0, node_path.join)(__dirname, "../renderer/index.html");
-	// Stage 6+7: the generated renderer-v55 entry also serves the
-	// ecosystem/Suzhou extension; with every extension flag off the
-	// untouched v5.0.0 renderer remains the cold fallback.
-	const extensionEnabled = ["workstationStudio", "designRegistry", "engineeringHarness", "agentFleet", "openUiCards", "editorialDiagrams", "suzhouUi"]
-		.some((name) => featureFlags.isEnabled(name));
-	if (!extensionEnabled) return original;
 	const generated = (0, node_path.join)(__dirname, "../renderer-v55/index.html");
 	try {
 		if ((0, node_fs.existsSync)(generated)) return generated;
@@ -386,11 +387,12 @@ function registerIpc() {
 			antigravityOk: env.antigravity.cliInstalled,
 			codexConfigured: env.codex.configTomlExists,
 			gatewayRunning: gw.running,
-			summary: `全站巡检完成：${onlineSites}/${sites.length} 站点连通 · 同步 ${syncedSites} 站 · 本地网关${gw.running ? ` :${gw.port} 正常` : "已停止"} · 反重力${env.antigravity.cliInstalled ? ` v${env.antigravity.cliVersion}` : "未检出"}`
+			summary: `全站巡检完成：${onlineSites}/${sites.length} 站点连通 · 同步 ${syncedSites} 站 · ${gw.running ? `云端直连（已开本地桥接 :${gw.port}）` : "云端直连"} · 反重力${env.antigravity.cliInstalled ? ` v${env.antigravity.cliVersion}` : "未检出"}`
 		};
 	});
 	handleIpc(IPC_CHANNELS.GATEWAY_STATUS, () => gatewayServer.getStatus());
 	handleIpc(IPC_CHANNELS.GATEWAY_TOGGLE, async (_e, enable, port) => {
+		db.setSetting("localGatewayEnabled", enable ? "true" : "false");
 		return enable ? gatewayServer.start(port) : gatewayServer.stop();
 	});
 	handleIpc(IPC_CHANNELS.GATEWAY_TEST_MCP, async () => {
@@ -1825,21 +1827,55 @@ electron.app.whenReady().then(async () => {
 		configTimeline: stage3ConfigTimeline
 	});
 	agentToolLoop.setStage3(stage3Services.capabilityInterface(), { cancelToolApprovalsForRun: (runId) => approvalService.cancelToolApprovalsForRun(runId) });
-	// Stage 4 wiring: facade only. Not exposed to agentToolLoop or
-	// the renderer, no IPC/timers/listeners, production model not
-	// wired (runGoal fails closed). externalAgentManager remains a
-	// separate management plane and is never scheduled by runtime.
+	const productionFetch = (url, init) => networkProxyService.fetch(String(url), init);
+	const productionModelAdapter = createProductionModelAdapter({
+		db,
+		costRouter,
+		fetchImpl: productionFetch,
+		flags: featureFlags
+	});
+	const productionVisionProvider = createProductionVisionProvider({
+		db,
+		costRouter,
+		fetchImpl: productionFetch,
+		flags: featureFlags
+	});
+	const productionAcpReviewer = createProductionAcpReviewer({
+		db,
+		costRouter,
+		fetchImpl: productionFetch,
+		flags: featureFlags,
+		stage3: stage3Services
+	});
+	// Stage 4 wiring: production model adapter flows through Patter's
+	// single costRouter + networkProxyService pipeline (no second billing system).
 	stage4Services = new Stage4Services({
 		db,
 		flags: featureFlags,
 		approvalService,
 		toolRegistry,
-		dataDir: db.dataDir
+		dataDir: db.dataDir,
+		callModel: productionModelAdapter
 	});
-	// Stage 5 wiring: facade owns GUI/script/scheduler/HUD/IM-skeleton.
-	// With all stage-5 flags off, start() registers no tools, shortcut,
-	// timers, watchers or HUD window. Tray emergency stop is wired so
-	// HUD is never the only way to stop desktop automation.
+	const productionImTransport = createProductionImTransport({
+		db,
+		vault,
+		fetchImpl: productionFetch,
+		dataDir: db.dataDir,
+		workflowSchedulerEnabled: () => Boolean(stage5Services?.status?.()?.schedulerReady),
+		workflowExists: (workflowId) => {
+			try {
+				const wf = stage4Services.getWorkflow(workflowId);
+				return Boolean(wf && wf.enabled);
+			} catch {
+				return false;
+			}
+		},
+		enqueueWorkflow: (req) => stage5Services.enqueueWorkflowFromIm(req)
+	});
+	// Stage 5 wiring: GUI/script/scheduler/HUD/IM with production vision,
+	// ACP heterogeneous reviewer and official-protocol IM transport.
+	// With flags off, zero tools/shortcuts/timers/HUD are started.
 	stage5Services = new Stage5Services({
 		db,
 		flags: featureFlags,
@@ -1847,6 +1883,9 @@ electron.app.whenReady().then(async () => {
 		toolRegistry,
 		stage4: stage4Services,
 		skillRegistry,
+		visionProvider: productionVisionProvider,
+		acpReview: productionAcpReviewer,
+		imTransport: productionImTransport,
 		electron: {
 			BrowserWindow: electron.BrowserWindow,
 			screen: electron.screen,
@@ -1863,6 +1902,7 @@ electron.app.whenReady().then(async () => {
 		}
 	});
 	stage5Services.start();
+	gatewayServer.setImWebhookHandler((info) => stage5Services.handleImWebhook(info));
 	desktopLifecycle.setEmergencyStopHandler(() => stage5Services.emergencyStop("tray"));
 	// Stage 6+7 wiring: ecosystem facade. With all stage67 flags
 	// off, start() registers no tools and the harness gate allows
@@ -1894,7 +1934,15 @@ electron.app.whenReady().then(async () => {
 		svc?.setFeatureFlags?.(featureFlags);
 	}
 	await skillRegistry.scanAll().catch(() => void 0);
-	await gatewayServer.start();
+	const shouldStartLocalGateway =
+		db.getSetting("localGatewayEnabled", "false") === "true" ||
+		featureFlags.isEnabled("imRemoteBridge") ||
+		process.argv.includes("--smoke-test") ||
+		process.argv.includes("--p5-accept") ||
+		process.argv.includes("--p1-accept");
+	if (shouldStartLocalGateway) {
+		await gatewayServer.start();
+	}
 	registerIpc();
 	createWindow();
 	desktopLifecycle.initialize();

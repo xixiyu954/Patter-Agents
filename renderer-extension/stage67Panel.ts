@@ -2055,7 +2055,7 @@ export function createStage67Extension(host: HostBindings67): {
       role: "dialog",
       "aria-label": mode === "garden" ? "苏州园林" : "苏州迎宾",
       style: {
-        position: "fixed", inset: 0, zIndex: "var(--z-trail, 1200)",
+        position: "fixed", inset: 0, zIndex: 1200,
         pointerEvents: "auto", overflow: "auto",
         background: mode === "garden"
           ? `radial-gradient(ellipse at 50% 36%, ${sz67Colors.panel}, ${sz67Colors.surface} 73%)`
@@ -2213,6 +2213,103 @@ export function createStage67Extension(host: HostBindings67): {
     const suzhou = Boolean(status && sz67Available(status, "suzhou"));
 
     React.useEffect(() => {
+      if (typeof document === "undefined" || typeof window === "undefined") return;
+      let alive = true;
+      let gwRunning = false;
+      let gwPort = 8787;
+      let appVersion = "5.6.0";
+      const bridge = (window as unknown as {
+        patter?: {
+          gateway?: { status?: () => Promise<{ running?: boolean; port?: number }> };
+          updater?: { getState?: () => Promise<{ currentVersion?: string }> };
+        };
+      }).patter;
+
+      const patchFooter = () => {
+        const footer = document.querySelector(".sb-footer-row");
+        if (!footer) return;
+        const spans = Array.from(footer.children).filter(
+          (el): el is HTMLElement => el instanceof HTMLElement && el.tagName === "SPAN"
+        );
+        const statusSpan = spans[0];
+        if (statusSpan) {
+          const dot = statusSpan.querySelector("span.dot");
+          if (dot) {
+            if (dot.classList.contains("err")) dot.classList.remove("err");
+            if (dot.classList.contains("muted")) dot.classList.remove("muted");
+            if (!dot.classList.contains("ripple-live")) dot.classList.add("ripple-live");
+          }
+          const textNodes = Array.from(statusSpan.childNodes).filter(
+            (n): n is Text => n.nodeType === 3
+          );
+          if (textNodes.length >= 2) {
+            const want0 = gwRunning ? "云端直连 · 桥接 :" : "云端直连";
+            const want1 = gwRunning ? String(gwPort) : "";
+            if (textNodes[0].nodeValue !== want0) textNodes[0].nodeValue = want0;
+            if (textNodes[1].nodeValue !== want1) textNodes[1].nodeValue = want1;
+          } else if (textNodes.length === 1) {
+            const want = gwRunning ? `云端直连 · 桥接 :${gwPort}` : "云端直连";
+            if (textNodes[0].nodeValue !== want) textNodes[0].nodeValue = want;
+          }
+          const nextTitle = gwRunning
+            ? `云端直连模式（已按需开启本机 CLI 桥接 :${gwPort}）`
+            : "云端直连模式（直连各大中转站与云端服务，未占用本机 8787 端口）";
+          if (statusSpan.title !== nextTitle) statusSpan.title = nextTitle;
+        }
+        const versionSpan = spans[1];
+        if (versionSpan) {
+          const wantVer = `v${appVersion}`;
+          const tNode = Array.from(versionSpan.childNodes).find((n): n is Text => n.nodeType === 3);
+          if (tNode) {
+            if (tNode.nodeValue !== wantVer) tNode.nodeValue = wantVer;
+          } else if (versionSpan.textContent !== wantVer) {
+            versionSpan.textContent = wantVer;
+          }
+        }
+      };
+
+      const syncMeta = async () => {
+        try {
+          const gw = await bridge?.gateway?.status?.();
+          if (alive && gw && typeof gw === "object") {
+            gwRunning = Boolean(gw.running);
+            if (typeof gw.port === "number" && gw.port > 0) gwPort = gw.port;
+          }
+        } catch { /* ignore */ }
+        try {
+          const upd = await bridge?.updater?.getState?.();
+          if (alive && upd && typeof upd.currentVersion === "string" && upd.currentVersion.trim()) {
+            appVersion = upd.currentVersion.trim().replace(/^v/i, "");
+          }
+        } catch { /* ignore */ }
+        if (alive) patchFooter();
+      };
+
+      patchFooter();
+      void syncMeta();
+      const poll = window.setInterval(() => {
+        if (!document.hidden) void syncMeta();
+      }, 4500);
+      const observer = typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => { if (alive) patchFooter(); })
+        : null;
+      if (observer && document.body) {
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      }
+      const onOtherDrawer = (event: Event) => {
+        const detail = (event as CustomEvent)?.detail;
+        if (detail && detail !== "stage67") setOpen(false);
+      };
+      window.addEventListener("patter:drawer-open", onOtherDrawer);
+      return () => {
+        alive = false;
+        window.clearInterval(poll);
+        observer?.disconnect();
+        window.removeEventListener("patter:drawer-open", onOtherDrawer);
+      };
+    }, []);
+
+    React.useEffect(() => {
       if (!themeOn) return;
       const root = document.documentElement;
       const owned = !root.classList.contains("patter-suzhou-ui");
@@ -2307,7 +2404,7 @@ export function createStage67Extension(host: HostBindings67): {
       "data-motion": motion,
       "data-mode": effectiveMode,
       style: {
-        position: "fixed", inset: 0, zIndex: "var(--z-trail, 1200)",
+        position: "fixed", inset: 0, zIndex: overlay ? 1200 : 820,
         pointerEvents: "none", color: sz67Colors.ink,
         fontFamily: "inherit", fontSize: 14, lineHeight: 1.6,
       },
@@ -2316,10 +2413,16 @@ export function createStage67Extension(host: HostBindings67): {
           type: "button",
           "aria-expanded": open,
           "aria-label": "生态 · 苏州",
-          onClick: () => setOpen((previous) => !previous),
+          onClick: () => setOpen((previous) => {
+            const next = !previous;
+            if (next && typeof window !== "undefined") {
+              try { window.dispatchEvent(new CustomEvent("patter:drawer-open", { detail: "stage67" })); } catch { /* ignore */ }
+            }
+            return next;
+          }),
           style: {
             position: "fixed", right: 22, bottom: 94,
-            pointerEvents: "auto", zIndex: "var(--z-trail, 1200)",
+            pointerEvents: "auto", zIndex: 820,
             border: `1px solid ${sz67Colors.line}`,
             borderRadius: 24, padding: "10px 17px",
             color: sz67Colors.ink, background: sz67Colors.panel,

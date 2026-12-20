@@ -9,8 +9,8 @@ Patter · 淅语是一款 Windows 桌面 AI 多智能体工作站（Electron）�
 ## 下载
 
 - 下载站（Windows 10/11 x64 安装包）：https://patter-releases.chenovo495666.workers.dev/
-- 当前公开版本：**v5.5.0**（2026-12-20，安装包 `Patter-5.5.0-Setup-x64.exe`，`124,656,670` 字节，SHA-256：`99efc69cfcff5a95b310d191bf56ac0ff57da016c22318793dac2d8a3ba54ad7`，无代码签名，与 v5.0.0 一致）
-- 支持从 v5.0.0 无损覆盖升级或应用内差分增量更新（`appId` 与 NSIS GUID 保持冻结一致）
+- 当前公开版本：**v5.6.0**（2026-12-20，安装包 `Patter-5.6.0-Setup-x64.exe`，`124,664,444` 字节，SHA-256：`c26fbee732434b5ef8f1aa14162704383f11e3106d7c72152d63379f71ade7d9`，无代码签名，与 v5.0.0 / v5.5.0 一致）
+- 支持从 v5.0.0 / v5.5.0 无损覆盖升级或应用内差分增量更新（`appId` 与 NSIS GUID 保持冻结一致）
 
 ### 自动更新
 
@@ -27,7 +27,18 @@ Patter · 淅语是一款 Windows 桌面 AI 多智能体工作站（Electron）�
 - **应用内增量更新**：见上。
 - **本地优先**：数据与密钥存本机 SQLite + 系统密钥库加密（Windows DPAPI），无云端账号体系。
 
-## v5.5.0 新增能力（阶段 1–7 已集成，51 个特性开关出厂默认全关）
+## v5.6.0 重点更新（云端直连默认 + 四大生产适配器接线 + Windows 工程工具补齐）
+
+- **默认云端直连（取消强制本地 `:8787` 网关）**：桌面端所有中转站对话、模型路由与适配器默认直接联网调用云端 API，正常启动不再监听 `127.0.0.1:8787`；左下角状态栏更新为绿点「云端直连」与实时应用版本号 `v5.6.0`。本地桥接（`:8787`）改为设置中按需开关（仅供外部 CLI 如 Codex / Claude Code 需要桥接时开启）。
+- **四大生产适配器全量接线（`out/main/services/productionAdapters.js`）**：
+  - `createProductionModelAdapter`：复用 `costRouter` + `NetworkProxyService.fetch` + `protocolCompat`，接入 Native Agent Runtime 与 Agent Fleet（未配置 Key 时严格失败关闭 `NO_ACTIVE_API_KEY`）。
+  - `createProductionVisionProvider`：Windows 静态 PowerShell 窗口级截图（前台窗口复检 + `CopyFromScreen`，不抓全屏）与多模态 GUI 规划器。
+  - `createProductionAcpReviewer`：按 `generatorModel` 排除同源模型执行异构审阅，单卡委托审批。
+  - `createProductionImTransport`：飞书（`X-Lark-Signature` SHA-256 + `url_verification`）、企业微信（`msg_signature` SHA-1）、Telegram（`X-Telegram-Bot-Api-Secret-Token`）官方验签 + 去重持久化 + `POST /im/webhook/:provider`。
+- **Windows 工程工具补齐**：`workspace.grep` 新增无 `rg` 环境的纯 Node BFS 检索回退（排除敏感路径/二进制/1 MB 上限），`toolRegistry` 危险命令前置硬拦截（`rm -rf /` 恒返 `APPROVAL_HARD_DENY`），`verify:stage3` 在 Windows 达 `138/138` 全通。
+- **苏州界面与交互精修**：修复园林/迎宾全屏模式 `z-index` 层级遮挡，新增「工作站」与「生态 · 苏州」双抽屉互斥关闭，并补充 `npm run verify:wiring` 专项验证（全量 526 项测试 0 失败）。
+
+## v5.5.0 基础能力（阶段 1–7 已集成，51 个特性开关出厂默认全关）
 
 v5.5.0 在 v5.0.0 基线上分阶段完成三组升级（Core / Workstation / Ecosystem）。**重要说明：新能力全部由特性开关控制，51 个开关出厂默认全部关闭**（开关注册表 `src/main/featureFlags.ts`，其中 3 个破坏性/降级不兼容项被锁定、真实用户库上不可开启）；开关全关时加载原件渲染层冷回退，行为与 v5.0.0 完全一致。以下如实标注已集成能力与尚未接线的边界：
 
@@ -114,6 +125,13 @@ npm run pack:win       # 仅打包目录版（--dir），便于快速检查 asar
 
 ## 版本更新日志
 
+### v5.6.0（2026-12-20 正式发布）
+
+- 默认云端直连：取消正常启动强制监听 `127.0.0.1:8787` 本地网关，改为设置中按需启停；左下角状态栏升级为绿点「云端直连」+ 动态版本号 `v5.6.0`。
+- 四大生产适配器接线：`Model` / `Vision` / `ACP` / `IM`（飞书/企微/Telegram）完整接入并新增 `verify:wiring`（5/5 通过）。
+- Windows 工程工具补齐：`workspace.grep` 纯 Node 回退与 `toolRegistry` 高危命令前置硬拦截，`verify:stage3` 在 Windows 138/138 全绿。
+- 苏州 UI 精修：修复全屏园林模式层叠遮挡、新增「工作站」与「生态 · 苏州」抽屉互斥；全量验证 526/526 通过。
+
 ### v5.5.0（2026-12-20 正式发布）
 
 - 阶段 1+2（Core 底座）：TS 隔离构建管线、数据库加固、Vault/IPC/窗口安全、网关治理、协议兼容、Codex 配置修补、流式合批、记忆检索、附件与工作区智能——全部开关默认关，v5.0.0 行为默认不变，降级读升级后数据库已实测。
@@ -136,4 +154,4 @@ MIT，见 [`LICENSE`](./LICENSE)。
 
 ## English (brief)
 
-Patter (淅语) is a Windows desktop AI multi-agent workstation built with Electron. It pools multiple model-relay accounts with quota/price comparison, offers a dual-tier reasoning console and a visual task board, fails over automatically when a relay line drops, orchestrates coding plans with external agents (Claude Code, Codex, Antigravity, …), and ships a skill center plus in-app incremental updates. Data stays local (SQLite + Windows DPAPI encryption). Download: https://patter-releases.chenovo495666.workers.dev/ — v5.5.0 is now live (all 51 new capability feature flags default to off; unwired adapters fail closed). License: MIT.
+Patter (淅语) is a Windows desktop AI multi-agent workstation built with Electron. It connects directly to cloud model-relay APIs (no mandatory local `:8787` gateway), pools multiple relay accounts with quota/price comparison, offers a dual-tier reasoning console and visual task board, wires production Model/Vision/ACP/IM adapters, orchestrates external agents (Claude Code, Codex, Antigravity, …), and ships a skill center plus in-app incremental updates. Data stays local (SQLite + Windows DPAPI encryption). Download: https://patter-releases.chenovo495666.workers.dev/ — v5.6.0 is now live. License: MIT.
