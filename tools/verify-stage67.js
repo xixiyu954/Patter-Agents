@@ -33,11 +33,13 @@ function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "patter-stage67-"));
 }
 
-test("FLAG-67 six new flags default off, 51 total", () => {
+test("FLAG-67 6.2.0 trilogy group defaults on, rest off, 51 total", () => {
   const off = disabledFeatureFlags();
   assert.equal(Object.keys(off.values()).length, 51);
-  for (const name of ["designRegistry", "engineeringHarness", "agentFleet", "openUiCards", "editorialDiagrams", "suzhouUi"]) {
-    assert.equal(off.isEnabled(name), false, name);
+  for (const name of ["engineeringHarness", "openUiCards", "editorialDiagrams", "unifiedApproval"]) {
+    assert.equal(FEATURE_FLAGS[name].defaultValue, true, name);
+  }
+  for (const name of ["designRegistry", "agentFleet", "suzhouUi"]) {
     assert.equal(FEATURE_FLAGS[name].defaultValue, false, name);
   }
 });
@@ -324,7 +326,7 @@ test("OPENUI-01 single-pipeline segmentation, unclosed fence, stable keys", () =
   assert.equal(partial[partial.length - 1].closed, false);
   assert.match(partial[partial.length - 1].content, /MetricCard/);
   assert.deepEqual([...segmenter.OPENUI_ACTION_TYPES],
-    ["trigger_workflow", "abort_fleet", "emergency_stop", "open_studio"]);
+    ["trigger_workflow", "abort_fleet", "emergency_stop", "open_studio", "submit_form"]);
 });
 
 test("VISUAL-01 MoonGate states from real run status; delivery evidence gate", () => {
@@ -577,12 +579,12 @@ test("TOOLREG-67 diagram tool interlock, harness gate, source impersonation", as
   assert.equal(evil.source, "external");
 });
 
-test("IPC-67 channels 180 and trusted-sender wiring", () => {
+test("IPC-67 channels 184 and trusted-sender wiring", () => {
   const values = Object.values(IPC_CHANNELS);
-  assert.equal(values.length, 180);
-  assert.equal(new Set(values).size, 180);
+  assert.equal(values.length, 184);
+  assert.equal(new Set(values).size, 184);
   const ecosystem = values.filter((v) => v.startsWith("patter:ecosystem:"));
-  assert.equal(ecosystem.length, 19);
+  assert.equal(ecosystem.length, 23);
   const preload = fs.readFileSync(path.join(ROOT, "out/preload/index.js"), "utf8");
   assert.match(preload, /ecosystem:/);
   assert.equal(preload.includes("ecosystem: (channel"), false);

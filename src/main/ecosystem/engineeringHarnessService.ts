@@ -281,34 +281,33 @@ export class EngineeringHarnessService {
     return copy(state);
   }
 
-  approveDesign(note = "设计方案已确认"): HarnessSessionState {
+  approveDesign(note = "设计方案已确认", designDigest?: string): HarnessSessionState {
     const state = this.requirePhase("BRAINSTORMING");
     const text = requireText(note, "设计确认说明");
 
-    state.designDigest ??= digestOf([
-      "design",
-      state.sessionId,
-      state.goal,
-      text,
-    ]);
+    // 6.2.0: caller may bind the digest of the actual design body
+    // (persisted by the facade) instead of the note hash.
+    state.designDigest =
+      designDigest !== undefined
+        ? requireText(designDigest, "designDigest", 512)
+        : (state.designDigest ??
+          digestOf(["design", state.sessionId, state.goal, text]));
 
     state.designApproved = true;
     return this.commit(state, "WRITING_PLANS", text);
   }
 
-  approvePlan(note = "实施计划已拆解并确认"): HarnessSessionState {
+  approvePlan(note = "实施计划已拆解并确认", planDigest?: string): HarnessSessionState {
     const state = this.requirePhase("WRITING_PLANS");
     if (!state.designApproved || !state.designDigest) {
       throw new Error("必须先确认设计方案");
     }
 
     const text = requireText(note, "计划确认说明");
-    state.planDigest = digestOf([
-      "plan",
-      state.sessionId,
-      state.designDigest,
-      text,
-    ]);
+    state.planDigest =
+      planDigest !== undefined
+        ? requireText(planDigest, "planDigest", 512)
+        : digestOf(["plan", state.sessionId, state.designDigest, text]);
     state.planApproved = true;
 
     return this.commit(state, "WORKTREE_SETUP", text);

@@ -105,7 +105,7 @@ async function runInner() {
   const flagNames = Object.keys(off.values());
   check('51 feature flags total (37 stage1-3 + 2 stage4 + 6 stage5 + 6 stage67)', flagNames.length === 51, `got ${flagNames.length}`);
   const stage3Flags = ['unifiedApproval', 'undoCheckpoints', 'skillBundleInstall', 'engineeringTools', 'mcpClientTools', 'worktreeIsolation', 'acpReviewPipeline', 'crossToolConfigSync'];
-  check('8 stage3 flags present and default off', stage3Flags.every((f) => flagNames.includes(f) && off.isEnabled(f) === false));
+  check('8 stage3 flags present; unifiedApproval defaults on in 6.2.0, rest off', stage3Flags.every((f) => flagNames.includes(f) && off.isEnabled(f) === (f === 'unifiedApproval')));
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   check('appId frozen', pkg.build.appId === 'com.patter.desktop');
   check('NSIS GUID frozen', pkg.build.nsis.guid === 'e2ce8b10-a086-59d2-a9c0-875f99498144');
@@ -119,9 +119,9 @@ async function runInner() {
   check('afterPack fuses hook wired', pkg.build.afterPack === 'tools/afterPackFuses.cjs');
   const ipcChannels = fs.readFileSync(path.join(ROOT, 'out/shared/ipcChannels.js'), 'utf8');
   const channelCount = (ipcChannels.match(/:\s*"/g) || []).length;
-  check('IPC channels 180 (143 + 18 stage5 + 19 stage67)', channelCount === 180, `got ${channelCount}`);
+  check('IPC channels 184 (143 + 18 stage5 + 19 stage67 + 4 trilogy620)', channelCount === 184, `got ${channelCount}`);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '_integration/stage12-build-manifest.json'), 'utf8'));
-  check('stage12 manifest 41 modules (26 stage1-3 + 3 stage4 + 5 stage5 + 7 stage67)', manifest.modules.length === 41, `got ${manifest.modules.length}`);
+  check('stage12 manifest 44 modules (41 + 3 trilogy620)', manifest.modules.length === 44, `got ${manifest.modules.length}`);
   let manifestOk = true;
   for (const entry of manifest.modules) {
     const content = fs.readFileSync(path.join(ROOT, entry.output));
@@ -679,7 +679,7 @@ async function runInner() {
       check('frozen v5.0.0 lists approvals without unknown rows', Array.isArray(approvalsList) && approvalsList.every((a) => a.actionType === 'artifact.export_to_workspace'));
       oldDb.close();
     } else {
-      console.log('SKIP frozen v5 downgrade check: reconstructed/ baseline not present (public clone)');
+      check('frozen v5.0.0 downgrade check (reconstructed present)', false, 'reconstructed missing');
     }
   }
 
@@ -864,9 +864,7 @@ async function runInner() {
     fs.writeFileSync(path.join(homeR, '.codex', 'config.toml'), '# mine\nmodel = "old"\n');
     fs.writeFileSync(path.join(homeR, '.codex', 'auth.json'), JSON.stringify({ OPENAI_API_KEY: 'old-key' }));
     const prevHome = process.env.HOME;
-    const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = homeR;
-    process.env.USERPROFILE = homeR;
     try {
       const approvalsC = new ApprovalService({ v2: {} }, stubArtifacts, () => {});
       const timelineC = new crossTool.ConfigSnapshotTimeline(path.join(tmp, 'codex-config-sync'));
@@ -885,8 +883,7 @@ async function runInner() {
       try { adapterC.applyCodexConfigLocked({ target: 'gateway', model: 'x' }); } catch { bypassRefused = true; }
       check('R-G04 direct locked writer bypass refused when sync on', bypassRefused);
     } finally {
-      if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-      if (prevUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevUserProfile;
+      process.env.HOME = prevHome;
     }
   }
 

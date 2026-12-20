@@ -17,7 +17,7 @@
  */
 
 export interface FeatureFlagDef {
-  /** Default when the setting is missing/invalid. Always false this stage. */
+  /** Default when the setting is missing/invalid. 6.2.0: the trilogy group (engineeringHarness/openUiCards/editorialDiagrams/unifiedApproval) defaults ON; explicit DB values still win, and the one-time 6.2.0 migration flips stored "false" for exactly those four (see ecosystem/migration620.ts). */
   defaultValue: boolean;
   /** Locked flags stay off on real databases regardless of settings/env. */
   locked?: boolean;
@@ -57,7 +57,7 @@ export const FEATURE_FLAGS = {
   // Stage 3 (PR-14/12/13/15/16): all default off. Side-effect capabilities
   // additionally require unifiedApproval at registration AND execution time
   // (fail-closed interlock, xhigh pre-review P0-01/P0-12).
-  unifiedApproval: { defaultValue: false, description: "PR-14 deterministic approval gate in ToolRegistry.invoke" },
+  unifiedApproval: { defaultValue: true, description: "PR-14 deterministic approval gate in ToolRegistry.invoke" },
   undoCheckpoints: { defaultValue: false, description: "PR-14 file-level undo checkpoints (mandatory for applyPatch)" },
   skillBundleInstall: { defaultValue: false, description: "PR-12 full skill directory bundle install + lock verification" },
   engineeringTools: { defaultValue: false, description: "PR-13 workspace grep/applyPatch/runCommand tools (requires unifiedApproval)" },
@@ -117,10 +117,10 @@ export const FEATURE_FLAGS = {
   //    to real state; legacy light/paper/dark setting is preserved
   //    (not overwritten) and only visually normalized while on.
   designRegistry: { defaultValue: false, description: "PR-24B Design Registry + prompt injection (explicit preset -> workspace DESIGN.md -> null)" },
-  engineeringHarness: { defaultValue: false, description: "PR-25 six-phase engineering gate, persisted state (requires unifiedApproval)" },
+  engineeringHarness: { defaultValue: true, description: "PR-25 six-phase engineering gate, persisted state (requires unifiedApproval)" },
   agentFleet: { defaultValue: false, description: "PR-23 Fleet orchestration via stage3 worktree + stage4 runtime (requires unifiedApproval + worktreeIsolation + nativeAgentRuntime + workstationDb)" },
-  openUiCards: { defaultValue: false, description: "PR-26 OpenUI stream cards, typed actions via unified approval + idempotency" },
-  editorialDiagrams: { defaultValue: false, description: "PR-27 editorial diagram generation, 10 categories (tool/export require unifiedApproval)" },
+  openUiCards: { defaultValue: true, description: "PR-26 OpenUI stream cards, typed actions via unified approval + idempotency" },
+  editorialDiagrams: { defaultValue: true, description: "PR-27 editorial diagram generation, 10 categories (tool/export require unifiedApproval)" },
   suzhouUi: { defaultValue: false, description: "Stage 7 Suzhou v9 UI: workbench/welcome/garden, MoonGate + real water level, legacy theme preserved" },
 } as const satisfies Record<string, FeatureFlagDef>;
 

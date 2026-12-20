@@ -1,0 +1,61 @@
+{
+  "components": {
+    "ActionButton": {
+      "description": "操作按钮，用户点击后经审批白名单执行，结果回注对话",
+      "signature": "ActionButton(label: string, action: \"trigger_workflow\" | \"abort_fleet\" | \"emergency_stop\" | \"open_studio\" | \"submit_form\", workflowId?: string, fleetId?: string, scope?: string, formId?: string, variant?: \"primary\" | \"secondary\" | \"danger\")"
+    },
+    "BarChart": {
+      "description": "柱状图",
+      "signature": "BarChart(title?: string, data: {label: string, value: number}[])"
+    },
+    "ChecklistGroup": {
+      "description": "可勾选任务清单",
+      "signature": "ChecklistGroup(items: {id: string, label: string, checked?: boolean, description?: string}[])"
+    },
+    "DataTable": {
+      "description": "数据表格",
+      "signature": "DataTable(columns: string[], rows: string[][])"
+    },
+    "FlexLayout": {
+      "description": "弹性布局容器（root）",
+      "signature": "FlexLayout(children: Component[], direction?: \"row\" | \"column\", gap?: number)"
+    },
+    "FormInput": {
+      "description": "单行输入框",
+      "signature": "FormInput(name: string, label: string, placeholder?: string, value?: string, required?: boolean)"
+    },
+    "FormSelect": {
+      "description": "下拉选择",
+      "signature": "FormSelect(name: string, label: string, options: string[], value?: string)"
+    },
+    "FormTextarea": {
+      "description": "多行输入框",
+      "signature": "FormTextarea(name: string, label: string, placeholder?: string, rows?: number)"
+    },
+    "GridLayout": {
+      "description": "网格布局容器",
+      "signature": "GridLayout(children: Component[], columns?: number, gap?: number)"
+    },
+    "LineChart": {
+      "description": "折线图",
+      "signature": "LineChart(title?: string, data: {label: string, value: number}[])"
+    },
+    "MetricCard": {
+      "description": "关键指标卡，大数字呈现",
+      "signature": "MetricCard(label: string, value: string | number, unit?: string, trend?: \"up\" | \"down\" | \"flat\")"
+    },
+    "ProgressBar": {
+      "description": "进度条 0-100",
+      "signature": "ProgressBar(value: number, label?: string)"
+    },
+    "SectionHeader": {
+      "description": "段落标题",
+      "signature": "SectionHeader(title: string, subtitle?: string)"
+    },
+    "StatusBadge": {
+      "description": "状态标签",
+      "signature": "StatusBadge(label: string, status?: \"info\" | \"success\" | \"warning\" | \"error\")"
+    }
+  },
+  "root": "FlexLayout"
+}

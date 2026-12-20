@@ -138,10 +138,10 @@ async function runInner() {
   check('appId frozen', pkg.build.appId === 'com.patter.desktop');
   check('electron frozen 45.8.2', pkg.devDependencies.electron === '45.8.2');
   const { IPC_CHANNELS } = require(path.join(ROOT, 'out/shared/ipcChannels.js'));
-  check('IPC channels exactly 180 (143 + 18 stage5 + 19 stage67)', Object.keys(IPC_CHANNELS).length === 180,
+  check('IPC channels exactly 184 (143 + 18 stage5 + 19 stage67 + 4 trilogy620)', Object.keys(IPC_CHANNELS).length === 184,
     `got ${Object.keys(IPC_CHANNELS).length}`);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '_integration/stage12-build-manifest.json'), 'utf8'));
-  check('manifest 41 modules (29 through stage4 + 5 stage5 + 7 stage67)', manifest.modules.length === 41, `got ${manifest.modules.length}`);
+  check('manifest 44 modules (41 + 3 trilogy620)', manifest.modules.length === 44, `got ${manifest.modules.length}`);
   let manifestOk = true;
   for (const entry of manifest.modules) {
     const content = fs.readFileSync(path.join(ROOT, entry.output));
@@ -421,7 +421,7 @@ async function runInner() {
         db2.getStage4Status().repositoryReady === true);
       db2.close();
     } else {
-      console.log('SKIP frozen v5 downgrade check: reconstructed/ baseline not present (public clone)');
+      check('frozen v5 downgrade check (reconstructed present)', false, 'reconstructed missing');
     }
   }
 

@@ -91,13 +91,26 @@ const extensionParts = [
   ["renderer-extension/cockpit/orcaFleetView.ts", transpile("renderer-extension/cockpit/orcaFleetView.ts")],
   ["renderer-extension/cockpit/secondaryViews.ts", transpile("renderer-extension/cockpit/secondaryViews.ts")],
   ["renderer-extension/cockpit/suzhouCockpit.ts", transpile("renderer-extension/cockpit/suzhouCockpit.ts")],
+  // 6.2.0: pre-packaged OpenUI react-lang vendor (factory, host
+  // React injected at runtime) + celadon component library +
+  // licenses/switches views. Vendor is generated JS, not transpiled.
+  ["renderer-extension/openuiVendor.js", fs.readFileSync(path.join(ROOT, "renderer-extension/openuiVendor.js"), "utf8")],
+  ["renderer-extension/openuiComponents.ts", transpile("renderer-extension/openuiComponents.ts")],
+  ["renderer-extension/licenses620.ts", transpile("renderer-extension/licenses620.ts")],
   ["renderer-extension/stage67Panel.ts", transpile("renderer-extension/stage67Panel.ts")]
-].map(([rel, js]) => `// ---- ${rel} ----\n${stripModuleSyntax(js, rel)}`);
+].map(([rel, js]) => `// ---- ${rel} ----\n${rel.endsWith("openuiVendor.js") ? js : stripModuleSyntax(js, rel)}`);
 const extensionJs =
   extensionParts.join("\n") +
-  "\nexport { createStage5Panel, createStage67Extension, segmentMessage, parseOpenUiStream, p6ParseUnifiedDiff };\n";
-if (/from\s+["']react["']|require\(["']react["']\)/.test(extensionJs)) {
+  "\nexport { createStage5Panel, createStage67Extension, segmentMessage, parseOpenUiStream, p6ParseUnifiedDiff, createOpenUiVendor620, createPatterOpenUiLibrary, patterOpenUiExampleDsl, PATTER_OPENUI_COMPONENT_NAMES };\n";
+// The OpenUI vendor factory contains require("react") served by the
+// host-React shim (no React copy bundled); every other part must
+// stay import-free.
+const nonVendorJs = extensionParts.filter((part) => !part.includes("openuiVendor.js")).join("\n");
+if (/from\s+["']react["']|require\(["']react["']\)/.test(nonVendorJs)) {
   fail("extension must not import its own React copy");
+}
+if (/posthog|cloudfront\.net/i.test(extensionJs)) {
+  fail("extension must not contain telemetry endpoints (offline guarantee)");
 }
 acorn.parse(extensionJs, { ecmaVersion: "latest", sourceType: "module" });
 

@@ -95,7 +95,7 @@ async function run() {
     eq('preload files stage5 set', preloadFiles.join(','), 'hud.js,index.js');
     const preloadIndex = fs.readFileSync(path.join(ROOT, 'out/preload/index.js'), 'utf8');
     check('preload workstation namespace present', preloadIndex.includes('workstation: {'));
-    eq('preload channel count 180', (preloadIndex.match(/patter:/g) || []).length, 180);
+    eq('preload channel count 184 (6.2.0 +4 trilogy)', (preloadIndex.match(/patter:/g) || []).length, 184);
     const hudPreload = fs.readFileSync(path.join(ROOT, 'out/preload/hud.js'), 'utf8');
     check('hud preload minimal surface', hudPreload.includes('patterHud') && !hudPreload.includes('workstation'));
   }
@@ -103,7 +103,7 @@ async function run() {
   // ---------- feature flags ----------
   const flagsMod = stage12('main/featureFlags.js');
   const off = flagsMod.loadFeatureFlags({ getSetting: () => '', isPackaged: true });
-  check('all flags default off', Object.values(off.values()).every((v) => v === false));
+  check('only 6.2.0 trilogy group defaults on', Object.entries(off.values()).filter(([,v])=>v).map(([k])=>k).sort().join(',') === 'editorialDiagrams,engineeringHarness,openUiCards,unifiedApproval');
   const settings = { 'feature.gatewayAuth': 'true', 'feature.vaultV2Write': 'true', 'feature.dbMaintenance': 'true', 'feature.secureIpc': 'bogus' };
   const fromSettings = flagsMod.loadFeatureFlags({ getSetting: (k, f) => settings[k] ?? f, isPackaged: true });
   check('settings enable non-locked flag', fromSettings.isEnabled('gatewayAuth') === true);
@@ -374,9 +374,7 @@ async function run() {
   {
     const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'patter-codex-'));
     const prevHome = process.env.HOME;
-    const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = codexHome;
-    process.env.USERPROFILE = codexHome;
     try {
       const codexDir = path.join(codexHome, '.codex');
       fs.mkdirSync(codexDir, { recursive: true });
@@ -398,8 +396,7 @@ async function run() {
       try { tools.applyCodexConfig({ target: 'gateway', model: 'gpt-y', enableWebsocketV2: false, gatewayPort: 8787, apiKeyPlain: 'sk-2' }); } catch { threw = true; }
       check('codex corrupt auth.json aborts without overwrite', threw && fs.readFileSync(path.join(codexDir, 'auth.json'), 'utf8') === '{corrupt');
     } finally {
-      if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-      if (prevUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevUserProfile;
+      process.env.HOME = prevHome;
     }
   }
 

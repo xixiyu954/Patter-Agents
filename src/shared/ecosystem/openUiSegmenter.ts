@@ -16,6 +16,19 @@ export const OPENUI_COMPONENTS: readonly string[] = Object.freeze([
   "MetricCard",
   "ChecklistItem",
   "ActionButton",
+  // 6.2.0 celadon library names (legacy line-DSL fallback rendering;
+  // the primary path is @openuidev/react-lang statement DSL).
+  "ChecklistGroup",
+  "DataTable",
+  "FormInput",
+  "FormTextarea",
+  "FormSelect",
+  "ProgressBar",
+  "StatusBadge",
+  "BarChart",
+  "LineChart",
+  "FlexLayout",
+  "GridLayout",
 ]);
 
 export interface OpenUiAction {
@@ -29,6 +42,9 @@ export const OPENUI_ACTION_TYPES: readonly string[] = Object.freeze([
   "abort_fleet",
   "emergency_stop",
   "open_studio",
+  // 6.2.0: form data return to the model (no side effect, result
+  // is reinjected into the next prompt; still idempotency-recorded).
+  "submit_form",
 ]);
 
 const MAX_PROPS = 16;
@@ -530,6 +546,13 @@ export function directiveToAction(
 
       const key = target.key === "target" ? "studioId" : target.key;
       payload[key] = target.value;
+      break;
+    }
+
+    case "submit_form": {
+      const formId = selectTarget(props, ["formId", "target"]);
+      if (!formId) return null;
+      payload.formId = formId.value;
       break;
     }
 
