@@ -77,8 +77,19 @@ declare interface OpenUiAction {
 declare function segmentMessage(content: string): MessageSegment[];
 declare function parseOpenUiStream(content: string): unknown;
 declare function directiveToAction(
-  directive: OpenUiDirective
+  directive: OpenUiDirective,
+  segmentKey: string,
+  occurrence: number
 ): OpenUiAction | null | undefined;
+
+// 6.2.0 parts concatenated before this file by build-renderer-v55:
+// openuiVendor.js (react-lang factory), openuiComponents.ts,
+// licenses620.ts. Declared here, never imported.
+declare function createOpenUiVendor620(hostReact: unknown, hostJsxRuntime: unknown): any;
+declare function createPatterOpenUiLibrary(host: any, vendor: any): { library: any; componentNames: readonly string[] };
+declare function patterOpenUiExampleDsl(): string;
+declare function createLicenses620View(host: any, entries: any[]): any;
+declare function createFeatureSwitches620View(host: any, input: any): any;
 
 declare const OPENUI_COMPONENTS:
   | readonly string[]
@@ -259,7 +270,16 @@ interface Status67 {
   water: Water67;
   theme: { stored: string; effective: "suzhou" | "legacy"; migrationNote: string };
   diagramCategories: string[];
-  openui: { actionTypes: string[]; executedCount: number };
+  openui: { actionTypes: string[]; executedCount: number; componentCount?: number };
+  trilogy620?: {
+    version: string;
+    discipline: string;
+    superpowersSkills: string[];
+    diagramTypes: Array<{ id: string; label: string }>;
+    diagramTypeCount: number;
+    openStudioRequest: { tab: string; actionId: string; at: string } | null;
+    migrationApplied: boolean;
+  };
 }
 
 type HarnessAction67 =
@@ -323,8 +343,12 @@ interface EcosystemApi67 {
   diagramGenerate(input: DiagramInput67): Promise<Diagram67>;
   diagramExport(input: {
     diagramId: string;
-    format: "svg" | "html";
+    format: "svg" | "html" | "png";
   }): Promise<{ ok: boolean; path?: string }>;
+  featuresGet(): Promise<{ flags: Record<string, boolean>; discipline: string; note: string }>;
+  featuresSet(input: { flags?: Record<string, boolean>; discipline?: string }): Promise<{ flags: Record<string, boolean>; discipline: string; note: string; saved?: boolean }>;
+  licensesGet(): Promise<{ entries: any[] }>;
+  diagramEditorial(input: { html: string; typeId?: string; title?: string }): Promise<any>;
   onState(callback: () => void): () => void;
 }
 
@@ -981,73 +1005,15 @@ function sz67ItemText(value: unknown): string {
 }
 
 function sz67Example(): string {
-  const components = sz67Names(OPENUI_COMPONENTS);
-  const types = sz67Names(OPENUI_ACTION_TYPES);
-  const card = ["Card", "Text", "Heading", "InfoCard"].find(
-    (name) => components.includes(name)
-  ) || components.find((name) => name !== "ActionButton");
-  const type = types.find((name) => /copy|clipboard/i.test(name)) || types[0];
-  const wantAction = components.includes("ActionButton") && Boolean(type);
-  const entries: Array<{ component: string; props: Record67 }> = [];
-  if (card) {
-    entries.push({
-      component: card,
-      props: { title: "淅语 · 苏州", text: "这是本地 OpenUI 示例。", body: "卡片由白名单指令生成。" },
-    });
-  }
-  if (wantAction) {
-    const actionId = "sz67-openui-example-v1";
-    const payload = { text: "淅语 · 苏州" };
-    entries.push({
-      component: "ActionButton",
-      props: {
-        label: `演示提交 · ${type}`,
-        actionId,
-        actionType: type,
-        action: { actionId, type, payload },
-        payload,
-      },
-    });
-  }
-  if (!entries.length) return "";
-  const candidates: string[] = [];
-  for (const shape of ["nested", "flat"]) {
-    const lines = entries.map(({ component, props }) => ({
-      component,
-      props: shape === "flat" && component === "ActionButton"
-        ? { ...props, action: type, type }
-        : props,
-    }));
-    const styles = [
-      (name: string, props: Record67) => `${name} ${JSON.stringify(props)}`,
-      (name: string, props: Record67) => `${name}(${JSON.stringify(props)})`,
-      (name: string, props: Record67) => `${name}: ${JSON.stringify(props)}`,
-      (name: string, props: Record67) => JSON.stringify({ component: name, props }),
-      (name: string, props: Record67) => JSON.stringify({ type: name, props }),
-      (name: string, props: Record67) => JSON.stringify({ component: name, ...props }),
-      (name: string, props: Record67) =>
-        `${name} ${Object.entries(props).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(" ")}`,
-      (name: string, props: Record67) =>
-        `${name}(${Object.entries(props).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ")})`,
-    ];
-    for (const format of styles) {
-      candidates.push(lines.map((line) => format(line.component, line.props)).join("\n") + "\n");
-    }
-    candidates.push(JSON.stringify(lines) + "\n");
-  }
-  let best = candidates[0];
-  let bestScore = -1;
-  for (const candidate of candidates) {
-    const directives = sz67ParseCards(candidate);
-    const action = directives.some((item) => sz67DirectiveName(item) === "ActionButton");
-    const score = directives.length + (action ? 10 : 0);
-    if (score > bestScore) {
-      best = candidate;
-      bestScore = score;
-    }
-    if (directives.length >= entries.length && (!wantAction || action)) break;
-  }
-  return best;
+  // 6.2.0: valid legacy line-DSL (directiveToAction-compatible:
+  // no actionId/payload props, trigger_workflow carries workflowId).
+  return [
+    'SectionHeader(title="淅语 · 青瓷交互卡", subtitle="OpenUI 示例")',
+    'MetricCard(label="活跃任务", value="42", status="畅通")',
+    'ChecklistItem(label="阶段门已开启", checked="true")',
+    'ActionButton(label="触发示例工作流", action="trigger_workflow", workflowId="demo-workflow")',
+    "",
+  ].join("\n");
 }
 
 function sz67SegmentBody(segment: MessageSegment): {
@@ -1114,6 +1080,118 @@ export function createStage67Extension(host: HostBindings67): {
   wrapRichMessageBody: (Original: unknown) => unknown;
 } {
   const { React, jsx, jsxs, Fragment } = host;
+
+  // ---- 6.2.0 OpenUI Lang (react-lang vendor + celadon library) ----
+  let sz67OpenUiVendor: any = null;
+  let sz67OpenUiLibrary: any = null;
+  function sz67EnsureOpenUi(): { vendor: any; library: any } | null {
+    try {
+      if (!sz67OpenUiVendor) {
+        if (typeof createOpenUiVendor620 !== "function") return null;
+        sz67OpenUiVendor = createOpenUiVendor620((host as any).React, { jsx: host.jsx, jsxs: host.jsxs, Fragment: host.Fragment });
+      }
+      if (!sz67OpenUiLibrary) {
+        if (typeof createPatterOpenUiLibrary !== "function") return null;
+        sz67OpenUiLibrary = createPatterOpenUiLibrary(host, sz67OpenUiVendor).library;
+      }
+      return { vendor: sz67OpenUiVendor, library: sz67OpenUiLibrary };
+    } catch {
+      return null;
+    }
+  }
+
+  // Map a react-lang onAction event to the main-process whitelist.
+  // Returns null for anything outside the whitelist (fail-closed).
+  function sz67MapOpenUiActionEvent(
+    event: any,
+    segmentKey: string
+  ): { actionId: string; type: string; payload: Record<string, unknown> } | null {
+    const type = typeof event?.type === "string" ? event.type : "";
+    if (!sz67Names(OPENUI_ACTION_TYPES).includes(type)) return null;
+    const params = sz67Record(event?.params) ? event.params : {};
+    const payload: Record<string, unknown> = {};
+    for (const key of ["workflowId", "fleetId", "scope", "tab", "studioId", "formId"]) {
+      if (typeof params[key] === "string" && params[key]) payload[key] = params[key];
+    }
+    if (type === "submit_form") {
+      if (!payload.formId) payload.formId = typeof event?.formName === "string" && event.formName ? event.formName : "form";
+      const fields: Record<string, string> = {};
+      const collect = (obj: any, prefix: string) => {
+        if (!sz67Record(obj)) return;
+        for (const [k, v] of Object.entries(obj).slice(0, 32)) {
+          const name = prefix ? `${prefix}.${k}` : k;
+          if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+            fields[name.slice(0, 64)] = String(v).slice(0, 2000);
+          } else if (sz67Record(v) && "value" in v) {
+            fields[name.slice(0, 64)] = String((v as any).value ?? "").slice(0, 2000);
+          } else if (sz67Record(v)) {
+            collect(v, name);
+          }
+        }
+      };
+      collect(event?.formState, "");
+      if (sz67Record(params.fields)) collect(params.fields, "");
+      payload.fields = fields;
+    }
+    if (type === "trigger_workflow" && !payload.workflowId) return null;
+    if (type === "abort_fleet" && !payload.fleetId) return null;
+    const actionId = `openui_${sz67Hash(JSON.stringify([segmentKey, type, payload]))}`;
+    return { actionId, type, payload };
+  }
+
+  function OpenUiLangCard(props: {
+    body: string;
+    segmentKey: string;
+    closed: boolean;
+    enabled: boolean;
+    fallback: () => HostElement67;
+  }): HostElement67 {
+    const [result, setResult] = React.useState("");
+    const [parseFailed, setParseFailed] = React.useState(false);
+    const ensured = sz67EnsureOpenUi();
+    if (!ensured) return props.fallback();
+    if (parseFailed && props.closed) return props.fallback();
+    const { vendor, library } = ensured;
+    const onAction = (event: any) => {
+      if (!props.enabled) return;
+      const action = sz67MapOpenUiActionEvent(event, props.segmentKey);
+      if (!action) {
+        setResult("动作不在白名单，已拒绝。");
+        return;
+      }
+      const api = sz67Api();
+      if (!api) {
+        setResult("OPENUI_UNAVAILABLE");
+        return;
+      }
+      setResult("提交中…");
+      void api.openuiAction(action as any).then(
+        (response: any) => setResult(response?.duplicate
+          ? "重复请求，未再次执行。"
+          : response?.ok ? `已提交：${sz67Text(response.summary, "完成")}` : "提交失败。"),
+        (error: unknown) => setResult(sz67SafeError(error))
+      );
+    };
+    return jsxs("div", {
+      style: { minWidth: 0, overflowWrap: "anywhere", color: sz67Colors.ink },
+      children: [
+        jsx(vendor.Renderer, {
+          response: props.body,
+          library,
+          isStreaming: !props.closed,
+          onAction,
+          onParseResult: (parseResult: any) => {
+            const errors = Array.isArray(parseResult?.errors) ? parseResult.errors : [];
+            const fatal = errors.some((e: any) =>
+              e && (e.severity === "error" || e.code === "PARSE_ERROR" || e.code === "UNKNOWN_COMPONENT"));
+            if (fatal && props.closed) setParseFailed(true);
+          },
+        }),
+        !props.closed ? note("交互卡生成中…") : null,
+        result ? jsx("div", { role: "status", style: sz67Muted, children: result }) : null,
+      ],
+    });
+  }
 
   function row(...children: HostElement67[]): HostElement67 {
     return jsxs("div", { style: sz67Row, children });
@@ -1441,6 +1519,8 @@ export function createStage67Extension(host: HostBindings67): {
     directive: OpenUiDirective;
     label: string;
     enabled: boolean;
+    segmentKey: string;
+    occurrence: number;
   }): HostElement67 {
     const [result, setResult] = React.useState("");
     const [pending, setPending] = React.useState(false);
@@ -1457,7 +1537,7 @@ export function createStage67Extension(host: HostBindings67): {
       setPending(true);
       setResult("");
       try {
-        const action = directiveToAction(props.directive);
+        const action = directiveToAction(props.directive, props.segmentKey, props.occurrence);
         const api = sz67Api();
         if (
           !api || !action ||
@@ -1473,7 +1553,7 @@ export function createStage67Extension(host: HostBindings67): {
           setResult(response.duplicate
             ? "重复请求，未再次执行。"
             : response.ok
-              ? "已提交。"
+              ? `已提交：${sz67Text((response as any).summary, "完成")}`
               : "提交失败：OPENUI_ACTION_FAILED");
         }
       } catch (error) {
@@ -1500,8 +1580,10 @@ export function createStage67Extension(host: HostBindings67): {
     directives: OpenUiDirective[];
     generating: boolean;
     enabled: boolean;
+    segmentKey?: string;
   }): HostElement67 {
     const occurrences = new Map<string, number>();
+    let actionOccurrence = 0;
     const cards = props.directives.map((directive) => {
       const name = sz67DirectiveName(directive);
       if (!name) return null;
@@ -1515,10 +1597,14 @@ export function createStage67Extension(host: HostBindings67): {
       const text = sz67Scalar(data.text ?? data.body ?? data.description ?? data.content);
       const value = sz67Scalar(data.value ?? data.amount ?? data.status);
       if (name === "ActionButton") {
+        const occurrence = actionOccurrence;
+        actionOccurrence += 1;
         return jsx(ActionButton, {
           directive,
           enabled: props.enabled,
           label: title || text || "提交操作",
+          segmentKey: props.segmentKey || "openui-cards",
+          occurrence,
         }, key);
       }
       const items = [data.items, data.options, data.entries, data.steps, data.rows]
@@ -1611,7 +1697,7 @@ export function createStage67Extension(host: HostBindings67): {
     const [message, setMessage] = React.useState("");
     const [busy, setBusy] = React.useState(false);
     const lock = React.useRef(false);
-    const save = async (format: "svg" | "html") => {
+    const save = async (format: "svg" | "html" | "png") => {
       if (lock.current || !props.enabled || !sz67Access?.diagram) return;
       lock.current = true;
       setBusy(true);
@@ -1660,7 +1746,8 @@ export function createStage67Extension(host: HostBindings67): {
         }) : note("对比度报告待同步。"),
         row(
           button("导出 SVG", () => { void save("svg"); }, busy || !props.enabled),
-          button("导出 HTML", () => { void save("html"); }, busy || !props.enabled)
+          button("导出 HTML", () => { void save("html"); }, busy || !props.enabled),
+          button("导出 PNG", () => { void save("png"); }, busy || !props.enabled)
         ),
         message ? jsx("div", { role: "status", style: sz67Muted, children: message }) : null,
       ],
@@ -2035,7 +2122,11 @@ export function createStage67Extension(host: HostBindings67): {
 
   function OpenUiSection({ status }: SectionProps67): HostElement67 {
     const [source, setSource] = React.useState("");
-    React.useEffect(() => { setSource(sz67Example()); }, []);
+    const [langSource, setLangSource] = React.useState("");
+    React.useEffect(() => {
+      setSource(sz67Example());
+      try { setLangSource(typeof patterOpenUiExampleDsl === "function" ? patterOpenUiExampleDsl() : ""); } catch { setLangSource(""); }
+    }, []);
     const available = sz67Available(status, "openui");
     const directives = sz67ParseCards(source);
     const components = sz67Names(OPENUI_COMPONENTS);
@@ -2047,9 +2138,15 @@ export function createStage67Extension(host: HostBindings67): {
       note(`白名单动作：${actions.join("、") || "暂无"}`),
       note(`主进程动作：${status.openui.actionTypes.join("、") || "暂无"} · 已执行 ${status.openui.executedCount} 次`),
       note("示例在本地解析。只有明确点击卡片中的操作按钮才会真实提交，并进入主进程审批与幂等检查。"),
-      field("示例 DSL", source, setSource, "输入完整的 OpenUI 指令", 6),
+      note("青瓷组件库（react-lang）：14 组件，含柱/折线图表与表单；下方为 OpenUI Lang 示例，按钮点击走审批白名单+幂等，结果回注对话。"),
+      field("OpenUI Lang 示例", langSource, setLangSource, "root = FlexLayout([...])", 6),
+      langSource ? jsx(OpenUiLangCard, {
+        body: langSource, segmentKey: "openui-workshop", closed: true, enabled: available,
+        fallback: () => note("OpenUI Lang 解析失败，已回退（Markdown 原文）。", true),
+      }) : null,
+      field("旧版行式 DSL 示例（兼容）", source, setSource, "输入完整的 OpenUI 指令", 6),
       row(button("恢复示例", () => setSource(sz67Example()))),
-      jsx(OpenCards, { directives, generating: false, enabled: available })
+      jsx(OpenCards, { directives, generating: false, enabled: available, segmentKey: "openui-workshop-legacy" })
     );
   }
 
@@ -2065,7 +2162,7 @@ export function createStage67Extension(host: HostBindings67): {
     return section(
       "六 · Diagram / 编辑式图表",
       capability(status, "diagram"),
-      note(`主进程已提供 ${categories.length} 类图表。图表预览使用隔离沙箱。`),
+      note(`快速图 ${categories.length} 类 + 杂志级 ${status.trilogy620?.diagramTypeCount ?? 54} 类全量本地（模型用 editorial_diagram_design 工具产出）。预览使用隔离沙箱，导出支持 SVG/HTML/PNG。`),
       select("图表类别", selected, categories, setType, !available),
       field("图表标题", title, setTitle, "输入图表标题"),
       field("节点清单", nodes, setNodes, "id | label | sublabel", 5),
@@ -2084,6 +2181,64 @@ export function createStage67Extension(host: HostBindings67): {
       diagram
         ? jsx(DiagramView, { diagram, enabled: available }, diagram.diagramId)
         : note("生成后将在此预览，并可查看对比度报告与导出文件。")
+    );
+  }
+
+
+  function TrilogySection({ status, busy, run }: SectionProps67): HostElement67 {
+    const [features, setFeatures] = React.useState<{
+      flags: Record<string, boolean>; discipline: string; note: string;
+    } | null>(null);
+    const [licenses, setLicenses] = React.useState<any[] | null>(null);
+    const [showLicenses, setShowLicenses] = React.useState(false);
+    const trilogy = status.trilogy620;
+    React.useEffect(() => {
+      let alive = true;
+      const api = sz67Api();
+      if (api?.featuresGet) {
+        void api.featuresGet().then((value) => { if (alive) setFeatures(value); }, () => undefined);
+      }
+      return () => { alive = false; };
+    }, []);
+    const switchesView = features && typeof createFeatureSwitches620View === "function"
+      ? jsx(createFeatureSwitches620View(host, {
+          flags: features.flags,
+          discipline: features.discipline,
+          restartNote: features.note,
+          onToggle: (name: string, value: boolean) => {
+            run(async (api) => {
+              const next = await api.featuresSet({ flags: { [name]: value } });
+              setFeatures(next);
+            }, "开关已保存，重启后生效。");
+          },
+          onDiscipline: (level: string) => {
+            run(async (api) => {
+              const next = await api.featuresSet({ discipline: level });
+              setFeatures(next);
+            }, "纪律强度已保存。");
+          },
+        }), {})
+      : note("开关状态同步中…");
+    return section(
+      "七 · 6.2.0 三项目内置 / 开关与许可",
+      note(trilogy
+        ? `Superpowers ${trilogy.superpowersSkills.length} skills · OpenUI 青瓷组件 ${status.openui.componentCount ?? 14} 个 · Diagram ${trilogy.diagramTypeCount} 类全量本地 · 纪律强度 ${trilogy.discipline}`
+        : "6.2.0 状态同步中…"),
+      switchesView,
+      row(button(showLicenses ? "收起第三方许可" : "第三方开源许可", () => {
+        if (!showLicenses && !licenses) {
+          run(async (api) => {
+            const result = await api.licensesGet();
+            setLicenses(Array.isArray(result?.entries) ? result.entries : []);
+          }, "许可文本已载入。");
+        }
+        setShowLicenses(!showLicenses);
+      }, busy)),
+      showLicenses
+        ? licenses
+          ? jsx(createLicenses620View(host, licenses), {})
+          : note("许可文本载入中…")
+        : null
     );
   }
 
@@ -2265,6 +2420,17 @@ export function createStage67Extension(host: HostBindings67): {
       };
     }, []);
 
+    const studioSeen = React.useRef<string>("");
+    React.useEffect(() => {
+      const req = status?.trilogy620?.openStudioRequest;
+      if (!req || req.at === studioSeen.current) return;
+      studioSeen.current = req.at;
+      // open_studio real effect (6.2.0): open the ecosystem drawer
+      // in classic mode where OpenUI/Diagram/trilogy sections live.
+      setOpen(true);
+      setClassicMode(true);
+      setMessage(`已打开生态工坊：${req.tab}`);
+    }, [status?.trilogy620?.openStudioRequest?.at]);
     const themeOn = Boolean(status?.enabled && status.flags.suzhouUi);
     const suzhou = Boolean(status && sz67Available(status, "suzhou"));
 
@@ -2273,7 +2439,7 @@ export function createStage67Extension(host: HostBindings67): {
       let alive = true;
       let gwRunning = false;
       let gwPort = 8787;
-      let appVersion = "6.1.3";
+      let appVersion = "6.2.0";
       const bridge = (window as unknown as {
         patter?: {
           gateway?: { status?: () => Promise<{ running?: boolean; port?: number }> };
@@ -2581,6 +2747,7 @@ export function createStage67Extension(host: HostBindings67): {
             jsx(FleetSection, shared),
             jsx(OpenUiSection, shared),
             jsx(DiagramSection, shared),
+            jsx(TrilogySection, shared),
           ],
         }) : null,
         overlay ? jsx(Environment, {
@@ -2700,10 +2867,24 @@ export function createStage67Extension(host: HostBindings67): {
           if (kind === "openui" && access.openui) {
             const supplied = sz67Directives(segment.directives);
             const directives = supplied.length ? supplied : sz67ParseCards(body);
+            const isLang = /^\s*root\s*=/m.test(body) || /^\s*[A-Za-z_$][\w$]*\s*=\s*[A-Z]/.test(body);
+            if (isLang) {
+              return jsx(OpenUiLangCard, {
+                body,
+                segmentKey: key,
+                closed,
+                enabled: true,
+                fallback: () => directives.length
+                  ? jsx(OpenCards, { directives, generating: false, enabled: true, segmentKey: key })
+                  : jsx(Original, originalProps),
+              }, key);
+            }
+            if (!directives.length && closed) return jsx(Original, originalProps, key);
             return jsx(OpenCards, {
               directives,
               generating: !closed,
               enabled: true,
+              segmentKey: key,
             }, key);
           }
           if (kind === "diagram" && access.diagram) {
