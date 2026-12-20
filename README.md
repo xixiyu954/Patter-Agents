@@ -9,7 +9,7 @@ Patter · 淅语是一款 Windows 桌面 AI 多智能体工作站（Electron）�
 ## 下载
 
 - 下载站（Windows 10/11 x64 安装包）：https://patter-releases.chenovo495666.workers.dev/
-- 当前版本：**v6.1.1**（2026-12-20，安装包 `Patter-6.1.1-Setup-x64.exe`，`124,749,452` 字节，SHA-256：`29d89d630af1ec3c1a0fa7eb94788b09c93e1ad89a1ac3f591ecfa7cb103f087`，无代码签名，与此前版本一致）
+- 当前版本：**v6.1.2**（2026-12-20，「汝窑天青 · 苏州博物馆 OS」视觉重做：本地打包字体 Ma Shan Zheng 书法题字 + Noto Serif SC + JetBrains Mono、天青渐变底与粉墙黛瓦折线、水镜玻璃卡、模型/通道选择器防重叠截断；上一发布版 v6.1.1 安装包 `Patter-6.1.1-Setup-x64.exe`，无代码签名，与此前版本一致）
 - 支持从 v5.0.0 / v5.5.0 / v5.6.0 无损覆盖升级或应用内差分增量更新（`appId` 与 NSIS GUID 保持冻结一致）
 
 ### 自动更新
@@ -26,6 +26,12 @@ Patter · 淅语是一款 Windows 桌面 AI 多智能体工作站（Electron）�
 - **技能中心**：内置技能 + GitHub 技能安装，技能信任分级与静态检查。
 - **应用内增量更新**：见上。
 - **本地优先**：数据与密钥存本机 SQLite + 系统密钥库加密（Windows DPAPI），无云端账号体系。
+
+## v6.1.2 重点更新（汝窑天青 · 苏州博物馆 OS 视觉重做）
+
+- **视觉重做**：字体本地打包离线加载（书法大标题/朱砂印章/金色细线），天青渐变底 + 博物馆几何折线背景层，水镜玻璃卡（backdrop blur + 天青边 + 顶部高光），字号层级拉开、密度降至约 4/10，月洞门水镜与液态水箱强化。
+- **字体说明（源码构建）**：v6.1.2 本地字体二进制（`renderer-extension/fonts/` 下 MaShanZheng / NotoSerifSC-400/600/900 / JetBrainsMono 共 5 个 .woff2）未随源码仓库分发；从源码构建前需另行下载同名字体放入该目录（Ma Shan Zheng、Noto Serif SC、JetBrains Mono 均为开源字体，可从 Google Fonts 获取），`tools/build-renderer-v55.js` 会在缺失时报错。官方安装包已内置字体，无需此步骤。
+- **选择器防截断**：智能体/中转站/分组/模型来源行、路由芯片、通道按钮与浮层行全部可换行完整可读，芯片与按钮不再互相覆盖，1280×720 → 2560×1440 各档不截断。
 
 ## v6.1.1 重点更新（纯云端直连 + 来源标注验收版）
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T08:33:14.232Z",
+  "generatedAt": "2026-12-20T09:28:32.736Z",
   "route": "d",
   "segmentsTouched": [
     "src/renderer/src/components/chat/RichMessageBody.tsx",
@@ -20,5 +20,5 @@
   },
   "originalBundleSha256": "591225eb9b2a1006a592a0eceb35333b811d85490ec3dd89645fce5b495b58b9",
   "generatedBundleSha256": "f4918dd28d231149f4a1686e28737652cef2981778a5a6a6023bebfb95541e66",
-  "extensionSha256": "d334d5d646f1bde3893ec9f6e1c58be255282ff7c07d20d910c1568c1cbb6407"
+  "extensionSha256": "46cccdd0e8f6a87164f17f5c64087d1f290e1d3f589fedf1e37a05867321571b"
 }

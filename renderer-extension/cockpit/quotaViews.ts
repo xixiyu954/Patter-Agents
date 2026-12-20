@@ -8,6 +8,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
   function P6QuickAddModal(props: {
     mode: "site" | "key" | "calibrate" | null;
     sites: P6Site[];
+    groups?: P6Group[];
     initialSiteId: string;
     onClose: () => void;
     onDone: (msg: string) => void;
@@ -19,6 +20,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
     const [receivedUsd, setReceivedUsd] = React.useState("30");
 
     const [targetSiteId, setTargetSiteId] = React.useState(props.initialSiteId || props.sites[0]?.id || "");
+    const [targetGroupId, setTargetGroupId] = React.useState("");
     const [keyLabel, setKeyLabel] = React.useState("主用密钥");
     const [apiKey, setApiKey] = React.useState("");
 
@@ -31,6 +33,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
       setTargetSiteId(sid);
       const found = props.sites.find((s) => s.id === sid);
       setCalUsd(found && typeof found.balanceUsd === "number" ? String(found.balanceUsd) : "");
+      setTargetGroupId("");
       setErr("");
     }, [props.mode, props.initialSiteId]);
 
@@ -57,7 +60,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
           if (apiKey.trim().length < 8) throw new Error("请输入完整的 API Key（至少 8 位）");
           await bridge.keys.add({
             siteId: targetSiteId,
-            groupId: null,
+            groupId: targetGroupId || null,
             label: keyLabel.trim() || "主用密钥",
             apiKey: apiKey.trim()
           });
@@ -171,8 +174,34 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
                   jsx("select", {
                     className: "p6-select",
                     value: targetSiteId,
-                    onChange: (e: { target: { value: string } }) => setTargetSiteId(e.target.value),
+                    onChange: (e: { target: { value: string } }) => { setTargetSiteId(e.target.value); setTargetGroupId(""); },
                     children: props.sites.map((s) => jsx("option", { value: s.id, children: `${s.name} (${s.baseUrl || "无域名"})` }, s.id))
+                  })
+                ]
+              }),
+              jsxs("label", {
+                style: { display: "grid", gap: 4, fontSize: 12 },
+                children: [
+                  "所属分组（可选）",
+                  jsx("select", {
+                    className: "p6-select",
+                    value: targetGroupId,
+                    onChange: (e: { target: { value: string } }) => setTargetGroupId(e.target.value),
+                    children: [
+                      jsx("option", { value: "", children: "不指定分组（同站通用，推荐）" }, "__none__"),
+                      ...Array.from(new Map(
+                        (props.groups || [])
+                          .filter((g) => g.siteId === targetSiteId)
+                          .map((g) => [g.groupName.trim().toLowerCase(), g] as const)
+                      ).values()).map((g) => jsx("option", {
+                        value: g.id,
+                        children: `${g.groupName}${typeof g.multiplier === "number" && !/\d+(?:\.\d+)?\s*x$/i.test(g.groupName.trim()) ? ` · ${g.multiplier}x` : ""}`
+                      }, g.id))
+                    ]
+                  }),
+                  jsx("span", {
+                    style: { fontSize: 11.5, color: "var(--p6-muted)" },
+                    children: "不指定时这把密钥对该站所有分组通道生效；指定后优先匹配该分组。"
                   })
                 ]
               }),

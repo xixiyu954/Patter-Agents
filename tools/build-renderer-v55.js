@@ -200,6 +200,21 @@ try {
   for (const css of ["stage5-contract.css", "suzhou-contract.css", "suzhou-cockpit.css"]) {
     fs.copyFileSync(path.join(ROOT, "renderer-extension", css), path.join(staging, "assets", css));
   }
+  // 6.1.2: bundled local fonts (CSP default-src 'self'; @font-face in
+  // suzhou-cockpit.css references ./fonts/... relative to assets/).
+  const FONT_FILES = [
+    "MaShanZheng.woff2",
+    "NotoSerifSC-400.woff2",
+    "NotoSerifSC-600.woff2",
+    "NotoSerifSC-900.woff2",
+    "JetBrainsMono.woff2"
+  ];
+  fs.mkdirSync(path.join(staging, "assets", "fonts"), { recursive: true });
+  for (const font of FONT_FILES) {
+    const src = path.join(ROOT, "renderer-extension", "fonts", font);
+    if (!fs.existsSync(src)) fail(`missing bundled font renderer-extension/fonts/${font}`);
+    fs.copyFileSync(src, path.join(staging, "assets", "fonts", font));
+  }
   let html = fs.readFileSync(path.join(staging, "index.html"), "utf8");
   if (!html.includes("./assets/index-CugCbnOX.js")) fail("index.html bundle reference not found");
   html = html.replace("./assets/index-CugCbnOX.js", "./assets/index-v55.js");
@@ -216,7 +231,8 @@ try {
   for (const rel of [
     "assets/index-v55.js", "assets/extension-v55.js",
     "assets/stage5-contract.css", "assets/suzhou-contract.css", "assets/suzhou-cockpit.css",
-    "assets/index-B-I931l_.css", "assets/rolldown-runtime-C78Zp_UF.js"
+    "assets/index-B-I931l_.css", "assets/rolldown-runtime-C78Zp_UF.js",
+    ...FONT_FILES.map((font) => `assets/fonts/${font}`)
   ]) {
     if (!fs.existsSync(path.join(staging, rel))) fail(`resource closure missing ${rel}`);
   }

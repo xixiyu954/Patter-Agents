@@ -1,8 +1,8 @@
 // Reconstructed from shipped v5.0.0 bundle (Phase 0 baseline freeze). Do not edit the
 // installer/ originals; this file is the editable baseline. See BASELINE.md.
-// Original module: src/main/services/relay/routeOfferService.ts
+// Original module: D:/反重力/antigravity/scratch/patter/src/main/services/relay/routeOfferService.ts
 const { computeSiteUnitPrice } = require("../../../shared/pricingMath.js");
-// src/main/services/relay/routeOfferService.ts
+// D:/反重力/antigravity/scratch/patter/src/main/services/relay/routeOfferService.ts
 function inferOfferVendor(raw) {
 	const lower = raw.toLowerCase();
 	if (lower.includes("gpt") || lower.includes("openai") || lower.includes("o1") || lower.includes("o3") || lower.includes("codex")) return "openai";
@@ -45,7 +45,19 @@ var RouteOfferService = class {
 		const siteMap = new Map(sites.map((s) => [s.id, s]));
 		const unitMap = new Map(sites.map((s) => [s.id, computeSiteUnitPrice(s, lots)]));
 		const keysBySite = /* @__PURE__ */ new Map();
-		for (const k of apiKeys) keysBySite.set(k.siteId, (keysBySite.get(k.siteId) ?? 0) + 1);
+		for (const k of apiKeys) {
+			if (!keysBySite.has(k.siteId)) keysBySite.set(k.siteId, []);
+			keysBySite.get(k.siteId).push(k);
+		}
+		// 6.1.2 offers 契约对齐：站点级 hasApiKey 与渲染层 offer.keyId 同口径。
+		// 分组绑定密钥优先 → 无分组密钥（同站通用）→ 同站任意启用密钥。
+		const pickSiteKeyId = (siteId, groupId) => {
+			const siteKeys = keysBySite.get(siteId) ?? [];
+			const picked = siteKeys.find((k) => groupId && k.groupId === groupId)
+				|| siteKeys.find((k) => !k.groupId)
+				|| siteKeys[0];
+			return picked ? picked.id : null;
+		};
 		const activeSubBySite = /* @__PURE__ */ new Map();
 		for (const sub of subscriptions) if (sub.status === "active" && !activeSubBySite.has(sub.siteId)) activeSubBySite.set(sub.siteId, sub);
 		const offers = [];
@@ -56,7 +68,7 @@ var RouteOfferService = class {
 			if (!site || !site.baseUrl) continue;
 			const unit = unitMap.get(site.id);
 			const siteUnitCny = unit && unit.unitPriceCnyPerUsd > 0 ? unit.unitPriceCnyPerUsd : null;
-			const hasApiKey = (keysBySite.get(site.id) ?? 0) > 0;
+			const hasApiKey = (keysBySite.get(site.id) ?? []).length > 0;
 			const activeSub = activeSubBySite.get(site.id) ?? null;
 			const nightWindow = site.discountWindows.find((w) => w.factor > 0 && w.factor < 1) ?? null;
 			const models = grp.models.length > 0 ? grp.models : ["gpt-6.3-astra"];
@@ -100,6 +112,9 @@ var RouteOfferService = class {
 					vendor: inferOfferVendor(modelId || grp.vendor),
 					workerKind: "api",
 					hasApiKey,
+					keyId: pickSiteKeyId(site.id, grp.id),
+					callable: hasApiKey,
+					multiplier: grp.multiplier,
 					hasLoginSession: site.hasLoginSession,
 					capabilities: inferCapabilities(modelId),
 					pricing: {
@@ -133,6 +148,9 @@ var RouteOfferService = class {
 			vendor: "local",
 			workerKind: "antigravity",
 			hasApiKey: true,
+			keyId: null,
+			callable: true,
+			multiplier: 0,
 			hasLoginSession: true,
 			capabilities: [
 				"chat",

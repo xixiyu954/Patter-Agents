@@ -1,7 +1,7 @@
 {
   "name": "patter",
-  "version": "6.1.1",
-  "description": "Patter（淅语）6.1.1 — 天青水镜 × Orca 多智能体舰队指挥舱、全界面智能体来源标注与通道切换、纯云端直连（本地网关已移除）",
+  "version": "6.1.2",
+  "description": "Patter（淅语）6.1.2 — 汝窑天青·苏州博物馆 OS 视觉重做（本地字体/书法题字/水镜玻璃/选择器防截断）× 天青水镜 × Orca 多智能体舰队指挥舱、全界面智能体来源标注与通道切换、纯云端直连（本地网关已移除）",
   "main": "./out/main/index.js",
   "author": "Patter",
   "license": "MIT",

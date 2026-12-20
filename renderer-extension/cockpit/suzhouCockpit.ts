@@ -119,8 +119,30 @@ function p6MultiplierLabel(multiplier?: number | null): string {
 
 function p6GroupLabel(groupName: string, multiplier?: number | null): string {
   const factor = p6MultiplierLabel(multiplier);
-  const name = groupName.trim() || "默认分组";
-  return factor ? `${name} ${factor}` : `${name} · 倍率未回传`;
+  const rawName = groupName.trim() || "默认分组";
+  // 种子/同步分组名常自带倍率尾巴（如「Pro 账户超稳分组 7x」），剥掉再拼，避免「7x 7x」。
+  const name = rawName.replace(/\s*\d+(?:\.\d+)?\s*x$/i, "").trim() || rawName;
+  if (factor) return `${name} ${factor}`;
+  return /\d+(?:\.\d+)?\s*x$/i.test(rawName) ? rawName : `${name} · 倍率未回传`;
+}
+
+// 6.1.2 通道密钥匹配（站点级回退，与主进程 chatService 选 Key 口径一致）：
+// 分组绑定密钥优先 → 无分组密钥（同站通用）→ 同站任意启用密钥。
+// 中转站 Key 的分组绑定在服务端，本地 group_id 只是记账标签，不作可调用性门。
+function p6PickSiteKey(
+  siteKeys: Array<{ id: string; groupId: string | null }>,
+  groupId: string | null,
+  offerKeyId?: string | null
+): { id: string; groupId: string | null } | undefined {
+  if (offerKeyId) {
+    const offered = siteKeys.find((k) => k.id === offerKeyId);
+    if (offered) return offered;
+  }
+  if (groupId) {
+    const grouped = siteKeys.find((k) => k.groupId === groupId);
+    if (grouped) return grouped;
+  }
+  return siteKeys.find((k) => !k.groupId) || siteKeys[0];
 }
 
 function p6SourceText(info: P6SourceInfo): string {
@@ -174,19 +196,7 @@ function p6CloudChannels(data: P6ChannelData): P6Channel[] {
           ? group.multiplier
           : undefined;
 
-      let key: P6ApiKey | undefined;
-      if (offer?.keyId) {
-        key = siteKeys.find((k) =>
-          k.id === offer.keyId && (!groupId || k.groupId === groupId)
-        );
-      } else if (groupId) {
-        key = siteKeys.find((k) => k.groupId === groupId);
-      } else if (!groupName) {
-        key = siteKeys.find((k) => !k.groupId);
-        if (!key && siteGroups.length === 0) key = siteKeys[0];
-      } else if (siteGroups.length === 0) {
-        key = siteKeys.find((k) => !k.groupId);
-      }
+      const key = p6PickSiteKey(siteKeys, groupId, offer?.keyId) as P6ApiKey | undefined;
 
       const id = p6ChannelIdentity("api", site.id, groupId, groupName, model);
       const previous = rows.get(id);
@@ -248,7 +258,20 @@ function p6CloudChannels(data: P6ChannelData): P6Channel[] {
       }
     }
 
-    const ordered = Array.from(rows.values()).sort((a, b) => {
+    const deduped = new Map<string, P6Channel>();
+    for (const channel of rows.values()) {
+      const dedupeKey = `${channel.groupName.trim().toLowerCase()}|${channel.model.toLowerCase()}`;
+      const existing = deduped.get(dedupeKey);
+      if (!existing) { deduped.set(dedupeKey, channel); continue; }
+      const score = (c: P6Channel) =>
+        Number(Boolean(c.keyId && c.callable)) * 2 + Number(c.callable);
+      const better = score(channel) > score(existing)
+        || (score(channel) === score(existing)
+          && (channel.multiplier ?? Number.POSITIVE_INFINITY) < (existing.multiplier ?? Number.POSITIVE_INFINITY));
+      if (better) deduped.set(dedupeKey, channel);
+    }
+
+    const ordered = Array.from(deduped.values()).sort((a, b) => {
       const readyA = Number(Boolean(a.keyId && a.callable));
       const readyB = Number(Boolean(b.keyId && b.callable));
       if (readyA !== readyB) return readyB - readyA;
@@ -662,7 +685,7 @@ function createP6ChannelKit(host: P6HostRuntime) {
     onTreasury: () => void;
   }): HostElement67 {
     const [query, setQuery] = React.useState("");
-    const [tab, setTab] = React.useState<"all" | "cloud" | "local">("all");
+    const [tab, setTab] = React.useState<"all" | "cloud" | "local">("cloud");
     const [relayKind, setRelayKind] = React.useState<"api" | "codex">(
       props.selected.workerKind === "codex" && !props.selected.local ? "codex" : "api"
     );
@@ -1009,7 +1032,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
     const [offers, setOffers] = React.useState<P6Offer[]>([]);
     const [gatewayRunning, setGatewayRunning] = React.useState(false);
     const [gatewayPort, setGatewayPort] = React.useState(8787);
-    const [appVersion, setAppVersion] = React.useState("6.1.1");
+    const [appVersion, setAppVersion] = React.useState("6.1.2");
     const [fleetPrefill, setFleetPrefill] = React.useState<P6RoutePrefill | null>(null);
 
     const [selection, setSelection] = React.useState<P6Channel | null>(null);
@@ -1375,9 +1398,13 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
         return;
       }
 
-      if (!route.local && !route.keyId) {
+      // 站点级回退：通道未绑到具体密钥时，同站任意启用密钥即可发送（不跨站借用）。
+      const siteKey = route.local
+        ? null
+        : p6PickSiteKey(keys.filter((k) => k.siteId === route.siteId && k.enabled), route.groupId, route.keyId);
+      if (!route.local && !siteKey) {
         openModal("key", route.siteId || "");
-        showToast("所选站点或分组没有匹配的启用密钥，不会跨站借用密钥");
+        showToast("所选中转站还没有启用密钥，请先配一把（不跨站借用密钥）");
         return;
       }
 
@@ -1388,13 +1415,10 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
 
       if (!route.local) {
         const validKey = keys.some((k) =>
-          k.id === route.keyId
-          && k.siteId === route.siteId
-          && k.enabled
-          && (!route.groupId || k.groupId === route.groupId)
+          k.siteId === route.siteId && k.enabled && (!siteKey || k.id === siteKey.id)
         );
         if (!validKey) {
-          showToast("密钥与所选中转站或分组不匹配，请重新配置");
+          showToast("所选中转站的密钥已停用或被删除，请重新配置");
           return;
         }
       }
@@ -1462,7 +1486,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
           mode: "direct",
           workerKind: selectedWorkerKind,
           siteId: route.local ? null : selectedSiteId,
-          keyId: route.local ? null : route.keyId,
+          keyId: route.local ? null : (siteKey?.id || route.keyId),
           model: selectedWorkerKind === "antigravity" ? "antigravity-local" : selectedModel,
           permissionMode: "auto-edit",
           reasoningEffort,
@@ -1790,18 +1814,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
         el("section", "p6-card p6-composer-card", [
           div("p6-card__head p6-composer-route-head", [
             title("筹", "运筹 · 玉简台"),
-            btn("+ 新简", handleNewTask, "p6-btn--xs", streaming),
-            jsx("button", {
-              type: "button",
-              className: "p6-route-chip p6-route-chip--interactive",
-              "aria-label": `当前路由：${routeSummary}，点击切换`,
-              "aria-haspopup": "dialog",
-              "aria-expanded": Boolean(channelAnchor),
-              title: `${routeSummary} · 点击切换通道`,
-              disabled: streaming,
-              onClick: (e: { currentTarget: HTMLElement }) => toggleChannels(e.currentTarget),
-              children: badges(selectedChannel, true)
-            })
+            btn("+ 新简", handleNewTask, "p6-btn--xs", streaming)
           ]),
 
           jsx("textarea", {
@@ -1851,10 +1864,6 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
                     ? selectedChannel.local ? "本机智能体已就绪，本次不使用中转额度。" : "所选站点与分组密钥已就绪。"
                     : selectedChannel.hint || "当前通道待配密钥，请点击下方选择器配置。")
             ]),
-            div("p6-live-log__row p6-live-log__row--source", [
-              el("span", "p6-live-log__tag", "灵脉"),
-              badges(selectedChannel, true)
-            ]),
             div("p6-channel-state-line", [
               el("span", channelReady ? "p6-channel-ready" : "p6-channel-warning",
                 selectedChannel.local ? channelReady ? "本机就绪" : "本机不可用"
@@ -1874,7 +1883,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
               onOpen: toggleChannels
             }),
             div("p6-composer-actions", [
-              btn(analytics?.settings?.autoRelayFailover ? "429 自动容灾" : "容灾已关",
+              btn(analytics?.settings?.autoRelayFailover ? "容灾设置 ↗" : "容灾已关 · 设置 ↗",
                 () => navigate("treasury"), "p6-btn--sm", false, { title: "配置自动容灾切站与密钥池" }),
               btn("四柱看板", () => navigate("kanban")),
               streaming
@@ -2221,6 +2230,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
       jsx(P6QuickAddModal, {
         mode: modalMode,
         sites,
+        groups,
         initialSiteId: modalSiteId,
         onClose: () => setModalMode(null),
         onDone: (msg: string) => {

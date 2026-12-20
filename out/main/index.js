@@ -1109,6 +1109,18 @@ function createWindow() {
 		if (desktopLifecycle?.shouldInterceptCloseToTray()) {
 			event.preventDefault();
 			mainWindow?.hide();
+			p6MainLog("tray", "关窗已最小化到托盘（进程继续运行）");
+			if (!p6TrayNoticeShown) {
+				p6TrayNoticeShown = true;
+				try {
+					if (electron.Notification && electron.Notification.isSupported && electron.Notification.isSupported()) {
+						new electron.Notification({
+							title: "Patter 已最小化到托盘",
+							body: "进程仍在后台运行。点击托盘图标或再次启动 Patter 即可恢复窗口；可在设置中关闭「关窗进托盘」。"
+						}).show();
+					}
+				} catch {}
+			}
 		}
 	});
 	mainWindow.on("closed", () => {
@@ -1126,7 +1138,16 @@ function createWindow() {
 	for (const [eventName, visible] of [["show", true], ["restore", true], ["hide", false], ["minimize", false]]) {
 		mainWindow.on(eventName, () => chatService?.setWindowVisible?.(visible));
 	}
-	if (!electron.app.isPackaged && process.env.ELECTRON_RENDERER_URL) mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
+	if (!p6IpcReady) {
+		// 6.1.2 先建窗后装配：服务装配期间先给用户一个明确的加载窗口，
+		// 避免「点了没反应」；registerIpc 完成后由启动链载入真实入口。
+		const loadingHtml = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"><title>Patter · 淅语</title></head>"
+			+ "<body style=\"margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;"
+			+ "background:linear-gradient(168deg,#eef6f2,#d8eae2);color:#182e2c;font-family:'Noto Serif SC','Songti SC',serif\">"
+			+ "<div style=\"font-size:34px;letter-spacing:.12em\">淅语 · 天青听雨</div>"
+			+ "<div style=\"font-size:14px;color:#4a6461;letter-spacing:.2em\">正在唤醒灵枢…</div></body></html>";
+		mainWindow.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(loadingHtml));
+	} else if (!electron.app.isPackaged && process.env.ELECTRON_RENDERER_URL) mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
 	else mainWindow.loadFile(stage5RendererEntryPath());
 	if (process.argv.includes("--p5-accept")) {
 		const captureDir = process.argv.find((a) => a.startsWith("--capture-dir="))?.slice(14) ?? "";
@@ -1137,7 +1158,11 @@ function createWindow() {
 		mainWindow.webContents.on("console-message", (event) => {
 			if (event.level === "error") consoleErrors.push(event.message);
 		});
-		mainWindow.webContents.once("did-finish-load", async () => {
+		const p6OnRealLoad = async () => {
+			if (String(mainWindow.webContents.getURL()).startsWith("data:")) {
+				mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
+				return;
+			}
 			const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const snap = async (filename) => {
 				if (!captureDir) return;
@@ -1308,7 +1333,8 @@ function createWindow() {
 				db.close();
 				electron.app.exit(1);
 			}
-		});
+		};
+		mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
 		return mainWindow;
 	}
 	if (process.argv.includes("--p3-accept")) {
@@ -1318,7 +1344,11 @@ function createWindow() {
 		mainWindow.webContents.on("console-message", (event) => {
 			if (event.level === "error") consoleErrors.push(event.message);
 		});
-		mainWindow.webContents.once("did-finish-load", async () => {
+		const p6OnRealLoad = async () => {
+			if (String(mainWindow.webContents.getURL()).startsWith("data:")) {
+				mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
+				return;
+			}
 			const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const snap = async (filename) => {
 				if (!captureDir) return;
@@ -1477,7 +1507,8 @@ function createWindow() {
 				db.close();
 				electron.app.exit(1);
 			}
-		});
+		};
+		mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
 		return mainWindow;
 	}
 	if (process.argv.includes("--p1-accept")) {
@@ -1489,7 +1520,11 @@ function createWindow() {
 		mainWindow.webContents.on("console-message", (event) => {
 			if (event.level === "error") consoleErrors.push(event.message);
 		});
-		mainWindow.webContents.once("did-finish-load", async () => {
+		const p6OnRealLoad = async () => {
+			if (String(mainWindow.webContents.getURL()).startsWith("data:")) {
+				mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
+				return;
+			}
 			const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const snap = async (filename) => {
 				if (!captureDir) return;
@@ -1655,7 +1690,8 @@ function createWindow() {
 				db.close();
 				electron.app.exit(1);
 			}
-		});
+		};
+		mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
 		return mainWindow;
 	}
 	if (process.argv.includes("--smoke-test")) {
@@ -1664,7 +1700,11 @@ function createWindow() {
 		mainWindow.webContents.on("console-message", (event) => {
 			if (event.level === "error") consoleErrors.push(event.message);
 		});
-		mainWindow.webContents.once("did-finish-load", async () => {
+		const p6OnRealLoad = async () => {
+			if (String(mainWindow.webContents.getURL()).startsWith("data:")) {
+				mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
+				return;
+			}
 			try {
 				await new Promise((r) => setTimeout(r, 1200));
 				if (captureDir) (0, node_fs.writeFileSync)((0, node_path.join)(captureDir, "patter-smoke-home.png"), (await mainWindow.webContents.capturePage()).toPNG());
@@ -1686,11 +1726,41 @@ function createWindow() {
 				db.close();
 				electron.app.exit(1);
 			}
-		});
+		};
+		mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
 	}
 	return mainWindow;
 }
 electron.app.setName("Patter");
+// 6.1.2 启动健壮性：文件日志（userData/logs/main-YYYYMMDD.log）+ 进程级异常兜底。
+// 打包版无控制台，启动链任何一步抛错都必须留下可查日志，而不是静默无窗口。
+var p6LogFilePath = null;
+function p6MainLog(stage, message, err) {
+	try {
+		if (!p6LogFilePath) {
+			const logDir = (0, node_path.join)(electron.app.getPath("userData"), "logs");
+			(0, node_fs.mkdirSync)(logDir, { recursive: true });
+			const day = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+			p6LogFilePath = (0, node_path.join)(logDir, `main-${day}.log`);
+		}
+		const detail = err ? ` | ${err && err.stack ? err.stack : String(err)}` : "";
+		(0, node_fs.appendFileSync)(p6LogFilePath, `[${new Date().toISOString()}] [${stage}] ${message}${detail}\n`, "utf8");
+	} catch {}
+	try { console.log(`[patter:${stage}] ${message}`); } catch {}
+}
+process.on("uncaughtException", (err) => {
+	p6MainLog("uncaughtException", "主进程未捕获异常", err);
+	try {
+		if (electron.app.isReady && electron.app.isReady() && electron.dialog && typeof electron.dialog.showErrorBox === "function") {
+			electron.dialog.showErrorBox("Patter 遇到未预期错误", `${err && err.message ? err.message : String(err)}\n\n日志：${p6LogFilePath || "userData/logs"}`);
+		}
+	} catch {}
+});
+process.on("unhandledRejection", (reason) => {
+	p6MainLog("unhandledRejection", "主进程未处理 Promise 拒绝", reason instanceof Error ? reason : new Error(String(reason)));
+});
+var p6IpcReady = false;
+var p6TrayNoticeShown = false;
 var p5AcceptanceUserData = process.argv.includes("--p5-accept") ? (0, node_path.join)(electron.app.getPath("temp"), `Patter-p5-accept-${process.pid}-${Date.now()}`) : null;
 if (p5AcceptanceUserData) {
 	(0, node_fs.mkdirSync)(p5AcceptanceUserData, { recursive: true });
@@ -1699,10 +1769,17 @@ if (p5AcceptanceUserData) {
 var gotSingleInstanceLock = process.argv.includes("--p5-accept") || process.argv.includes("--p3-accept") || process.argv.includes("--p1-accept") || process.argv.includes("--smoke-test") || process.argv.includes("--ask-astra") ? true : electron.app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) electron.app.quit();
 else electron.app.on("second-instance", () => {
-	desktopLifecycle?.showAndFocus({ type: "focus-composer" });
+	p6MainLog("single-instance", "二次启动：唤起已有窗口（旧进程驻留托盘时走此路）");
+	if (desktopLifecycle) desktopLifecycle.showAndFocus({ type: "focus-composer" });
+	else if (mainWindow && !mainWindow.isDestroyed()) {
+		if (mainWindow.isMinimized && mainWindow.isMinimized()) mainWindow.restore();
+		mainWindow.show();
+		mainWindow.focus();
+	}
 });
 electron.app.whenReady().then(async () => {
-	if (!gotSingleInstanceLock) return;
+	if (!gotSingleInstanceLock) { p6MainLog("startup", "未取得单实例锁，本进程退出，已有实例负责唤起窗口"); return; }
+	p6MainLog("startup", `whenReady，版本 ${electron.app.getVersion ? electron.app.getVersion() : "?"}，userData=${electron.app.getPath("userData")}`);
 	vault = new SecretVault();
 	db = new PatterDatabase((0, node_path.join)(electron.app.getPath("userData"), "data"), vault, { isPackaged: electron.app.isPackaged });
 	featureFlags = loadFeatureFlags({ getSetting: (k, f) => db.getSetting(k, f), isPackaged: electron.app.isPackaged });
@@ -1724,6 +1801,8 @@ electron.app.whenReady().then(async () => {
 		electron.app.exit(result.ok ? 0 : 1);
 		return;
 	}
+	p6MainLog("startup", "db + featureFlags 就绪，立即建窗（加载页）");
+	try { createWindow(); } catch (err) { p6MainLog("startup", "早期建窗失败，继续装配后重试", err); }
 	gatewayServer = new LocalGatewayServer(db, (item) => {
 		if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_CHANNELS.GATEWAY_TRAFFIC_EVENT, item);
 	});
@@ -1968,8 +2047,17 @@ electron.app.whenReady().then(async () => {
 		await gatewayServer.start();
 	}
 	registerIpc();
-	createWindow();
+	p6IpcReady = true;
+	p6MainLog("startup", "IPC 已注册，载入渲染入口");
+	if (mainWindow && !mainWindow.isDestroyed()) {
+		if (!electron.app.isPackaged && process.env.ELECTRON_RENDERER_URL) mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
+		else mainWindow.loadFile(stage5RendererEntryPath());
+		if (mainWindow.isMinimized && mainWindow.isMinimized()) mainWindow.restore();
+		mainWindow.show();
+		mainWindow.focus();
+	} else createWindow();
 	desktopLifecycle.initialize();
+	p6MainLog("startup", "启动完成");
 	// PR-13: probe allowlisted MCP HTTP connectors asynchronously;
 	// failure never blocks IPC or the main window. stdio MCP servers
 	// are never spawned by the real startup flow.
@@ -1995,6 +2083,24 @@ electron.app.whenReady().then(async () => {
 		if (electron.BrowserWindow.getAllWindows().length === 0) createWindow();
 		else desktopLifecycle.showAndFocus();
 	});
+}).catch((err) => {
+	p6MainLog("startup-failed", "启动链失败", err);
+	try {
+		if (electron.dialog && typeof electron.dialog.showErrorBox === "function") {
+			electron.dialog.showErrorBox(
+				"Patter 启动失败",
+				`${err && err.message ? err.message : String(err)}\n\n详细日志：${p6LogFilePath || "userData/logs/main-*.log"}\n请把日志发给开发者定位。`
+			);
+		}
+	} catch {}
+	// 兜底：db 已就绪时至少把窗口建出来，避免无窗口静默驻留。
+	try {
+		p6IpcReady = true;
+		if (db && featureFlags && (!mainWindow || mainWindow.isDestroyed())) createWindow();
+		else if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+	} catch (fallbackErr) {
+		p6MainLog("startup-failed", "兜底建窗也失败", fallbackErr);
+	}
 });
 electron.app.on("before-quit", async (event) => {
 	// Stage 4 (P0-16/P0-11): Electron does not wait for async
