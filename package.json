@@ -1,0 +1,106 @@
+{
+  "name": "patter",
+  "version": "5.5.0",
+  "description": "Patter（淅语）5.5 — 灵境中枢驾驶舱、双档位推理控台、可视化任务看板、中转站额度池与多智能体生态工作台",
+  "main": "./out/main/index.js",
+  "author": "Patter",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke-test",
+    "verify": "node tools/verify-baseline.js",
+    "dist:win": "electron-builder --win nsis --x64",
+    "pack:win": "electron-builder --win nsis --x64 --dir",
+    "build:core": "node tools/build-stage12.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "verify:stage12": "node tools/verify-stage12.js",
+    "predist:win": "npm run build:core && npm run verify",
+    "prepack:win": "npm run build:core && npm run verify",
+    "verify:stage3": "node tools/verify-stage3.js",
+    "verify:stage4": "node tools/verify-stage4.js",
+    "verify:stage5": "node --test tools/verify-stage5.js",
+    "build:renderer-stage5": "node tools/build-renderer-v55.js",
+    "build:renderer-v55": "node tools/build-renderer-v55.js",
+    "verify:stage67": "node --test tools/verify-stage67.js"
+  },
+  "dependencies": {
+    "diff": "^9.0.0",
+    "electron-updater": "^6.8.11",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^1.8.0",
+    "@types/node": "^24.19.5",
+    "acorn": "^8.14.0",
+    "dompurify": "^3.5.1",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "eslint-scope": "^8.2.0",
+    "lucide-react": "^1.94.0",
+    "marked": "^18.4.2",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3"
+  },
+  "build": {
+    "appId": "com.patter.desktop",
+    "productName": "Patter 淅语",
+    "copyright": "Copyright © 2026 Patter",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "resources/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/brand",
+        "to": "brand"
+      },
+      {
+        "from": "resources/builtin-skills",
+        "to": "builtin-skills"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://patter-releases.chenovo495666.workers.dev/win",
+        "useMultipleRangeRequest": false
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/brand/patter.ico"
+    },
+    "nsis": {
+      "guid": "e2ce8b10-a086-59d2-a9c0-875f99498144",
+      "artifactName": "Patter-${version}-Setup-x64.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Patter 淅语",
+      "uninstallDisplayName": "Patter 淅语",
+      "installerIcon": "resources/brand/patter.ico",
+      "uninstallerIcon": "resources/brand/patter.ico",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    },
+    "afterPack": "tools/afterPackFuses.cjs"
+  }
+}

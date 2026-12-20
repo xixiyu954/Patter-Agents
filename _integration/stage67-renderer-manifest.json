@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-20T03:11:57.388Z",
+  "route": "d",
+  "segmentsTouched": [
+    "src/renderer/src/components/chat/RichMessageBody.tsx",
+    "src/renderer/src/main.tsx"
+  ],
+  "segmentCount": 2,
+  "writePoints": [
+    "main-fragment-close",
+    "main-fragment-open",
+    "rich-message-wrap",
+    "extension-factory",
+    "file-head-import"
+  ],
+  "writePointCount": 5,
+  "budget": {
+    "maxSegments": 10,
+    "maxWritePoints": 16
+  },
+  "originalBundleSha256": "0c70fa75e8ca9d531602b42ab2d09301e5cf28e618b56e2cce80f8814366b10c",
+  "generatedBundleSha256": "f4918dd28d231149f4a1686e28737652cef2981778a5a6a6023bebfb95541e66",
+  "extensionSha256": "f498cdc186ea2c130ec25170542488050ba0920b4134ff53bf3937503367ebea"
+}

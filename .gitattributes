@@ -1,0 +1,9 @@
+# Preserve exact line endings across Windows/macOS/Linux so hash locks never drift on clone
+* text=auto eol=lf
+out/renderer/** -text
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.woff2 binary
+*.ttf binary

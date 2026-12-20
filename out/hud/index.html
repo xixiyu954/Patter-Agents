@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>Patter · 工作站 HUD</title>
+    <link rel="stylesheet" href="./hud.css" />
+  </head>
+  <body>
+    <div id="hud" class="hud" hidden>
+      <span id="dot" class="dot"></span>
+      <div class="main">
+        <div class="row"><span id="label" class="label">工作站运行中</span><span id="mode" class="mode"></span><span id="target" class="target"></span></div>
+        <div id="message" class="message"></div>
+      </div>
+      <div class="actions">
+        <button id="pause" type="button">暂停</button>
+        <button id="stop" type="button" class="stop" title="全局急停 Ctrl+Alt+Shift+F8">急停</button>
+      </div>
+    </div>
+    <script src="./hud.js"></script>
+  </body>
+</html>

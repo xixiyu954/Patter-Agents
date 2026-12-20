@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-12-20T02:43:07.208Z",
+  "route": "d",
+  "segmentsTouched": [
+    "src/renderer/src/App.tsx",
+    "src/renderer/src/main.tsx"
+  ],
+  "segmentCount": 2,
+  "writePoints": [
+    "main-fragment-close",
+    "main-fragment-open",
+    "app-segment-factory",
+    "file-head-import"
+  ],
+  "writePointCount": 4,
+  "budget": {
+    "maxSegments": 10,
+    "maxWritePoints": 16
+  },
+  "originalBundleSha256": "0c70fa75e8ca9d531602b42ab2d09301e5cf28e618b56e2cce80f8814366b10c",
+  "generatedBundleSha256": "e3a2c7f2ecde4d2047e77a5d7fa04a65b30b0b04fbb28334266ee16f4df7a415",
+  "extensionSha256": "f9a9e67981d5398611057ad649bb8baeea40d7b33a0499ee1e10836955396ed0"
+}

@@ -1,0 +1,210 @@
+{
+  "generatedAt": "2026-12-20T03:12:23.790Z",
+  "modules": [
+    {
+      "source": "src/main/bootstrap/stagedStartup.ts",
+      "output": "out/stage12/main/bootstrap/stagedStartup.js",
+      "sha256": "6a70600ad7e173737beb29d7c0923a47237e5eba9d1bf054c0be0b3aa1c54cd9"
+    },
+    {
+      "source": "src/main/db/sqliteHardening.ts",
+      "output": "out/stage12/main/db/sqliteHardening.js",
+      "sha256": "8f1ed86bf9cb47840e82060c3033c886b5b7748276b7d5cd315013b71ce08f86"
+    },
+    {
+      "source": "src/main/ecosystem/agentFleetOrchestrator.ts",
+      "output": "out/stage12/main/ecosystem/agentFleetOrchestrator.js",
+      "sha256": "84bfe7cf743450114b00385e9bfc206c660c433809aec3cf1ed554c23a52e951"
+    },
+    {
+      "source": "src/main/ecosystem/agentVisualState.ts",
+      "output": "out/stage12/main/ecosystem/agentVisualState.js",
+      "sha256": "9f894806a566f35245e2d5deeaf2bc86666f17bcd141e27d980dc642e2a0c7c6"
+    },
+    {
+      "source": "src/main/ecosystem/designMdRegistry.ts",
+      "output": "out/stage12/main/ecosystem/designMdRegistry.js",
+      "sha256": "4331e461b73db7ce834eb5c3a90a6fa9cc3dc445c2e8ffa14578d8e5dd851e5b"
+    },
+    {
+      "source": "src/main/ecosystem/editorialDiagramService.ts",
+      "output": "out/stage12/main/ecosystem/editorialDiagramService.js",
+      "sha256": "81a2280671b7f313b9f04cfcde55af05f24d94a6a2a89737ae2f6d3d7af426e8"
+    },
+    {
+      "source": "src/main/ecosystem/engineeringHarnessService.ts",
+      "output": "out/stage12/main/ecosystem/engineeringHarnessService.js",
+      "sha256": "9e785ce5dc2cfc8b289810b4bcdece94cb96f309a9766fc41a9018e44bcd994b"
+    },
+    {
+      "source": "src/main/ecosystem/types.ts",
+      "output": "out/stage12/main/ecosystem/types.js",
+      "sha256": "0c5d7dbb6b26078c5928e16e047c3be737ebfc31e8c57ef3c3fd5930a432119c"
+    },
+    {
+      "source": "src/main/featureFlags.ts",
+      "output": "out/stage12/main/featureFlags.js",
+      "sha256": "cb0dff8dba1024c63d9fd8cd601d901ba526615bb257533ed06c65745c405bf1"
+    },
+    {
+      "source": "src/main/security/electronRuntimeGuard.ts",
+      "output": "out/stage12/main/security/electronRuntimeGuard.js",
+      "sha256": "3d61fc2939934fdc2c718bd7913fbbb46c2124a1f74abeb058e1282f420596b4"
+    },
+    {
+      "source": "src/main/security/safeExecWindows.ts",
+      "output": "out/stage12/main/security/safeExecWindows.js",
+      "sha256": "1b609e71bc827f911cf68e70585a7df8e96aee90542cfb9dff85f15a2e71c15c"
+    },
+    {
+      "source": "src/main/security/vault.ts",
+      "output": "out/stage12/main/security/vault.js",
+      "sha256": "ec84391bbfedf21086bd09e65808fa48d927bbe9011392a1c3e039b26e422a5b"
+    },
+    {
+      "source": "src/main/services/acpAndReviewPipeline.ts",
+      "output": "out/stage12/main/services/acpAndReviewPipeline.js",
+      "sha256": "19be521fa6d820631b90737bd90245f757de68df219b24e6d75d00570d51ab1b"
+    },
+    {
+      "source": "src/main/services/adaptivePromptEnhancer.ts",
+      "output": "out/stage12/main/services/adaptivePromptEnhancer.js",
+      "sha256": "7f1ebef46e086e242f34c94727432c471dda1b4a6bab0ed4a4287d2aab0a6c92"
+    },
+    {
+      "source": "src/main/services/codexConfigPatcher.ts",
+      "output": "out/stage12/main/services/codexConfigPatcher.js",
+      "sha256": "ea04657ce5a90b1796be9ee46a2278b381540f9836fab2d75fba54307934e64d"
+    },
+    {
+      "source": "src/main/services/crossToolConfigSyncHub.ts",
+      "output": "out/stage12/main/services/crossToolConfigSyncHub.js",
+      "sha256": "1c57a57877f793db8b8e7be34857102875de423af908efd814ff23da3ce92f8c"
+    },
+    {
+      "source": "src/main/services/deterministicApprovalEngine.ts",
+      "output": "out/stage12/main/services/deterministicApprovalEngine.js",
+      "sha256": "e00b32979dc12ff9e0e283d5e0074bb91f4bb8106561f0ceff82f68b875867a9"
+    },
+    {
+      "source": "src/main/services/gatewaySecurityAndMetering.ts",
+      "output": "out/stage12/main/services/gatewaySecurityAndMetering.js",
+      "sha256": "ce8de7fc068b906c6e319363f5a73bfeddfbbbbe03d801ef610d97d25865ad42"
+    },
+    {
+      "source": "src/main/services/mcpClientService.ts",
+      "output": "out/stage12/main/services/mcpClientService.js",
+      "sha256": "d4cf8551099bc10a65885a0ef96dd885a949c6ee7d24f52e433bcac6cbcdfca8"
+    },
+    {
+      "source": "src/main/services/multimodalAttachmentPipeline.ts",
+      "output": "out/stage12/main/services/multimodalAttachmentPipeline.js",
+      "sha256": "c82825a7754e8e8084f4db048ccac2afe629b1297c81d52f9650b3790968cca5"
+    },
+    {
+      "source": "src/main/services/promptCacheStickyRouter.ts",
+      "output": "out/stage12/main/services/promptCacheStickyRouter.js",
+      "sha256": "293074427568785dfa25e148f8ae40c9acabde1beb3ebf81119e137227058630"
+    },
+    {
+      "source": "src/main/services/protocolCompatMatrix.ts",
+      "output": "out/stage12/main/services/protocolCompatMatrix.js",
+      "sha256": "00b7f7fe08cc6a065e2fe523471700da0fd80b4f0dd39b97ffbbb20686a4b4e2"
+    },
+    {
+      "source": "src/main/services/resilientNetworkTransport.ts",
+      "output": "out/stage12/main/services/resilientNetworkTransport.js",
+      "sha256": "bcb61422027cb59ef36e5fb4faf47b3eb1578039e0ece4819ca5f9176a4835a3"
+    },
+    {
+      "source": "src/main/services/skillBundleInstaller.ts",
+      "output": "out/stage12/main/services/skillBundleInstaller.js",
+      "sha256": "bf80c076b05434ba6c79bd28a72e4e34723bb56858f0af413fc8fdd7110376f8"
+    },
+    {
+      "source": "src/main/services/smartMemoryRetriever.ts",
+      "output": "out/stage12/main/services/smartMemoryRetriever.js",
+      "sha256": "45b6df3768d269d872846029d51d16a87cfdddff884155c88f323cf33fb50577"
+    },
+    {
+      "source": "src/main/services/streamDeltaCoalescer.ts",
+      "output": "out/stage12/main/services/streamDeltaCoalescer.js",
+      "sha256": "8885fd0eb757f5d8953cb5d3f07bca192c03969bd9f4daa7a2c46fb9072d34d4"
+    },
+    {
+      "source": "src/main/services/streamSnapshotRegistry.ts",
+      "output": "out/stage12/main/services/streamSnapshotRegistry.js",
+      "sha256": "d617296bcc2f23e71e1533bfe0209d93f2e059d57a8e542c73d2939714248d9f"
+    },
+    {
+      "source": "src/main/services/undoCheckpointManager.ts",
+      "output": "out/stage12/main/services/undoCheckpointManager.js",
+      "sha256": "a8a45c69753d9c4e4bbdee3c74e7c90885c152e3870f5555973c68697fdf65be"
+    },
+    {
+      "source": "src/main/services/workspaceEngineeringTools.ts",
+      "output": "out/stage12/main/services/workspaceEngineeringTools.js",
+      "sha256": "b2b75901075f3e3cb7b6b084e3496ace310e2145f75ea627f4b5ebcd88f7ec62"
+    },
+    {
+      "source": "src/main/services/workspaceIntelligence.ts",
+      "output": "out/stage12/main/services/workspaceIntelligence.js",
+      "sha256": "5c967b5047b8bf348a8879e859cbb3b1890304412333e22ca8c43a4512df1617"
+    },
+    {
+      "source": "src/main/services/worktreeIsolationService.ts",
+      "output": "out/stage12/main/services/worktreeIsolationService.js",
+      "sha256": "9c4692fc151aa0b933fcf4ede2cacf91fea6d6bed3951b3bfc12e4f3cd043457"
+    },
+    {
+      "source": "src/main/workstation/hudOverlayManager.ts",
+      "output": "out/stage12/main/workstation/hudOverlayManager.js",
+      "sha256": "24938fd2d9629fead83a01fe7b053d32fa4e7ed5ab224c76d0619473715e77d3"
+    },
+    {
+      "source": "src/main/workstation/imRemoteBridge.ts",
+      "output": "out/stage12/main/workstation/imRemoteBridge.js",
+      "sha256": "4fe55f530a0a0005e47a51c87528090606801bea719d00486b7a6beda123ee5e"
+    },
+    {
+      "source": "src/main/workstation/localScriptRunner.ts",
+      "output": "out/stage12/main/workstation/localScriptRunner.js",
+      "sha256": "a7223b21456cb5b6c38d86277e291915f9e33999e114c57a63bc56d801d9b5f0"
+    },
+    {
+      "source": "src/main/workstation/nativeAgentRuntime.ts",
+      "output": "out/stage12/main/workstation/nativeAgentRuntime.js",
+      "sha256": "6c4444872906ed8069515c6508da67213f998c9b76394dd85d0439d44b54de0e"
+    },
+    {
+      "source": "src/main/workstation/types.ts",
+      "output": "out/stage12/main/workstation/types.js",
+      "sha256": "2d5dacac929836bb3b02555f40dde306b6f278506ea12c2e98f383e72cbb79ce"
+    },
+    {
+      "source": "src/main/workstation/windowsComputerUse.ts",
+      "output": "out/stage12/main/workstation/windowsComputerUse.js",
+      "sha256": "f10783ff8464021ef2f76e6c44bff938e847dee371a1ef78a8c02f5958b9ba60"
+    },
+    {
+      "source": "src/main/workstation/workflowSchedulerService.ts",
+      "output": "out/stage12/main/workstation/workflowSchedulerService.js",
+      "sha256": "ac8e1328a117dd3dde3e4e791bddbda9afa4af061ed5f4fc0acc469996942f77"
+    },
+    {
+      "source": "src/main/workstation/workstationDbMigration.ts",
+      "output": "out/stage12/main/workstation/workstationDbMigration.js",
+      "sha256": "c666d046349ecb794a8c5392f09a0922ad2bf7e830940a08ae19d304c3840d5f"
+    },
+    {
+      "source": "src/shared/ecosystem/openUiSegmenter.ts",
+      "output": "out/stage12/shared/ecosystem/openUiSegmenter.js",
+      "sha256": "89d05ed2bb011e507eb96972e4ba5a09fb280ed4d57b8a3bf183a79a2859d885"
+    },
+    {
+      "source": "src/shared/ipc/streamEvents.ts",
+      "output": "out/stage12/shared/ipc/streamEvents.js",
+      "sha256": "893ce10459a25ecc1bb62ecbb01fa0d164d38bbbcb0659dddc2677deea7a9417"
+    }
+  ]
+}
