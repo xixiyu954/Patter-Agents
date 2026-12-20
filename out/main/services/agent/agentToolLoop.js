@@ -639,7 +639,7 @@ var PatterAgentToolLoop = class {
 						userContent: stagedBundle.content,
 						historyMessages,
 						memoryBlockText: memoryBlock.text,
-				stage67PromptBlock: (() => { try { return this.stage67PromptProvider?.({ workspacePath: input.workspacePath ?? conv.workspacePath ?? null }) ?? ""; } catch { return ""; } })(),
+				stage67PromptBlock: (() => { try { return this.stage67PromptProvider?.({ workspacePath: input.workspacePath ?? conv.workspacePath ?? null, userPrompt: typeof input.prompt === "string" ? input.prompt.slice(0, 4000) : "" }) ?? ""; } catch { return ""; } })(),
 						expertPrompt: activeExpert?.systemPrompt ?? null,
 						activatedBodies,
 						maxModelTurns,

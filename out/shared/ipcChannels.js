@@ -1,7 +1,7 @@
 // Reconstructed from shipped v5.0.0 bundle (Phase 0 baseline freeze). Do not edit the
 // installer/ originals; this file is the editable baseline. See BASELINE.md.
-// Original module: src/shared/ipcChannels.ts
-// src/shared/ipcChannels.ts
+// Original module: D:/反重力/antigravity/scratch/patter/src/shared/ipcChannels.ts
+// D:/反重力/antigravity/scratch/patter/src/shared/ipcChannels.ts
 var IPC_CHANNELS = {
 	BOOTSTRAP: "patter:bootstrap",
 	SET_THEME: "patter:settings:setTheme",
@@ -190,6 +190,11 @@ var IPC_CHANNELS = {
 	ECOSYSTEM_OPENUI_ACTION: "patter:ecosystem:openuiAction",
 	ECOSYSTEM_DIAGRAM_GENERATE: "patter:ecosystem:diagramGenerate",
 	ECOSYSTEM_DIAGRAM_EXPORT: "patter:ecosystem:diagramExport",
+	// 6.2.0 trilogy: feature switches + discipline, licenses, editorial diagram intake.
+	ECOSYSTEM_FEATURES_GET: "patter:ecosystem:featuresGet",
+	ECOSYSTEM_FEATURES_SET: "patter:ecosystem:featuresSet",
+	ECOSYSTEM_LICENSES_GET: "patter:ecosystem:licensesGet",
+	ECOSYSTEM_DIAGRAM_EDITORIAL: "patter:ecosystem:diagramEditorial",
 	ECOSYSTEM_STATE_EVENT: "patter:ecosystem:state",
 };
 module.exports = { IPC_CHANNELS };

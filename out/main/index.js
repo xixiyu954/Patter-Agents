@@ -1058,6 +1058,10 @@ function registerIpc() {
 	eco(IPC_CHANNELS.ECOSYSTEM_OPENUI_ACTION, (raw) => stage67Services.openuiAction(raw ?? {}));
 	eco(IPC_CHANNELS.ECOSYSTEM_DIAGRAM_GENERATE, (raw) => stage67Services.generateDiagram(raw ?? {}));
 	eco(IPC_CHANNELS.ECOSYSTEM_DIAGRAM_EXPORT, (raw) => stage67Services.diagramExport(raw ?? {}));
+	eco(IPC_CHANNELS.ECOSYSTEM_FEATURES_GET, () => stage67Services.featuresGet());
+	eco(IPC_CHANNELS.ECOSYSTEM_FEATURES_SET, (raw) => stage67Services.featuresSet(raw ?? {}));
+	eco(IPC_CHANNELS.ECOSYSTEM_LICENSES_GET, () => stage67Services.licensesGet());
+	eco(IPC_CHANNELS.ECOSYSTEM_DIAGRAM_EDITORIAL, (raw) => stage67Services.diagramEditorial(raw ?? {}));
 	// Stage 5 (PR-20) HUD: registered directly (not via the main-window
 	// secure registrar) and verified against the HUD webContents, so
 	// the HUD's minimal preload can never reach workstation channels
@@ -1782,6 +1786,21 @@ electron.app.whenReady().then(async () => {
 	p6MainLog("startup", `whenReady，版本 ${electron.app.getVersion ? electron.app.getVersion() : "?"}，userData=${electron.app.getPath("userData")}`);
 	vault = new SecretVault();
 	db = new PatterDatabase((0, node_path.join)(electron.app.getPath("userData"), "data"), vault, { isPackaged: electron.app.isPackaged });
+	// 6.2.0 one-time migration (trilogy default-on): flips stored
+	// "false" for exactly engineeringHarness/openUiCards/
+	// editorialDiagrams/unifiedApproval, with backup + applied
+	// marker. Failure is logged and retried next launch; startup
+	// is never blocked and no other flag is touched.
+	try {
+		const { runMigration620 } = require("../stage12/main/ecosystem/migration620.js");
+		const migration = runMigration620({
+			get: (key) => { const v = db.getSetting(key, ""); return v === "" ? null : v; },
+			set: (key, value) => db.setSetting(key, value)
+		}, new Date().toISOString());
+		if (migration.applied) p6MainLog("migration-620", `trilogy default-on applied, flipped: ${migration.flipped.join(",") || "none"}`);
+	} catch (err) {
+		p6MainLog("migration-620", "migration failed, will retry next launch", err instanceof Error ? err : new Error(String(err)));
+	}
 	featureFlags = loadFeatureFlags({ getSetting: (k, f) => db.getSetting(k, f), isPackaged: electron.app.isPackaged });
 	vault.setFeatureFlags(featureFlags);
 	vault.setDataDir(db.dataDir);
@@ -2021,6 +2040,22 @@ electron.app.whenReady().then(async () => {
 			subscriptions: db.v3.listSubscriptions()
 		}),
 		dialog: electron.dialog,
+		// 6.2.0 PNG export: offscreen capturePage of the checked
+		// standalone diagram HTML (no scripts, no remote resources —
+		// enforced by diagram620 check before this is ever called).
+		capturePng: async (html, width, height) => {
+			const win = new electron.BrowserWindow({
+				show: false, width, height, useContentSize: true,
+				webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false }
+			});
+			try {
+				await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+				await new Promise((resolve) => setTimeout(resolve, 350));
+				const image = await win.webContents.capturePage();
+				return image.toPNG();
+			} finally { if (!win.isDestroyed()) win.destroy(); }
+		},
+		resourcesPath: process.resourcesPath || null,
 		onStateChanged: () => {
 			if (mainWindow && !mainWindow.isDestroyed()) {
 				try { mainWindow.webContents.send(IPC_CHANNELS.ECOSYSTEM_STATE_EVENT, stage67Services.status()); } catch {}

@@ -96,6 +96,14 @@ function validateMcpArgs(schema, value, depth = 0, path = "$") {
 	return null;
 }
 
+const HARNESS_TOOL_DEFS_620 = [
+	{ name: "harness_brainstorm", description: "Superpowers 阶段1：开启工程纪律会话进入 BRAINSTORMING（goal 必填；已有未完成会话时失败关闭）", modelSchema: { type: "object", properties: { goal: { type: "string" }, workspaceRoot: { type: "string" } }, required: ["goal"] } },
+	{ name: "harness_approve_design", description: "Superpowers 阶段1→2：提交设计正文确认（design 全文落盘校验并绑定 digest，用户确认后调用）", modelSchema: { type: "object", properties: { design: { type: "string" }, note: { type: "string" } }, required: ["design"] } },
+	{ name: "harness_approve_plan", description: "Superpowers 阶段2→3：提交实施计划正文确认（plan 全文落盘校验并绑定 digest）", modelSchema: { type: "object", properties: { plan: { type: "string" }, note: { type: "string" } }, required: ["plan"] } },
+	{ name: "harness_setup_worktree", description: "Superpowers 阶段3→4：真建 git worktree 隔离（branchName 必填，repoRoot 缺省用会话 workspaceRoot；经统一审批）", modelSchema: { type: "object", properties: { branchName: { type: "string" }, repoRoot: { type: "string" } }, required: ["branchName"] } },
+	{ name: "harness_record_tdd_cycle", description: "Superpowers 阶段4：记录 TDD 轮次（phase=red 时推进到 CODE_REVIEW；green/refactor 仅登记证据不跳步）", modelSchema: { type: "object", properties: { phase: { type: "string", enum: ["red", "green", "refactor"] }, summary: { type: "string" }, command: { type: "string" }, exitCode: { type: "integer" } }, required: ["phase", "summary"] } },
+	{ name: "harness_complete_session", description: "Superpowers 阶段6：完成会话（要求审阅通过+最新真实验证证据 exitCode=0，否则失败关闭）", modelSchema: { type: "object", properties: { summary: { type: "string" } } } }
+];
 var ToolRegistry = class {
 	artifacts;
 	exporter;
@@ -154,9 +162,14 @@ var ToolRegistry = class {
 	stage67Capability(name) {
 		if (!this.flags.isEnabled("unifiedApproval")) return { ok: false, reason: "unifiedApproval is off" };
 		if (!this.#approvalService) return { ok: false, reason: "approval service unavailable" };
-		if (name === "generate_editorial_diagram") {
+		if (name === "generate_editorial_diagram" || name === "editorial_diagram_design") {
 			if (!this.flags.isEnabled("editorialDiagrams")) return { ok: false, reason: "feature editorialDiagrams is off" };
 			if (!this.#stage67Deps?.generateDiagram) return { ok: false, reason: "DIAGRAM_SERVICE_UNAVAILABLE" };
+			return { ok: true };
+		}
+		if (name.startsWith("harness_")) {
+			if (!this.flags.isEnabled("engineeringHarness")) return { ok: false, reason: "feature engineeringHarness is off" };
+			if (!this.#stage67Deps?.harnessTool) return { ok: false, reason: "HARNESS_SERVICE_UNAVAILABLE" };
 			return { ok: true };
 		}
 		return { ok: false, reason: "unknown stage67 tool" };
@@ -170,7 +183,55 @@ var ToolRegistry = class {
 		if (!this.stage67Capability("generate_editorial_diagram").ok && this.#tools.has("generate_editorial_diagram")) {
 			this.#tools.delete("generate_editorial_diagram");
 		}
+		if (!this.stage67Capability("editorial_diagram_design").ok && this.#tools.has("editorial_diagram_design")) {
+			this.#tools.delete("editorial_diagram_design");
+		}
+		for (const name of HARNESS_TOOL_DEFS_620.map((d) => d.name)) {
+			if (!this.stage67Capability(name).ok && this.#tools.has(name)) this.#tools.delete(name);
+		}
 		if (!deps) return;
+		// 6.2.0 Superpowers harness model tools (dual-track trigger):
+		// the model drives the six-phase gate itself; every call is
+		// validated/persisted by the stage67 facade. local_state +
+		// approval none: gate state changes are not file writes, and
+		// the discipline gate explicitly allows harness_* tools.
+		for (const def of HARNESS_TOOL_DEFS_620) {
+			if (this.stage67Capability(def.name).ok && !this.#tools.has(def.name)) {
+				this.register({
+					name: def.name,
+					description: def.description,
+					inputSchema: zod.z.record(zod.z.string(), zod.z.unknown()),
+					outputSchema: genericOutputSchema,
+					riskLevel: "local_state",
+					requiresWorkspace: false,
+					approvalPolicy: "none",
+					source: "ecosystem",
+					timeoutMs: 60000,
+					modelSchema: def.modelSchema,
+					execute: async (input, ctx) => deps.harnessTool(def.name, input ?? {}, ctx)
+				});
+			}
+		}
+		if (this.stage67Capability("editorial_diagram_design").ok && !this.#tools.has("editorial_diagram_design") && deps.editorialDiagram) {
+			this.register({
+				name: "editorial_diagram_design",
+				description: "杂志级信息图（Diagram Design 54 类全量本地）：先以 intent/typeId 调用取该类参考与青瓷皮肤规范，再手写自包含 HTML+内嵌 SVG 以 html 字段回调用校验落缓存（禁脚本/远程资源，校验不过失败关闭）；返回 diagramId 后用户可在界面预览并导出 SVG/HTML/PNG",
+				inputSchema: zod.z.object({
+					intent: zod.z.string().max(500).optional(),
+					typeId: zod.z.string().max(64).optional(),
+					title: zod.z.string().max(200).optional(),
+					html: zod.z.string().max(2097152).optional()
+				}),
+				outputSchema: genericOutputSchema,
+				riskLevel: "read_only",
+				requiresWorkspace: false,
+				approvalPolicy: "none",
+				source: "ecosystem",
+				timeoutMs: 60000,
+				modelSchema: { type: "object", properties: { intent: { type: "string" }, typeId: { type: "string" }, title: { type: "string" }, html: { type: "string" } } },
+				execute: async (input) => deps.editorialDiagram(input ?? {})
+			});
+		}
 		if (this.stage67Capability("generate_editorial_diagram").ok && !this.#tools.has("generate_editorial_diagram")) {
 			this.register({
 				name: "generate_editorial_diagram",
@@ -638,6 +699,7 @@ var ToolRegistry = class {
 					ok: Boolean(result?.ok),
 					summary: typeof result?.summary === "string" ? result.summary : "",
 					data: result?.data ?? null,
+					input: inputSnapshot ?? null,
 					runId: ctx.runId ?? null,
 					conversationId: ctx.conversationId ?? null,
 					workspacePath: ctx.workspacePath ?? null
@@ -1056,6 +1118,7 @@ var ToolRegistry = class {
 			else if (tool.name === "script.run") out.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: { type: "object", properties: { runtime: { type: "string", enum: ["python", "node"] }, scriptPath: { type: "string" }, inlineCode: { type: "string" }, args: { type: "array", items: { type: "string" } }, timeoutMs: { type: "integer" }, outputSubdir: { type: "string" } }, required: ["runtime"] } } });
 			else if (tool.name === "gui.executeGoal") out.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: { type: "object", properties: { goal: { type: "string" }, targetProcess: { type: "string" } }, required: ["goal", "targetProcess"] } } });
 			else if (tool.name === "acp.review") out.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: { type: "object", properties: { generatorModel: { type: "string" }, reviewerModel: { type: "string" }, reviewBundle: { type: "object" } }, required: ["generatorModel", "reviewerModel", "reviewBundle"] } } });
+			else if (tool.modelSchema) out.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.modelSchema } });
 			else if (tool.name === "generate_editorial_diagram") out.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: { type: "object", properties: { title: { type: "string" }, subtitle: { type: "string" }, diagramType: { type: "string", enum: ["architecture-layers", "system-flow", "timeline-horizontal", "quadrant-matrix", "comparison-split", "funnel-pipeline", "hub-and-spoke", "sequence-lanes", "decision-tree", "roadmap-milestones"] }, nodes: { type: "array", items: { type: "object", properties: { id: { type: "string" }, label: { type: "string" }, sublabel: { type: "string" }, lane: { type: "string" }, highlight: { type: "boolean" } }, required: ["id", "label"] } }, edges: { type: "array", items: { type: "object", properties: { from: { type: "string" }, to: { type: "string" }, label: { type: "string" } }, required: ["from", "to"] } } }, required: ["title", "diagramType", "nodes"] } } });
 		}
 		return out;

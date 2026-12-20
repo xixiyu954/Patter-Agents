@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T09:45:26.683Z",
+  "generatedAt": "2026-12-20T10:46:14.911Z",
   "modules": [
     {
       "source": "src/main/bootstrap/stagedStartup.ts",
@@ -27,6 +27,11 @@
       "sha256": "4331e461b73db7ce834eb5c3a90a6fa9cc3dc445c2e8ffa14578d8e5dd851e5b"
     },
     {
+      "source": "src/main/ecosystem/diagram620.ts",
+      "output": "out/stage12/main/ecosystem/diagram620.js",
+      "sha256": "ce7161b2f0d49a06ca3c0862b124dc4e33878f51dbce7b7154f16d564c52e288"
+    },
+    {
       "source": "src/main/ecosystem/editorialDiagramService.ts",
       "output": "out/stage12/main/ecosystem/editorialDiagramService.js",
       "sha256": "81a2280671b7f313b9f04cfcde55af05f24d94a6a2a89737ae2f6d3d7af426e8"
@@ -34,7 +39,17 @@
     {
       "source": "src/main/ecosystem/engineeringHarnessService.ts",
       "output": "out/stage12/main/ecosystem/engineeringHarnessService.js",
-      "sha256": "9e785ce5dc2cfc8b289810b4bcdece94cb96f309a9766fc41a9018e44bcd994b"
+      "sha256": "24da763aac55fbbe08f22895c5a7202dc8f0b6b6601ea57b528f5cb29dc6f9eb"
+    },
+    {
+      "source": "src/main/ecosystem/migration620.ts",
+      "output": "out/stage12/main/ecosystem/migration620.js",
+      "sha256": "2a191330805278d62d17ced2a1d075a6f212cd2691dc910a3eea0445bfb6d72d"
+    },
+    {
+      "source": "src/main/ecosystem/superpowers620.ts",
+      "output": "out/stage12/main/ecosystem/superpowers620.js",
+      "sha256": "f774156d08713819c230e889e81c3b7cf276da1f69e26a6c3c35cee137ce7153"
     },
     {
       "source": "src/main/ecosystem/types.ts",
@@ -44,7 +59,7 @@
     {
       "source": "src/main/featureFlags.ts",
       "output": "out/stage12/main/featureFlags.js",
-      "sha256": "cb0dff8dba1024c63d9fd8cd601d901ba526615bb257533ed06c65745c405bf1"
+      "sha256": "e1ca4c9a4813517c7c4a6fbcd5a11470e193065be15785f9652694dd7332ad32"
     },
     {
       "source": "src/main/security/electronRuntimeGuard.ts",
@@ -199,7 +214,7 @@
     {
       "source": "src/shared/ecosystem/openUiSegmenter.ts",
       "output": "out/stage12/shared/ecosystem/openUiSegmenter.js",
-      "sha256": "89d05ed2bb011e507eb96972e4ba5a09fb280ed4d57b8a3bf183a79a2859d885"
+      "sha256": "368dba9fa611014c4c62658c7e46afc1aafd3d78c0e2af84fa012277c2e03668"
     },
     {
       "source": "src/shared/ipc/streamEvents.ts",

@@ -2,7 +2,7 @@
 // Sandboxed preload cannot require() local files, so src/shared/ipcChannels.ts stays inlined
 // here (identical copy also lives at out/shared/ipcChannels.js for the main process). See BASELINE.md.
 let electron = require("electron");
-// src/shared/ipcChannels.ts
+// D:/反重力/antigravity/scratch/patter/src/shared/ipcChannels.ts
 var IPC_CHANNELS = {
 	BOOTSTRAP: "patter:bootstrap",
 	SET_THEME: "patter:settings:setTheme",
@@ -191,9 +191,14 @@ var IPC_CHANNELS = {
 	ECOSYSTEM_OPENUI_ACTION: "patter:ecosystem:openuiAction",
 	ECOSYSTEM_DIAGRAM_GENERATE: "patter:ecosystem:diagramGenerate",
 	ECOSYSTEM_DIAGRAM_EXPORT: "patter:ecosystem:diagramExport",
+	// 6.2.0 trilogy: feature switches + discipline, licenses, editorial diagram intake.
+	ECOSYSTEM_FEATURES_GET: "patter:ecosystem:featuresGet",
+	ECOSYSTEM_FEATURES_SET: "patter:ecosystem:featuresSet",
+	ECOSYSTEM_LICENSES_GET: "patter:ecosystem:licensesGet",
+	ECOSYSTEM_DIAGRAM_EDITORIAL: "patter:ecosystem:diagramEditorial",
 	ECOSYSTEM_STATE_EVENT: "patter:ecosystem:state",
 };
-// src/preload/index.ts
+// D:/反重力/antigravity/scratch/patter/src/preload/index.ts
 electron.contextBridge.exposeInMainWorld("patter", {
 	bootstrap: () => electron.ipcRenderer.invoke(IPC_CHANNELS.BOOTSTRAP),
 	onStream: (cb) => {
@@ -503,6 +508,10 @@ electron.contextBridge.exposeInMainWorld("patter", {
 		openuiAction: (action) => electron.ipcRenderer.invoke(IPC_CHANNELS.ECOSYSTEM_OPENUI_ACTION, action),
 		diagramGenerate: (request) => electron.ipcRenderer.invoke(IPC_CHANNELS.ECOSYSTEM_DIAGRAM_GENERATE, request),
 		diagramExport: (input) => electron.ipcRenderer.invoke(IPC_CHANNELS.ECOSYSTEM_DIAGRAM_EXPORT, input),
+		featuresGet: () => electron.ipcRenderer.invoke(IPC_CHANNELS.ECOSYSTEM_FEATURES_GET),
+		featuresSet: (input) => electron.ipcRenderer.invoke(IPC_CHANNELS.ECOSYSTEM_FEATURES_SET, input),
+		licensesGet: () => electron.ipcRenderer.invoke(IPC_CHANNELS.ECOSYSTEM_LICENSES_GET),
+		diagramEditorial: (input) => electron.ipcRenderer.invoke(IPC_CHANNELS.ECOSYSTEM_DIAGRAM_EDITORIAL, input),
 		onState: (cb) => {
 			const handler = (_e, payload) => cb(payload);
 			electron.ipcRenderer.on(IPC_CHANNELS.ECOSYSTEM_STATE_EVENT, handler);

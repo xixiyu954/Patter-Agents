@@ -1,7 +1,7 @@
 {
   "name": "patter",
-  "version": "6.1.3",
-  "description": "Patter（淅语）6.1.3 — 天青听雨动效系统（背景雨丝/涟漪、月洞门光晕呼吸、水箱水波、卡片 stagger、流式光标、落章动画、数字滚动；失焦暂停/reduced-motion）× 汝窑天青·苏州博物馆 OS × Orca 多智能体舰队指挥舱、纯云端直连（本地网关已移除）",
+  "version": "6.2.0",
+  "description": "Patter（淅语）6.2.0 — 三项目真内置：Superpowers 15 skills+六阶段门全周期、OpenUI react-lang 青瓷组件库交互卡、Diagram Design 54 类杂志级信息图；四开关默认开，纯云端直连",
   "main": "./out/main/index.js",
   "author": "Patter",
   "license": "MIT",
@@ -14,15 +14,17 @@
     "build:core": "node tools/build-stage12.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:stage12": "node tools/verify-stage12.js",
-    "predist:win": "npm run build:core && npm run build:renderer-v55 && npm run verify",
-    "prepack:win": "npm run build:core && npm run build:renderer-v55 && npm run verify",
+    "predist:win": "npm run build:core && npm run build:openui-vendor && npm run build:renderer-v55 && npm run verify",
+    "prepack:win": "npm run build:core && npm run build:openui-vendor && npm run build:renderer-v55 && npm run verify",
     "verify:stage3": "node tools/verify-stage3.js",
     "verify:stage4": "node tools/verify-stage4.js",
     "verify:stage5": "node --test tools/verify-stage5.js",
     "build:renderer-stage5": "node tools/build-renderer-v55.js",
     "build:renderer-v55": "node tools/build-renderer-v55.js",
     "verify:stage67": "node --test tools/verify-stage67.js",
-    "verify:wiring": "node --test tools/verify-production-wiring.js"
+    "verify:wiring": "node --test tools/verify-production-wiring.js",
+    "build:openui-vendor": "node tools/build-openui-vendor.js",
+    "verify:620": "node --test tools/verify-620.js"
   },
   "dependencies": {
     "diff": "^9.0.0",
@@ -37,6 +39,7 @@
     "dompurify": "^3.5.1",
     "electron": "45.8.2",
     "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.0",
     "eslint-scope": "^8.2.0",
     "lucide-react": "^1.94.0",
     "marked": "^18.4.2",
@@ -67,6 +70,10 @@
       {
         "from": "resources/builtin-skills",
         "to": "builtin-skills"
+      },
+      {
+        "from": "resources/licenses",
+        "to": "licenses"
       }
     ],
     "publish": [

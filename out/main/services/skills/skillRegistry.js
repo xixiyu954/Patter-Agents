@@ -1,6 +1,6 @@
 // Reconstructed from shipped v5.0.0 bundle (Phase 0 baseline freeze). Do not edit the
 // installer/ originals; this file is the editable baseline. See BASELINE.md.
-// Original module: src/main/services/skills/skillRegistry.ts
+// Original module: D:/反重力/antigravity/scratch/patter/src/main/services/skills/skillRegistry.ts
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_os = require("node:os");
@@ -13,7 +13,7 @@ const { disabledFeatureFlags } = require("../../../stage12/main/featureFlags.js"
 function sha256Buf(buf) { return node_crypto.createHash("sha256").update(buf).digest("hex"); }
 const { SkillLoader, scanSkillRoot } = require("./skillLoader.js");
 const { SkillTrustService } = require("./skillTrustService.js");
-// src/main/services/skills/skillRegistry.ts
+// D:/反重力/antigravity/scratch/patter/src/main/services/skills/skillRegistry.ts
 function resolveDefaultBuiltinSkillsDir() {
 	const candidates = [
 		process.resourcesPath ? (0, node_path.join)(process.resourcesPath, "builtin-skills") : "",
@@ -27,6 +27,26 @@ function resolveDefaultBuiltinSkillsDir() {
 function resolveDefaultGlobalSkillsDir() {
 	return (0, node_path.join)((0, node_os.homedir)(), ".gemini", "config", "skills");
 }
+// 6.2.0 Superpowers / Diagram Design intent triggers (dual-track with
+// the harness model tools). Keys are skill `name` values from the
+// bundled SKILL.md frontmatter (flat-registered builtin skills).
+const SUPERPOWERS_INTENT_620 = {
+	"brainstorming": /(头脑风暴|brainstorm|新功能|做个|开发|实现|重构|设计方案|需求|feature|build|implement|refactor)/i,
+	"writing-plans": /(写计划|实施计划|拆解|分步|plan|roadmap|任务清单)/i,
+	"executing-plans": /(执行计划|按计划|execute.*plan)/i,
+	"dispatching-parallel-agents": /(并行|多分支|parallel|同时.*(做|跑|改))/i,
+	"subagent-driven-development": /(子智能体|subagent|派发|舰队|fleet)/i,
+	"using-git-worktrees": /(worktree|隔离分支|特性分支)/i,
+	"finishing-a-development-branch": /(合并分支|收尾|finish.*branch|merge)/i,
+	"requesting-code-review": /(代码审阅|code review|评审|review)/i,
+	"receiving-code-review": /(审阅意见|评审反馈|review feedback)/i,
+	"test-driven-development": /(tdd|先写测试|测试驱动|red.?green)/i,
+	"systematic-debugging": /(调试|debug|bug|报错|故障|排查|崩溃|失败)/i,
+	"verification-before-completion": /(验收|验证|verify|完成前|自测)/i,
+	"writing-skills": /(写技能|创建技能|writing.?skills|skill.*(创建|编写))/i,
+	"diagnosing-superpowers": /(技能没触发|superpowers.*(问题|诊断)|diagnos)/i,
+	"diagram-design": /(信息图|架构图|时序图|流程图|diagram|infographic|发表级|杂志级|画.*图|图表)/i
+};
 var SkillRegistryService = class {
 	db;
 	discoveredMap = /* @__PURE__ */ new Map();
@@ -216,6 +236,26 @@ var SkillRegistryService = class {
 			if (activeBuiltinIds.has("builtin:patter-folder-review") && roles.has("role-researcher")) this.db.v2.upsertSkillBinding("builtin:patter-folder-review", "role-researcher", "preferred");
 			if (activeBuiltinIds.has("builtin:patter-document-summary") && roles.has("role-researcher")) this.db.v2.upsertSkillBinding("builtin:patter-document-summary", "role-researcher", "preferred");
 		}
+		// 6.2.0: ensure Superpowers/Diagram role bindings exist even
+		// on machines that already have bindings (only adds missing
+		// preferred bindings, never overrides user choices).
+		try {
+			const roles620 = new Set(this.db.listRoles().map((r) => r.id));
+			const existing620 = new Set(this.db.v2.listSkillBindings().map((b) => `${b.skillId}|${b.roleId}`));
+			const want620 = [
+				["builtin:superpowers-brainstorming", "role-planner"], ["builtin:superpowers-writing-plans", "role-planner"],
+				["builtin:superpowers-test-driven-development", "role-coder"], ["builtin:superpowers-systematic-debugging", "role-coder"],
+				["builtin:superpowers-verification-before-completion", "role-reviewer"], ["builtin:superpowers-requesting-code-review", "role-reviewer"],
+				["builtin:diagram-design", "role-planner"]
+			];
+			for (const [skillId, roleId] of want620) {
+				const name620 = skillId.slice("builtin:".length);
+				const present = [...activeBuiltinIds].some((id) => id === skillId || id.endsWith(":" + name620));
+				if (present && roles620.has(roleId) && !existing620.has(`${skillId}|${roleId}`)) {
+					try { this.db.v2.upsertSkillBinding(skillId, roleId, "preferred"); } catch {}
+				}
+			}
+		} catch {}
 		const allStored = this.db.v2.listSkillsState();
 		const issues = [
 			...builtinScan.issues,
@@ -299,6 +339,9 @@ var SkillRegistryService = class {
 				} else if (s.name === "patter-project-overview" && /(项目|仓库|架构|代码结构|技术栈|readme)/i.test(q)) {
 					score += 58;
 					reasons.push("契合项目概览意图");
+				} else if (SUPERPOWERS_INTENT_620[s.name] && SUPERPOWERS_INTENT_620[s.name].test(q)) {
+					score += 62;
+					reasons.push("Superpowers 意图触发（6.2.0 双轨）");
 				} else if (s.tags.some((t) => q.includes(t.toLowerCase()))) {
 					score += 22;
 					reasons.push("标签匹配");

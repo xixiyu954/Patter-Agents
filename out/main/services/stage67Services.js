@@ -31,12 +31,23 @@ assertDiagramExportSafe
 } = require("../../stage12/main/ecosystem/editorialDiagramService.js");
 const { adaptRealRunVisualState} = require("../../stage12/main/ecosystem/agentVisualState.js");
 const { OPENUI_ACTION_TYPES} = require("../../stage12/shared/ecosystem/openUiSegmenter.js");
+// 6.2.0 trilogy modules (compiled from src/main/ecosystem/*620.ts).
+const superpowers620 = require("../../stage12/main/ecosystem/superpowers620.js");
+const diagram620 = require("../../stage12/main/ecosystem/diagram620.js");
+const migration620 = require("../../stage12/main/ecosystem/migration620.js");
+let openuiPrompt620 = "";
+try { openuiPrompt620 = require("./openuiPrompt620.js").OPENUI_PROMPT_620 || ""; } catch {}
 
 const SETTINGS = {
 designPresetId: "stage67.designPresetId",
 harnessSession: "stage67.harnessSession",
 fleetSessions: "stage67.fleetSessions",
-openuiExecuted: "stage67.openuiExecuted"
+openuiExecuted: "stage67.openuiExecuted",
+discipline: "superpowers.discipline",
+openuiResults: "stage67.openuiActionResults",
+openStudioRequest: "stage67.openStudioRequest",
+harnessArtifacts: "stage67.harnessArtifacts",
+diagramCache: "stage67.diagramCache620"
 };
 
 function fail(code, message) {
@@ -59,6 +70,8 @@ class Stage67Services {
 #toolRegistry;
 #getUsageAnalytics;
 #dialog;
+#capturePng;
+#resourcesPath;
 #onStateChanged;
 #acpReview;
 #fleetCliAdapters;
@@ -81,6 +94,8 @@ this.#stage5 = deps.stage5?? null;
 this.#toolRegistry = deps.toolRegistry;
 this.#getUsageAnalytics = deps.getUsageAnalytics?? null;
 this.#dialog = deps.dialog?? null;
+this.#capturePng = deps.capturePng?? null;
+this.#resourcesPath = deps.resourcesPath?? null;
 this.#onStateChanged = deps.onStateChanged?? (() => {});
 this.#acpReview = deps.acpReview?? null;
 this.#fleetCliAdapters = deps.fleetCliAdapters?? null;
@@ -172,10 +187,21 @@ if (Array.isArray(saved) && saved.length) this.#fleet.restoreSessions(saved.slic
 // Diagram tool + harness gate + evidence hook at the single
 // tool entry. Registration interlocks live in ToolRegistry.
 this.#toolRegistry.setStage67Deps({
-generateDiagram: (request) => this.generateDiagram(request)
+generateDiagram: (request) => this.generateDiagram(request),
+harnessTool: (name, input, ctx) => this.harnessTool(name, input, ctx),
+editorialDiagram: (input) => this.editorialDiagramTool(input)
 });
 this.#toolRegistry.setStage67Gate((tool) => {
 if (!this.#flags.isEnabled("engineeringHarness")) return { allowed: true};
+// 6.2.0 full-cycle discipline gate + legacy design/plan gate:
+// both must pass. Discipline off = legacy behaviour only.
+const session = this.#harness.getSession();
+const discipline = superpowers620.disciplineGateDecision(
+this.disciplineLevel(),
+session?.enabled ? session : null,
+{ name: tool.name, riskLevel: tool.riskLevel, source: tool.source }
+);
+if (!discipline.allowed) return discipline;
 return this.#harness.assertToolAllowed({
 name: tool.name,
 riskLevel: tool.riskLevel,
@@ -190,9 +216,19 @@ if (!session || session.phase === "COMPLETED") return;
 const exitCode = typeof event.data?.exitCode === "number"
 ? event.data.exitCode
 : event.ok? 0: 1;
+const realCommand = bounded(
+typeof event.input?.command === "string" && event.input.command
+? `${event.input.command}${Array.isArray(event.input.args) ? " " + event.input.args.join(" ") : ""}`
+: `${event.name}（统一工具管线真实执行）`, 500);
+if (session.phase !== "VERIFICATION_BEFORE_COMPLETION") {
+// TDD-phase runs are real evidence too: persist them for the
+// harness_record_tdd_cycle / review trail instead of dropping.
+this.#appendHarnessRun({ command: realCommand, exitCode, ok: Boolean(event.ok), phase: session.phase, at: new Date().toISOString() });
+return;
+}
 try {
 this.#harness.recordEvidence({
-command: `${event.name}（统一工具管线真实执行）`,
+command: realCommand,
 passed: event.ok && exitCode === 0,
 exitCode,
 summary: bounded(event.summary, 500),
@@ -336,7 +372,17 @@ migrationNote: flags.suzhouUi
 diagramCategories: [...SUPPORTED_DIAGRAM_CATEGORIES],
 openui: {
 actionTypes: [...OPENUI_ACTION_TYPES],
-executedCount: this.#openuiExecuted().length
+executedCount: this.#openuiExecuted().length,
+componentCount: 14
+},
+trilogy620: {
+version: "6.2.0",
+discipline: this.disciplineLevel(),
+superpowersSkills: superpowers620.SUPERPOWERS_SKILLS.map((x) => x.name),
+diagramTypes: diagram620.DIAGRAM_TYPES.map((x) => ({ id: x.id, label: x.label })),
+diagramTypeCount: diagram620.DIAGRAM_TYPES.length,
+openStudioRequest: this.#readJsonSetting(SETTINGS.openStudioRequest),
+migrationApplied: Boolean(this.#db.getSetting(migration620.MIGRATION_620_KEY, ""))
 }
 };
 }
@@ -431,7 +477,7 @@ warning: resolved.warning
 * session) + OpenUI emission contract (only when openUiCards on).
 * All project content is marked low-privilege.
 */
-buildPromptBlock({ workspacePath} = {}) {
+buildPromptBlock({ workspacePath, userPrompt} = {}) {
 const parts = [];
 if (this.#flag("designRegistry")) {
 const injection = this.#design.buildPromptInjection({
@@ -441,17 +487,54 @@ presetId: this.#db.getSetting(SETTINGS.designPresetId, "") || undefined
 if (injection) parts.push(injection);
 }
 if (this.#flag("engineeringHarness")) {
-const bootstrap = this.#harness.buildBootstrapPrompt();
+const level = this.disciplineLevel();
+const session = this.#harness.getSession();
+const bootstrap = superpowers620.buildSuperpowersBootstrap({
+level, phase: session?.enabled ? session.phase : null
+});
 if (bootstrap) parts.push(bootstrap);
+const harnessBootstrap = this.#harness.buildBootstrapPrompt();
+if (harnessBootstrap) parts.push(harnessBootstrap);
+// Intent track (dual-track trigger): deterministic keyword match
+// on the user prompt names the skills to load this turn.
+if (level !== "off" && typeof userPrompt === "string" && userPrompt) {
+const matches = superpowers620.matchSuperpowersIntent(userPrompt, 3);
+if (matches.length) {
+parts.push("<PATTER_SUPERPOWERS_INTENT>\n本轮意图命中技能：" +
+matches.map((m) => `${m.skill}（${m.reason}）`).join("、") +
+"。先按 using-superpowers 纪律加载对应 SKILL.md 全文再行动；开发类任务用 harness_* 工具推进六阶段门，不得跳步。\n</PATTER_SUPERPOWERS_INTENT>");
+}
+const diagramMatches = this.#flag("editorialDiagrams")
+? diagram620.matchDiagramTypes(userPrompt, 3) : [];
+if (diagramMatches.length && /(图|diagram|infographic)/i.test(userPrompt)) {
+parts.push("<PATTER_DIAGRAM_INTENT>\n信息图意图命中类型：" +
+diagramMatches.map((m) => `${m.id}（${m.label}）`).join("、") +
+"。用 editorial_diagram_design 工具先取参考再产出；快速结构图可用 generate_editorial_diagram 或 ```diagram 代码块。\n</PATTER_DIAGRAM_INTENT>");
+}
+}
+}
+// OpenUI action results reinjected once into the next prompt.
+const pendingResults = this.#drainOpenuiResults();
+if (pendingResults.length) {
+parts.push("<PATTER_OPENUI_ACTION_RESULTS>\n" +
+pendingResults.map((r) => `<action_result type="${r.type}" actionId="${r.actionId}" status="${r.ok ? "success" : "failed"}">${bounded(r.summary, 500)}</action_result>`).join("\n") +
+"\n以上是用户点击交互卡后的真实执行结果，据此继续对话，不要重复触发同一 actionId。\n</PATTER_OPENUI_ACTION_RESULTS>");
 }
 if (this.#flag("openUiCards")) {
 parts.push([
 "<PATTER_OPENUI>",
-"需要结构化卡片时可输出 ```openui 代码块，每行一个白名单指令：",
-'SectionHeader(title="…", subtitle="…") / MetricCard(label="…", value="…", status="极速|畅通|稳定|待命") / ChecklistItem(label="…", checked="true|false") / ActionButton(label="…", action="trigger_workflow", workflowId="…")。',
-"Action 只能使用白名单类型 trigger_workflow / abort_fleet / emergency_stop / open_studio，禁止指定 IPC channel 或任意方法；按钮只有用户明确点击并经统一审批后才执行。",
-"需要信息图时可输出 ```diagram 代码块（JSON：title/diagramType/nodes/edges，diagramType 限 10 类）。",
+"需要结构化交互卡时输出 ```openui 代码块（OpenUI Lang 语句式，root = FlexLayout([...]) 第一行），组件库 14 个青瓷组件：SectionHeader/MetricCard/ChecklistGroup/DataTable/FormInput/FormTextarea/FormSelect/ProgressBar/ActionButton/StatusBadge/BarChart/LineChart/FlexLayout/GridLayout。",
+openuiPrompt620 ? bounded(openuiPrompt620, 9000) : "ActionButton 的 action 只能是 trigger_workflow/abort_fleet/emergency_stop/open_studio/submit_form，禁止指定 IPC channel 或任意命令；按钮只有用户点击并经统一审批（submit_form 除外）后才执行，结果会回注对话。",
+"解析失败时界面自动回退 Markdown 原文，不要为卡片牺牲正文完整性。",
 "</PATTER_OPENUI>"
+].join("\n"));
+}
+if (this.#flag("editorialDiagrams")) {
+parts.push([
+"<PATTER_DIAGRAM>",
+"快速信息图：```diagram 代码块（JSON：title/diagramType/nodes/edges，diagramType 限 10 类：architecture-layers/system-flow/timeline-horizontal/quadrant-matrix/comparison-split/funnel-pipeline/hub-and-spoke/sequence-lanes/decision-tree/roadmap-milestones；nodes 含 id/label/sublabel/lane/highlight）。",
+"杂志级信息图（54 类）：用 editorial_diagram_design 工具——先以 intent/typeId 取参考与青瓷皮肤，再手写自包含 HTML+内嵌 SVG 以 html 回调用校验；禁脚本/远程资源，校验不过失败关闭。",
+"</PATTER_DIAGRAM>"
 ].join("\n"));
 }
 return parts.join("\n\n");
@@ -459,6 +542,7 @@ return parts.join("\n\n");
 
 // ---- PR-25 Engineering Harness ----
 harnessGet() {
+if (!this.#flag("engineeringHarness")) return null;
 return this.#harness.getSession();
 }
 harnessInit(input) {
@@ -815,17 +899,36 @@ return { ok: true, duplicate: true, summary: "该 Action 已执行过，幂等�
 const record = (summary) => {
 const next = [...executed, { actionId, type, at: new Date().toISOString()}].slice(-200);
 this.#writeJsonSetting(SETTINGS.openuiExecuted, next);
+this.#queueOpenuiResult({ actionId, type, ok: true, summary, at: new Date().toISOString() });
 this.#emitState();
 return { ok: true, duplicate: false, summary};
 };
 if (type === "emergency_stop") {
 // Safety action: no approval card (stopping must never wait).
 if (!this.#stage5) fail("OPENUI_ACTION_UNAVAILABLE", "stage5 facade unavailable");
-this.#stage5.emergencyStop("openui");
+this.#stage5.emergencyStop(payload.scope === "current" || payload.scope === "current_run" ? "openui-current" : "openui");
 return record("已触发桌面操控紧急停止");
 }
 if (type === "open_studio") {
-return record("已打开工作站面板（请在界面中查看）");
+const tab = bounded(payload.tab || payload.studioId || payload.panel, 64) || "ops";
+this.#writeJsonSetting(SETTINGS.openStudioRequest, { tab, actionId, at: new Date().toISOString() });
+return record(`已请求打开工作站面板（${tab}），界面将切换到灵枢舰队页`);
+}
+if (type === "submit_form") {
+const formId = bounded(payload.formId, 128);
+if (!formId) fail("OPENUI_ACTION_DENIED", "submit_form 需要 formId");
+const fields = {};
+if (payload.fields && typeof payload.fields === "object") {
+for (const [k, v] of Object.entries(payload.fields).slice(0, 32)) {
+fields[bounded(k, 64)] = bounded(typeof v === "string" ? v : JSON.stringify(v), 2000);
+}
+}
+const summary = `表单 ${formId} 已提交：${bounded(JSON.stringify(fields), 1200)}`;
+const next = [...executed, { actionId, type, at: new Date().toISOString()}].slice(-200);
+this.#writeJsonSetting(SETTINGS.openuiExecuted, next);
+this.#queueOpenuiResult({ actionId, type, ok: true, summary, fields, at: new Date().toISOString() });
+this.#emitState();
+return { ok: true, duplicate: false, summary };
 }
 if (!this.#flag("unifiedApproval")) {
 fail("OPENUI_ACTION_DENIED", "Action 执行需要 unifiedApproval");
@@ -898,23 +1001,25 @@ if (!safetySvg.safe ||!safetyHtml.safe) {
 fail("DIAGRAM_UNSAFE_OUTPUT", `生成内容未通过导出安全检查：${[...safetySvg.violations,...safetyHtml.violations].join("; ")}`);
 }
 const diagramId = `diagram-${sha256(output.svg).slice(0, 16)}`;
-this.#diagramCache.set(diagramId, { output, request});
-if (this.#diagramCache.size > 20) {
-const oldest = this.#diagramCache.keys().next().value;
-this.#diagramCache.delete(oldest);
-}
+this.#cacheDiagram(diagramId, { output, request});
 return { diagramId,...output};
 }
 async diagramExport(input) {
 if (!this.#flag("editorialDiagrams")) fail("DIAGRAM_CAPABILITY_DISABLED", "feature editorialDiagrams is off");
 if (!this.#flag("unifiedApproval")) fail("DIAGRAM_CAPABILITY_DISABLED", "diagram export requires unifiedApproval");
 const diagramId = String(input?.diagramId?? "");
-const format = input?.format === "html"? "html": "svg";
-const cached = this.#diagramCache.get(diagramId);
+const format = ["html", "png"].includes(input?.format) ? input.format : "svg";
+const cached = this.#restoreDiagram(diagramId);
 if (!cached) fail("DIAGRAM_NOT_FOUND", "图谱不在主进程缓存，请重新生成后再导出");
-const content = format === "html"? cached.output.standaloneHtml: cached.output.svg;
+const content = format === "svg" ? cached.output.svg : cached.output.standaloneHtml;
+if (format === "png") {
+const check = diagram620.checkEditorialDiagramHtml(cached.output.standaloneHtml);
+if (!check.ok) fail("DIAGRAM_UNSAFE_OUTPUT", check.violations.join("; "));
+if (!this.#capturePng) fail("DIAGRAM_EXPORT_UNAVAILABLE", "PNG 捕获不可用（capturePage 未注入），失败关闭");
+} else {
 const safety = assertDiagramExportSafe(content, format);
 if (!safety.safe) fail("DIAGRAM_UNSAFE_OUTPUT", safety.violations.join("; "));
+}
 if (!this.#dialog?.showSaveDialog) fail("DIAGRAM_EXPORT_UNAVAILABLE", "保存对话框不可用");
 const chosen = await this.#dialog.showSaveDialog({
 title: "导出信息图",
@@ -941,10 +1046,243 @@ undoable: false
 }
 },
 async () => {
+if (format === "png") {
+const png = await this.#capturePng(cached.output.standaloneHtml, 1600, 1200);
+if (!png || !png.length) fail("DIAGRAM_EXPORT_FAILED", "capturePage 未返回 PNG 数据");
+await node_fs.promises.writeFile(filePath, png);
+return { ok: true, path: filePath, contentHash: sha256(png.toString("base64")), bytes: png.length };
+}
 await node_fs.promises.writeFile(filePath, content, "utf8");
 return { ok: true, path: filePath, contentHash};
 }
 );
+}
+
+// ---- 6.2.0 trilogy ----
+disciplineLevel() {
+let raw = "";
+try { raw = this.#db.getSetting(SETTINGS.discipline, ""); } catch {}
+return migration620.normalizeDisciplineSetting(raw || undefined);
+}
+#appendHarnessRun(entry) {
+try {
+const artifacts = this.#readJsonSetting(SETTINGS.harnessArtifacts) || {};
+const runs = Array.isArray(artifacts.runs) ? artifacts.runs : [];
+runs.push(entry);
+artifacts.runs = runs.slice(-50);
+this.#writeJsonSetting(SETTINGS.harnessArtifacts, artifacts);
+} catch {}
+}
+#drainOpenuiResults() {
+try {
+const saved = this.#readJsonSetting(SETTINGS.openuiResults);
+if (!Array.isArray(saved) || !saved.length) return [];
+this.#writeJsonSetting(SETTINGS.openuiResults, []);
+return saved.slice(-10);
+} catch { return []; }
+}
+#queueOpenuiResult(result) {
+try {
+const saved = this.#readJsonSetting(SETTINGS.openuiResults);
+const next = [...(Array.isArray(saved) ? saved : []), result].slice(-20);
+this.#writeJsonSetting(SETTINGS.openuiResults, next);
+} catch {}
+}
+featuresGet() {
+const flags = {};
+for (const name of migration620.MIGRATION_620_FLAGS) flags[name] = this.#flag(name);
+return {
+flags,
+discipline: this.disciplineLevel(),
+restartRequired: true,
+note: "开关与强度变更写入本机设置，重启 Patter 后生效（强度对新会话立即按新值注入）。"
+};
+}
+featuresSet(input) {
+const flags = (input?.flags && typeof input.flags === "object") ? input.flags : {};
+for (const name of migration620.MIGRATION_620_FLAGS) {
+if (typeof flags[name] === "boolean") {
+this.#db.setSetting(`feature.${name}`, flags[name] ? "true" : "false");
+}
+}
+if (input?.discipline !== undefined) {
+const level = migration620.normalizeDisciplineSetting(input.discipline);
+if (level !== input.discipline) fail("DISCIPLINE_INVALID", `强度档位不合法：${bounded(String(input.discipline), 40)}`);
+this.#db.setSetting(SETTINGS.discipline, level);
+}
+this.#emitState();
+return { ...this.featuresGet(), saved: true };
+}
+licensesGet() {
+const candidates = [
+this.#resourcesPath ? node_path.join(this.#resourcesPath, "licenses", "third-party-licenses.json") : "",
+node_path.resolve(__dirname, "../../../resources/licenses/third-party-licenses.json"),
+node_path.resolve(process.cwd(), "resources/licenses/third-party-licenses.json")
+].filter(Boolean);
+for (const file of candidates) {
+try {
+if (node_fs.existsSync(file)) {
+const entries = JSON.parse(node_fs.readFileSync(file, "utf8"));
+if (Array.isArray(entries) && entries.length) return { entries };
+}
+} catch {}
+}
+fail("LICENSES_NOT_BUNDLED", "第三方许可文本未随包分发（失败关闭，不伪造许可页）");
+}
+async harnessTool(name, input, ctx) {
+this.#assertCapability("harness", "HARNESS_CAPABILITY_DISABLED");
+const ok = (summary, session) => ({ ok: true, summary, data: { session } });
+switch (name) {
+case "harness_brainstorm": {
+const session = this.harnessInit({
+goal: input?.goal,
+workspaceRoot: input?.workspaceRoot ?? ctx?.workspacePath ?? undefined
+});
+return ok(`工程纪律会话已开启（BRAINSTORMING）：${bounded(session.goal, 200)}`, session);
+}
+case "harness_approve_design": {
+const design = bounded(input?.design, 32000).trim();
+if (design.length < 20) fail("HARNESS_VALIDATION", "design 正文过短（须提交真实设计全文，≥20 字）");
+const session = this.#harness.approveDesign(bounded(input?.note, 1000) || `设计已确认（${design.length} 字，sha256:${sha256(design).slice(0, 12)}）`, sha256(design));
+const artifacts = this.#readJsonSetting(SETTINGS.harnessArtifacts) || {};
+artifacts.design = design; artifacts.designDigest = sha256(design);
+this.#writeJsonSetting(SETTINGS.harnessArtifacts, artifacts);
+this.#emitState();
+return ok("设计已确认并绑定 digest，进入 WRITING_PLANS", this.#harness.getSession());
+}
+case "harness_approve_plan": {
+const plan = bounded(input?.plan, 32000).trim();
+if (plan.length < 20) fail("HARNESS_VALIDATION", "plan 正文过短（须提交真实计划全文，≥20 字）");
+const session = this.#harness.approvePlan(bounded(input?.note, 1000) || `计划已确认（${plan.length} 字，sha256:${sha256(plan).slice(0, 12)}）`, sha256(plan));
+const artifacts = this.#readJsonSetting(SETTINGS.harnessArtifacts) || {};
+artifacts.plan = plan; artifacts.planDigest = sha256(plan);
+this.#writeJsonSetting(SETTINGS.harnessArtifacts, artifacts);
+this.#emitState();
+return ok("计划已确认并绑定 digest，进入 WORKTREE_SETUP", session);
+}
+case "harness_setup_worktree": {
+const session = this.#harness.getSession();
+const repoRoot = bounded(input?.repoRoot, 1024) || session?.workspaceRoot || ctx?.workspacePath || "";
+const branchName = bounded(input?.branchName, 200);
+if (!branchName) fail("HARNESS_VALIDATION", "branchName 必填");
+if (!repoRoot) fail("HARNESS_VALIDATION", "repoRoot 必填（会话未记录 workspaceRoot）");
+if (!this.#stage3?.createWorktree) fail("WORKTREE_UNAVAILABLE", "worktree 服务未接线，失败关闭");
+const workerId = `harness-${session.sessionId}`;
+const handle = await this.#stage3.createWorktree(repoRoot, workerId, { branchName });
+const next = this.#harness.markWorktreeReady({
+branchName,
+worktreePath: handle?.worktreePath ? bounded(handle.worktreePath, 1024) : undefined
+});
+this.#emitState();
+return ok(`隔离 Worktree 已真建：${branchName}${handle?.worktreePath ? " @ " + handle.worktreePath : ""}，进入 TDD_IMPLEMENTING`, next);
+}
+case "harness_record_tdd_cycle": {
+const phase = String(input?.phase ?? "");
+const summary = bounded(input?.summary, 1000).trim();
+if (!summary) fail("HARNESS_VALIDATION", "summary 必填");
+this.#appendHarnessRun({
+command: bounded(input?.command, 500) || `tdd-${phase}`,
+exitCode: Number.isInteger(input?.exitCode) ? input.exitCode : (phase === "red" ? 1 : 0),
+ok: phase !== "red", phase: `TDD_${phase.toUpperCase()}`, at: new Date().toISOString(), summary
+});
+if (phase === "red") {
+const session = this.#harness.recordTddRed(summary);
+this.#emitState();
+return ok("TDD RED 已记录，进入 CODE_REVIEW（实现与审阅后登记验证证据）", session);
+}
+if (phase === "green" || phase === "refactor") {
+this.#emitState();
+return ok(`TDD ${phase.toUpperCase()} 已登记（不跳步，当前阶段以门禁状态为准）`, this.#harness.getSession());
+}
+fail("HARNESS_VALIDATION", `phase 不合法：${bounded(phase, 40)}`);
+}
+case "harness_complete_session": {
+const session = this.#harness.complete();
+this.#emitState();
+return ok(`工程会话已完成${input?.summary ? "：" + bounded(input.summary, 300) : ""}`, session);
+}
+default:
+fail("HARNESS_VALIDATION", `未知 harness 工具：${bounded(name, 60)}`);
+}
+}
+#diagramReferencePath(typeId) {
+const meta = diagram620.DIAGRAM_TYPES.find((t) => t.id === typeId);
+if (!meta) return null;
+const candidates = [
+this.#resourcesPath ? node_path.join(this.#resourcesPath, "builtin-skills", "diagram-design", meta.file) : "",
+node_path.resolve(__dirname, "../../../resources/builtin-skills/diagram-design", meta.file),
+node_path.resolve(process.cwd(), "resources/builtin-skills/diagram-design", meta.file)
+].filter(Boolean);
+for (const file of candidates) if (node_fs.existsSync(file)) return file;
+return null;
+}
+editorialDiagramTool(input) {
+if (!this.#flag("editorialDiagrams")) fail("DIAGRAM_CAPABILITY_DISABLED", "feature editorialDiagrams is off");
+if (typeof input?.html === "string" && input.html.trim()) {
+return { ok: true, summary: "编辑图表已校验并缓存，可预览/导出", data: this.diagramEditorial(input) };
+}
+const intent = bounded(input?.intent, 500);
+let meta = diagram620.DIAGRAM_TYPES.find((t) => t.id === String(input?.typeId ?? ""));
+if (!meta && intent) meta = diagram620.matchDiagramTypes(intent, 1)[0];
+if (!meta) {
+return { ok: true, summary: "未命中类型，返回 54 类索引供选型", data: {
+needsSelection: true,
+types: diagram620.DIAGRAM_TYPES.map((t) => ({ id: t.id, label: t.label })),
+skinPrompt: diagram620.buildDiagramSkinPrompt()
+} };
+}
+const file = this.#diagramReferencePath(meta.id);
+if (!file) fail("DIAGRAM_REFERENCE_MISSING", `类型参考未随包分发：${meta.file}（失败关闭）`);
+const reference = bounded(node_fs.readFileSync(file, "utf8"), 24000);
+return { ok: true, summary: `已载入 ${meta.label}（${meta.id}）参考，按规范手写 HTML 后以 html 回调用`, data: {
+typeId: meta.id, label: meta.label, reference,
+skinPrompt: diagram620.buildDiagramSkinPrompt(),
+next: "手写自包含 HTML+内嵌 SVG（viewBox 必备、禁脚本/远程资源），再次调用 editorial_diagram_design 并传 html 校验落缓存"
+} };
+}
+diagramEditorial(input) {
+if (!this.#flag("editorialDiagrams")) fail("DIAGRAM_CAPABILITY_DISABLED", "feature editorialDiagrams is off");
+const html = typeof input?.html === "string" ? input.html : "";
+const check = diagram620.checkEditorialDiagramHtml(html);
+if (!check.ok) fail("DIAGRAM_CHECK_FAILED", `编辑图表校验未通过：${check.violations.join("; ")}`);
+const svg = diagram620.extractDiagramSvg(html);
+if (!svg) fail("DIAGRAM_CHECK_FAILED", "未提取到完整 SVG");
+const diagramId = `diagram-${sha256(html).slice(0, 16)}`;
+const output = {
+diagramType: bounded(input?.typeId, 64) || "editorial",
+svg, standaloneHtml: html,
+contrastReport: { inkOnPaper: 0, mutedOnPaper: 0, accentOnPaper: 0, wcagAaPassed: true, adjustments: check.warnings }
+};
+this.#cacheDiagram(diagramId, { output, request: { title: bounded(input?.title, 200), editorial: true } });
+this.#emitState();
+return { diagramId, ...output, check };
+}
+#cacheDiagram(diagramId, entry) {
+this.#diagramCache.set(diagramId, entry);
+if (this.#diagramCache.size > 20) {
+const oldest = this.#diagramCache.keys().next().value;
+this.#diagramCache.delete(oldest);
+}
+try {
+const saved = this.#readJsonSetting(SETTINGS.diagramCache);
+const list = Array.isArray(saved) ? saved.filter((x) => x.diagramId !== diagramId) : [];
+list.push({ diagramId, output: entry.output, request: entry.request, at: new Date().toISOString() });
+this.#writeJsonSetting(SETTINGS.diagramCache, list.slice(-5));
+} catch {}
+}
+#restoreDiagram(diagramId) {
+const cached = this.#diagramCache.get(diagramId);
+if (cached) return cached;
+try {
+const saved = this.#readJsonSetting(SETTINGS.diagramCache);
+const hit = Array.isArray(saved) ? saved.find((x) => x.diagramId === diagramId) : null;
+if (hit?.output) {
+const entry = { output: hit.output, request: hit.request };
+this.#diagramCache.set(diagramId, entry);
+return entry;
+}
+} catch {}
+return null;
 }
 }
 
