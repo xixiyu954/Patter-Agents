@@ -82,11 +82,19 @@ function stripModuleSyntax(js, rel) {
 const extensionParts = [
   ["src/shared/ecosystem/openUiSegmenter.ts", transpile("src/shared/ecosystem/openUiSegmenter.ts")],
   ["renderer-extension/stage5Panel.ts", transpile("renderer-extension/stage5Panel.ts")],
+  ["renderer-extension/cockpit/types.ts", transpile("renderer-extension/cockpit/types.ts")],
+  ["renderer-extension/cockpit/moonGate.ts", transpile("renderer-extension/cockpit/moonGate.ts")],
+  ["renderer-extension/cockpit/quotaViews.ts", transpile("renderer-extension/cockpit/quotaViews.ts")],
+  ["renderer-extension/cockpit/approvalGate.ts", transpile("renderer-extension/cockpit/approvalGate.ts")],
+  ["renderer-extension/cockpit/diffReviewer.ts", transpile("renderer-extension/cockpit/diffReviewer.ts")],
+  ["renderer-extension/cockpit/orcaFleetView.ts", transpile("renderer-extension/cockpit/orcaFleetView.ts")],
+  ["renderer-extension/cockpit/secondaryViews.ts", transpile("renderer-extension/cockpit/secondaryViews.ts")],
+  ["renderer-extension/cockpit/suzhouCockpit.ts", transpile("renderer-extension/cockpit/suzhouCockpit.ts")],
   ["renderer-extension/stage67Panel.ts", transpile("renderer-extension/stage67Panel.ts")]
 ].map(([rel, js]) => `// ---- ${rel} ----\n${stripModuleSyntax(js, rel)}`);
 const extensionJs =
   extensionParts.join("\n") +
-  "\nexport { createStage5Panel, createStage67Extension, segmentMessage, parseOpenUiStream };\n";
+  "\nexport { createStage5Panel, createStage67Extension, segmentMessage, parseOpenUiStream, p6ParseUnifiedDiff };\n";
 if (/from\s+["']react["']|require\(["']react["']\)/.test(extensionJs)) {
   fail("extension must not import its own React copy");
 }
@@ -189,7 +197,7 @@ try {
   fs.cpSync(SRC_DIR, staging, { recursive: true });
   fs.writeFileSync(path.join(staging, "assets", "index-v55.js"), output);
   fs.writeFileSync(path.join(staging, "assets", "extension-v55.js"), extensionJs);
-  for (const css of ["stage5-contract.css", "suzhou-contract.css"]) {
+  for (const css of ["stage5-contract.css", "suzhou-contract.css", "suzhou-cockpit.css"]) {
     fs.copyFileSync(path.join(ROOT, "renderer-extension", css), path.join(staging, "assets", css));
   }
   let html = fs.readFileSync(path.join(staging, "index.html"), "utf8");
@@ -201,12 +209,13 @@ try {
     cssLink,
     cssLink +
       '\n    <link rel="stylesheet" crossorigin href="./assets/stage5-contract.css">' +
-      '\n    <link rel="stylesheet" crossorigin href="./assets/suzhou-contract.css">'
+      '\n    <link rel="stylesheet" crossorigin href="./assets/suzhou-contract.css">' +
+      '\n    <link rel="stylesheet" crossorigin href="./assets/suzhou-cockpit.css">'
   );
   fs.writeFileSync(path.join(staging, "index.html"), html);
   for (const rel of [
     "assets/index-v55.js", "assets/extension-v55.js",
-    "assets/stage5-contract.css", "assets/suzhou-contract.css",
+    "assets/stage5-contract.css", "assets/suzhou-contract.css", "assets/suzhou-cockpit.css",
     "assets/index-B-I931l_.css", "assets/rolldown-runtime-C78Zp_UF.js"
   ]) {
     if (!fs.existsSync(path.join(staging, rel))) fail(`resource closure missing ${rel}`);

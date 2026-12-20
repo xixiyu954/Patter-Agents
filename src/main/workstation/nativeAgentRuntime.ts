@@ -90,6 +90,7 @@ export interface NativeToolPort {
 
 export interface ModelTurnRequest {
   tier: ModelTier;
+  manualModelId?: string;
   systemPrompt: string;
   messages: Array<{
     role: "user" | "assistant" | "tool";
@@ -140,6 +141,7 @@ export interface RunGoalOptions {
   workspaceRoot: string;
   skillInstructions?: string[];
   preferredTier?: ModelTier;
+  manualModelId?: string;
   maxIterations?: number;
   /** Caller-supplied run identity (stage 5: same id as workflow_runs). */
   runId?: string;
@@ -359,6 +361,9 @@ export class NativeAgentRuntime {
       conversationId: snapshot.conversationId,
       skillInstructions: Object.freeze([...skillInstructions]) as unknown as string[],
       preferredTier: options.preferredTier,
+      ...(typeof options.manualModelId === "string" && options.manualModelId.trim()
+        ? { manualModelId: options.manualModelId.trim().slice(0, 128) }
+        : {}),
       maxIterations: options.maxIterations,
     });
     if (this.disposing) throw new Error("NATIVE_RUNTIME_DISPOSING: runtime is shutting down");
@@ -511,6 +516,7 @@ export class NativeAgentRuntime {
 
         const turn = await this.deps.callModel({
           tier: options.preferredTier ?? "reasoning",
+          ...(options.manualModelId ? { manualModelId: options.manualModelId } : {}),
           systemPrompt,
           messages: deepClone(messages),
           tools: toolSchemas,
@@ -869,6 +875,7 @@ export class NativeAgentRuntime {
     // fallback plan (P0-09).
     const res = await this.deps.callModel({
       tier: "fast",
+      ...(options.manualModelId ? { manualModelId: options.manualModelId } : {}),
       systemPrompt:
         '你是 Patter 桌面工作站任务规划器。请仅返回 JSON 数组，每个元素包含 {"title","rationale","expectedTools","requiresApproval"}，最多 6 步。',
       messages: [

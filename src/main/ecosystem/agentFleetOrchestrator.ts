@@ -5,9 +5,13 @@ import {
 } from "./designMdRegistry";
 import type {
   DiffLineAnnotation,
+  FleetDispatchMode,
+  FleetReviewStatus,
   FleetSessionSnapshot,
   FleetTaskSpec,
+  FleetWorkerLogEntry,
   FleetWorkerSnapshot,
+  FleetWorkerStatus,
 } from "./types";
 
 export interface WorktreeBridge {
@@ -38,10 +42,12 @@ export interface WorkerExecutorBridge {
     memoryMarkdown: string;
     signal: AbortSignal;
     onProgress: (summary: string) => void;
+    onLog?: (level: FleetWorkerLogEntry["level"], text: string) => void;
+    modelId?: string;
     parentSessionId?: string;
     fleetId?: string;
     taskId?: string;
-  }) => Promise<{ ok: boolean; summary: string }>;
+  }) => Promise<{ ok: boolean; summary: string; resolvedModelId?: string }>;
 }
 
 export interface FleetOrchestratorOptions {
@@ -55,6 +61,7 @@ interface LaunchFleetInput {
   goal: string;
   repoRoot: string;
   tasks: FleetTaskSpec[];
+  dispatchMode?: FleetDispatchMode;
   /** 仅由可信 facade 填入，任务提示词不得指定父会话。 */
   parentSessionId?: string;
 }
@@ -144,6 +151,45 @@ function validateBranch(branch: string): void {
   }
 }
 
+const MAX_WORKER_LOGS = 300;
+const ANSI_RE = /\u001b\[[0-9;?]*[ -/]*[@-~]/gu;
+const SECRET_RE = /\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{16,}|Bearer\s+[A-Za-z0-9._-]{16,})\b/gu;
+
+function sanitizeLogText(text: string): string {
+  return String(text ?? "")
+    .replace(ANSI_RE, "")
+    .replace(SECRET_RE, "[REDACTED]")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/gu, "")
+    .trim()
+    .slice(0, 420);
+}
+
+function appendLog(
+  worker: FleetWorkerSnapshot,
+  level: FleetWorkerLogEntry["level"],
+  text: string,
+): void {
+  const clean = sanitizeLogText(text);
+  if (!clean) return;
+  const logs = Array.isArray(worker.logs) ? worker.logs : [];
+  const seq = (typeof worker.lastLogSeq === "number" ? worker.lastLogSeq : logs.length) + 1;
+  logs.push({ seq, at: timestamp(), level, text: clean });
+  if (logs.length > MAX_WORKER_LOGS) {
+    logs.splice(0, logs.length - MAX_WORKER_LOGS);
+  }
+  worker.logs = logs;
+  worker.lastLogSeq = seq;
+}
+
+function validateModelId(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const clean = requireText(value, "task.modelId", 128).trim();
+  if (/[\u0000-\u001F\u007F\s]/u.test(clean)) {
+    throw new Error("task.modelId 包含非法空白或控制字符");
+  }
+  return clean;
+}
+
 function validateLaunch(input: LaunchFleetInput): LaunchFleetInput {
   if (!input || typeof input !== "object") {
     throw new Error("Fleet 启动参数无效");
@@ -151,6 +197,7 @@ function validateLaunch(input: LaunchFleetInput): LaunchFleetInput {
 
   const goal = requireText(input.goal, "goal", 32_000);
   const repoRoot = requireText(input.repoRoot, "repoRoot", 4_096);
+  const dispatchMode: FleetDispatchMode = input.dispatchMode === "race" ? "race" : "split";
 
   if (!Array.isArray(input.tasks) ||
       input.tasks.length < 1 ||
@@ -185,6 +232,15 @@ function validateLaunch(input: LaunchFleetInput): LaunchFleetInput {
       prompt: requireText(task.prompt, "task.prompt", 64_000),
       engine: task.engine,
     };
+
+    const modelId = validateModelId(task.modelId);
+    if (modelId !== undefined) normalized.modelId = modelId;
+    if (task.dispatchMode === "race" || task.dispatchMode === "split") {
+      normalized.dispatchMode = task.dispatchMode;
+    }
+    if (task.raceGroupId !== undefined && task.raceGroupId !== "") {
+      normalized.raceGroupId = requireText(task.raceGroupId, "task.raceGroupId", 64).trim();
+    }
 
     if (task.branchName !== undefined) {
       validateBranch(task.branchName);
@@ -243,7 +299,7 @@ function validateLaunch(input: LaunchFleetInput): LaunchFleetInput {
 
   for (const task of tasks) visit(task.id);
 
-  const result: LaunchFleetInput = { goal, repoRoot, tasks };
+  const result: LaunchFleetInput = { goal, repoRoot, tasks, dispatchMode };
   if (input.parentSessionId !== undefined) {
     result.parentSessionId = requireText(
       input.parentSessionId,
@@ -440,10 +496,20 @@ export class AgentFleetOrchestrator {
 
         worker.dependsOn ??= [];
         worker.blockedBy ??= [];
+        worker.logs = Array.isArray(worker.logs)
+          ? worker.logs
+              .filter((e) => e && typeof e.text === "string" && typeof e.at === "string")
+              .slice(-MAX_WORKER_LOGS)
+          : [];
+        worker.lastLogSeq = typeof worker.lastLogSeq === "number" && Number.isFinite(worker.lastLogSeq)
+          ? worker.lastLogSeq
+          : worker.logs.length;
 
         if (worker.status === "running" || worker.status === "queued") {
           worker.status = worker.status === "running" ? "failed" : "aborted";
+          worker.phase = worker.status;
           worker.summary = "应用重启导致任务中断，未自动续跑";
+          appendLog(worker, "warn", "应用重启导致任务中断，未自动续跑");
           worker.updatedAt = at;
         }
 
@@ -557,8 +623,56 @@ export class AgentFleetOrchestrator {
     };
 
     worker.annotations.push(annotation);
+    appendLog(worker, "info", `新增逐行批注：${annotation.filePath}:${annotation.lineNumber}`);
     this.emit(session, worker);
     return clone(annotation);
+  }
+
+  updateWorkerDiff(
+    fleetId: string,
+    workerId: string,
+    diff: { changedFiles: string[]; diffText: string; diffHash?: string },
+  ): FleetWorkerSnapshot {
+    const { session, worker } = this.requireWorker(fleetId, workerId);
+    if (!diff || !Array.isArray(diff.changedFiles) || !diff.changedFiles.every(isRelativeChangedFile) || typeof diff.diffText !== "string") {
+      throw new Error("工作区 Diff 数据格式无效");
+    }
+    const files = [...new Set(diff.changedFiles)];
+    const hash = diff.diffHash && validHash(diff.diffHash)
+      ? diff.diffHash
+      : calculateDiffHash(files, diff.diffText);
+    if (worker.diffHash && worker.diffHash !== hash) {
+      for (const ann of worker.annotations) {
+        if (ann.diffHash !== hash) ann.stale = true;
+      }
+    }
+    worker.changedFiles = files;
+    worker.diffText = diff.diffText;
+    worker.diffHash = hash;
+    appendLog(worker, "step", `已刷新 Worktree 差异：${files.length} 个变更文件`);
+    this.emit(session, worker);
+    return clone(worker);
+  }
+
+  markWorkerReviewStatus(
+    fleetId: string,
+    workerId: string,
+    reviewStatus: FleetReviewStatus,
+    nextWorkerStatus?: FleetWorkerStatus,
+    note?: string,
+  ): FleetWorkerSnapshot {
+    const { session, worker } = this.requireWorker(fleetId, workerId);
+    worker.reviewStatus = reviewStatus;
+    if (nextWorkerStatus) {
+      worker.status = nextWorkerStatus;
+      if (nextWorkerStatus === "completed") worker.phase = "completed";
+      else if (nextWorkerStatus === "aborted") worker.phase = "aborted";
+    }
+    if (note) {
+      appendLog(worker, reviewStatus === "acp_blocked" ? "warn" : "step", note);
+    }
+    this.emit(session, worker);
+    return clone(worker);
   }
 
   markAnnotationStale(
@@ -601,7 +715,7 @@ export class AgentFleetOrchestrator {
       const branchName = task.branchName ?? `patter/${fleetId}/${task.id}`;
       validateBranch(branchName);
 
-      return {
+      const worker: FleetWorkerSnapshot = {
         workerId: `wk_${index + 1}_${randomUUID()}`,
         taskId: task.id,
         title: task.title,
@@ -609,22 +723,37 @@ export class AgentFleetOrchestrator {
         branchName,
         dependsOn: [...(task.dependsOn ?? [])],
         blockedBy: [],
+        ...(task.modelId ? { modelId: task.modelId } : {}),
+        dispatchMode: task.dispatchMode ?? input.dispatchMode ?? "split",
+        ...(task.raceGroupId ? { raceGroupId: task.raceGroupId } : {}),
         worktreePath: "",
         status: "queued",
+        phase: "queued",
+        reviewStatus: "pending",
+        revisionNumber: 0,
         viewMode: "chat",
         linkHealth: "畅通",
         summary: "等待依赖与隔离工作区分配",
         changedFiles: [],
         diffText: "",
         annotations: [],
+        logs: [],
+        lastLogSeq: 0,
         updatedAt: at,
       };
+      appendLog(
+        worker,
+        "info",
+        `Worker 已入队（${task.engine}${task.modelId ? ` · ${task.modelId}` : ""} · 分支 ${branchName}）`,
+      );
+      return worker;
     });
 
     const session: FleetSessionSnapshot = {
       fleetId,
       goal: input.goal,
       repoRoot: input.repoRoot,
+      dispatchMode: input.dispatchMode ?? "split",
       workers,
       status: "running",
       createdAt: at,
@@ -694,8 +823,12 @@ export class AgentFleetOrchestrator {
 
     const persona = this.readWorkspacePersona(session.repoRoot);
     worker.status = "queued";
-    worker.summary = `已排队，等待按 ${fresh.length} 条有效批注修订`;
+    worker.phase = "queued";
+    worker.reviewStatus = "pending";
+    worker.revisionNumber = (worker.revisionNumber ?? 0) + 1;
+    worker.summary = `已排队，等待按 ${fresh.length} 条有效批注进行第 ${worker.revisionNumber} 轮定向修订`;
     worker.blockedBy = [];
+    appendLog(worker, "step", `已携带 ${fresh.length} 条逐行批注退回第 ${worker.revisionNumber} 轮定向修订`);
 
     const pending = this.enqueue(session, worker, prompt, persona, true);
 
@@ -782,8 +915,10 @@ export class AgentFleetOrchestrator {
 
           if (blockedBy.length > 0) {
             job.worker.status = "failed";
+            job.worker.phase = "failed";
             job.worker.blockedBy = blockedBy;
             job.worker.summary = `依赖任务失败或中止：${blockedBy.join(", ")}`;
+            appendLog(job.worker, "error", job.worker.summary);
             this.settle(job);
             this.emit(job.session, job.worker);
             progressed = true;
@@ -799,9 +934,11 @@ export class AgentFleetOrchestrator {
 
           job.started = true;
           job.worker.status = "running";
+          job.worker.phase = job.revision ? "executing" : "worktree";
           job.worker.summary = job.revision
             ? "正在按有效批注进行定向修订"
             : "正在创建独立 Git Worktree";
+          appendLog(job.worker, "step", job.worker.summary);
           this.emit(job.session, job.worker);
 
           if (this.isLive(job)) {
@@ -845,7 +982,9 @@ export class AgentFleetOrchestrator {
           "worktreePath",
           4_096,
         );
+        worker.phase = "executing";
         worker.summary = "隔离工作区已就绪，正在执行任务";
+        appendLog(worker, "step", `Worktree 已就绪：${worker.branchName} → ${worker.worktreePath}`);
         this.emit(session, worker);
       }
 
@@ -858,6 +997,7 @@ export class AgentFleetOrchestrator {
         taskId: worker.taskId,
         fleetId: session.fleetId,
         engine: worker.engine,
+        ...(worker.modelId ? { modelId: worker.modelId } : {}),
         worktreePath: worker.worktreePath,
         prompt: job.prompt,
         soulMarkdown: job.persona.soul,
@@ -873,6 +1013,12 @@ export class AgentFleetOrchestrator {
           }
 
           worker.summary = summary.slice(0, 8_000);
+          appendLog(worker, "step", summary);
+          this.emit(session, worker);
+        },
+        onLog: (level, text): void => {
+          if (!this.isLive(job) || worker.status !== "running") return;
+          appendLog(worker, level, text);
           this.emit(session, worker);
         },
       };
@@ -894,7 +1040,13 @@ export class AgentFleetOrchestrator {
         throw new Error("executorBridge 返回了无效执行结果");
       }
 
+      if (typeof result.resolvedModelId === "string" && result.resolvedModelId.trim()) {
+        worker.resolvedModelId = result.resolvedModelId.trim().slice(0, 128);
+      }
+
       let summary = result.summary.slice(0, 16_000);
+      worker.phase = "diff";
+      appendLog(worker, "step", "执行结束，正在收集隔离工作区 Git Diff…");
 
       try {
         const diff = await this.options.worktreeBridge.getWorktreeDiff(
@@ -920,6 +1072,7 @@ export class AgentFleetOrchestrator {
         worker.changedFiles = files;
         worker.diffText = diff.diffText;
         worker.diffHash = hash;
+        appendLog(worker, "info", `已收集差异：${files.length} 个变更文件`);
       } catch (error: unknown) {
         if (!this.isLive(job)) return;
 
@@ -927,6 +1080,7 @@ export class AgentFleetOrchestrator {
         worker.diffText = "";
         delete worker.diffHash;
         summary += `\nDiff 获取失败：${errorText(error)}；执行结果未改变`;
+        appendLog(worker, "warn", `Diff 获取失败：${errorText(error)}`);
       }
 
       if (!this.isLive(job)) return;
@@ -937,15 +1091,19 @@ export class AgentFleetOrchestrator {
 
       worker.summary = summary;
       worker.status = result.ok ? "awaiting_review" : "failed";
+      worker.phase = result.ok ? "reviewing" : "failed";
+      appendLog(worker, result.ok ? "info" : "error", result.ok ? "已完成并进入待审阅状态" : `执行失败：${summary.slice(0, 200)}`);
       this.settle(job);
       this.emit(session, worker);
     } catch (error: unknown) {
       if (!this.isLive(job)) return;
 
       worker.status = signal.aborted ? "aborted" : "failed";
+      worker.phase = worker.status;
       worker.summary = signal.aborted
         ? "Worker 已中止"
         : `Worker 执行失败：${errorText(error)}`;
+      appendLog(worker, signal.aborted ? "warn" : "error", worker.summary);
 
       if (job.revision) {
         for (const annotation of worker.annotations) {

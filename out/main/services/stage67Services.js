@@ -60,6 +60,8 @@ class Stage67Services {
 #getUsageAnalytics;
 #dialog;
 #onStateChanged;
+#acpReview;
+#fleetCliAdapters;
 #design = new DesignMdRegistry();
 #diagram = new EditorialDiagramService();
 #harness;
@@ -80,6 +82,8 @@ this.#toolRegistry = deps.toolRegistry;
 this.#getUsageAnalytics = deps.getUsageAnalytics?? null;
 this.#dialog = deps.dialog?? null;
 this.#onStateChanged = deps.onStateChanged?? (() => {});
+this.#acpReview = deps.acpReview?? null;
+this.#fleetCliAdapters = deps.fleetCliAdapters?? null;
 this.#harness = new EngineeringHarnessService({
 load: () => this.#readJsonSetting(SETTINGS.harnessSession),
 save: (state) => this.#writeJsonSetting(SETTINGS.harnessSession, state),
@@ -107,24 +111,42 @@ diffHash: bundle.diffHash
 }
 },
 executorBridge: {
-executeWorkerTask: async ({ workerId, engine, worktreePath, prompt, soulMarkdown, memoryMarkdown, signal, onProgress}) => {
+executeWorkerTask: async ({ workerId, engine, modelId, worktreePath, prompt, soulMarkdown, memoryMarkdown, signal, onProgress, onLog}) => {
 if (engine!== "native") {
+const adapter = this.#fleetCliAdapters?.[engine];
+if (typeof adapter === "function") {
+return adapter({ workerId, worktreePath, prompt, modelId, signal, onProgress, onLog});
+}
 return { ok: false, summary: `FLEET_ENGINE_NOT_WIRED: ${engine} 执行后端未接线（外部 Agent 管理器不作为执行系统），未执行`};
 }
-onProgress("Worker 已汇入 Native Runtime 统一执行管线…");
+onProgress(`Worker 已汇入 Native Runtime${modelId ? `（指定模型 ${modelId}）` : ""}…`);
 const skillInstructions = [
-soulMarkdown? `\n${bounded(soulMarkdown, 8000)}`: "",
-memoryMarkdown? `\n${bounded(memoryMarkdown, 8000)}`: "",
-this.buildPromptBlock({ workspacePath: worktreePath})
-].filter(Boolean).join("\n\n");
+soulMarkdown? bounded(soulMarkdown, 8000): "",
+memoryMarkdown? bounded(memoryMarkdown, 8000): "",
+bounded(this.buildPromptBlock({ workspacePath: worktreePath}), 8000)
+].filter(Boolean);
 const result = await this.#stage4.runGoalWithSignal(
-{ goal: prompt, workspaceRoot: worktreePath, conversationId: `fleet-${workerId}`, skillInstructions},
+{
+goal: prompt,
+workspaceRoot: worktreePath,
+conversationId: `fleet-${workerId}`,
+skillInstructions,
+...(modelId ? { manualModelId: modelId } : {}),
+onActivity: (evt) => {
+if (!evt?.text) return;
+onLog?.(evt.level || "step", evt.text);
+if (evt.level === "step") onProgress(evt.text);
+}
+},
 signal
 );
-const status = result?.status?? result?.snapshot?.status?? "";
+const status = result?.status?? result?.state?? result?.snapshot?.status?? result?.snapshot?.state?? "";
+const ok = status === "completed" || status === "DELIVERED";
+const rawSummary = result?.summary?? result?.finalText?? result?.error?? `Native Runtime 终态：${status || "未知"}`;
 return {
-ok: status === "completed" || status === "DELIVERED",
-summary: bounded(result?.summary?? `Native Runtime 终态：${status || "未知"}`, 1000)
+ok,
+resolvedModelId: modelId || undefined,
+summary: bounded(String(rawSummary), 1000)
 };
 }
 },
@@ -517,7 +539,11 @@ this.#pendingHandles.delete(worker.workerId);
 try {
 const sessions = this.#fleet.listSessions().slice(0, 20).map((s) => ({
 ...s,
-workers: s.workers.map((w) => ({...w, diffText: bounded(w.diffText, 20000)}))
+workers: s.workers.map((w) => ({
+...w,
+diffText: bounded(w.diffText, 20000),
+logs: Array.isArray(w.logs) ? w.logs.slice(-100) : []
+}))
 }));
 this.#writeJsonSetting(SETTINGS.fleetSessions, sessions);
 } catch {}
@@ -535,6 +561,7 @@ this.#assertCapability("fleet", "FLEET_CAPABILITY_DISABLED");
 const goal = bounded(input?.goal, 4000).trim();
 const repoRoot = typeof input?.repoRoot === "string"? input.repoRoot: "";
 const tasks = Array.isArray(input?.tasks)? input.tasks: [];
+const dispatchMode = input?.dispatchMode === "race"? "race": "split";
 if (!goal ||!repoRoot || tasks.length === 0) {
 fail("FLEET_VALIDATION", "goal、repoRoot 与至少一个任务必填");
 }
@@ -544,13 +571,16 @@ fail("FLEET_VALIDATION", "goal、repoRoot 与至少一个任务必填");
 const plan = {
 goalHash: sha256(goal),
 repoRoot,
+dispatchMode,
 tasks: tasks.map((t) => ({
 id: String(t.id?? ""), title: bounded(t.title, 200),
 engine: String(t.engine?? "native"),
+modelId: typeof t.modelId === "string" && t.modelId.trim()? bounded(t.modelId.trim(), 128): null,
 branchName: t.branchName?? null,
 dependsOn: Array.isArray(t.dependsOn)? t.dependsOn.map(String): []
 }))
 };
+const modeLabel = dispatchMode === "race"? "多模型赛马" : "分工舰队";
 return this.#stage3.withApproval(
 {
 capability: "agentFleet",
@@ -560,19 +590,21 @@ insideWorkspace: true,
 params: plan,
 bindings: { repoRoot, goalHash: plan.goalHash},
 display: {
-requesterLabel: `启动 Fleet · ${tasks.length} 个 Worker`,
-riskNotice: "每个 Worker 在独立 Worktree 中经 Native Runtime 执行，所有工具调用逐次统一审批；合并需独立审阅确认与合并批准。本卡不授予任何工具权限。",
-previewSnippet: bounded(`${goal}\n${plan.tasks.map((t) => `- ${t.id} ${t.title} (${t.engine})`).join("\n")}`, 1400),
+requesterLabel: `启动 ${modeLabel} · ${tasks.length} 个 Worker`,
+riskNotice: "每个 Worker 在独立 Git Worktree 中隔离执行，所有工具调用逐次统一审批；合并需独立审阅确认与合并批准。本卡不授予任何工具权限。",
+previewSnippet: bounded(`${goal}\n${plan.tasks.map((t) => `- ${t.id} ${t.title} (${t.engine}${t.modelId ? ` · ${t.modelId}` : ""})`).join("\n")}`, 1400),
 targetDisplay: repoRoot,
 undoable: false
 }
 },
 async () => {
-// Fire-and-forget orchestration; progress via onFleetUpdate.
-const launchPromise = this.#fleet.launchFleet({ goal, repoRoot, tasks});
-launchPromise.catch(() => {});
-// Give the orchestrator a tick to register the session.
-await new Promise((resolve) => setTimeout(resolve, 0));
+// Fire-and-forget orchestration; surface synchronous/immediate validation failures.
+let immediateErr = null;
+const launchPromise = this.#fleet.launchFleet({ goal, repoRoot, tasks, dispatchMode});
+launchPromise.catch((err) => { immediateErr = err; });
+// Give the orchestrator a tick to validate & register the session.
+await new Promise((resolve) => setTimeout(resolve, 10));
+if (immediateErr) throw immediateErr;
 const sessions = this.#fleet.listSessions();
 const session = sessions[sessions.length - 1]?? null;
 this.#emitState();
@@ -644,12 +676,81 @@ if (!handle) fail("FLEET_WORKTREE_UNKNOWN", "该 Worker 的 Worktree 句柄不�
 if (action === "collect") {
 const bundle = await this.#stage3.collectWorktreeReview(handle);
 this.#fleetBundles.set(key, bundle);
+const diffText = bounded(bundle.unifiedDiff, 120000);
+try {
+this.#fleet.updateWorkerDiff(fleetId, workerId, {
+changedFiles: bundle.changedFiles,
+diffText,
+diffHash: bundle.diffHash
+});
+} catch {}
 return {
 changedFiles: bundle.changedFiles,
 diffStat: bounded(bundle.diffStat, 2000),
+diffText,
 diffHash: bundle.diffHash,
 candidateCommit: bundle.candidateCommit,
 baseCommit: bundle.baseCommit
+};
+}
+if (action === "acp_review") {
+if (typeof this.#acpReview!== "function") {
+fail("FLEET_ACP_UNAVAILABLE", "异源 ACP 审阅适配器未接线");
+}
+let bundle = this.#fleetBundles.get(key);
+if (!bundle) {
+bundle = await this.#stage3.collectWorktreeReview(handle);
+this.#fleetBundles.set(key, bundle);
+}
+const session = this.#fleet.getSession(fleetId);
+const worker = session?.workers?.find((w) => w.workerId === workerId);
+const generatorModel = String(input?.generatorModel || worker?.resolvedModelId || worker?.modelId || "gpt-6.3-astra");
+const reviewerModel = String(input?.reviewerModel || (generatorModel.toLowerCase().includes("claude") ? "gpt-6.3-astra" : "claude-opus-5-5"));
+const res = await this.#acpReview({
+generatorModel,
+reviewerModel,
+reviewBundle: bundle
+}, { conversationId: `fleet-${workerId}` });
+const blockingIssues = Array.isArray(res?.blockingIssues)? res.blockingIssues.map((x) => bounded(String(x), 600)): [];
+const changedFiles = Array.isArray(bundle.changedFiles)? bundle.changedFiles: [];
+const suggestions = blockingIssues.map((issue, idx) => {
+const locMatch = issue.match(/([A-Za-z0-9_./-]+\.[A-Za-z0-9]+):(\d+)/);
+let filePath = locMatch && changedFiles.includes(locMatch[1])? locMatch[1]: "";
+if (!filePath) {
+const hit = changedFiles.find((f) => issue.includes(f));
+filePath = hit || changedFiles[0] || "";
+}
+const lineNumber = locMatch && Number(locMatch[2]) > 0? Number(locMatch[2]): 1;
+return {
+id: `acp_sug_${idx + 1}`,
+filePath,
+lineNumber,
+severity: "blocking",
+comment: issue,
+diffHash: bundle.diffHash,
+reviewerModel
+};
+});
+try {
+this.#fleet.markWorkerReviewStatus(
+fleetId,
+workerId,
+res?.passed ? "acp_passed" : "acp_blocked",
+undefined,
+res?.passed
+? `ACP 异源审阅（${reviewerModel}）通过：${bounded(res?.summary, 180)}`
+: `ACP 异源审阅（${reviewerModel}）发现 ${blockingIssues.length} 项待修意见`
+);
+} catch {}
+this.#persistFleetSessions();
+this.#emitState();
+return {
+passed: Boolean(res?.passed),
+summary: bounded(res?.summary?? "", 1200),
+blockingIssues,
+suggestions,
+reviewerModel,
+diffHash: bundle.diffHash
 };
 }
 if (action === "attest" || action === "merge") {
@@ -660,12 +761,20 @@ this.#fleetBundles.set(key, bundle);
 }
 if (action === "attest") {
 const result = await this.#stage3.attestWorktreeReviewed(handle, bundle, { reviewer: "human"});
+try {
+this.#fleet.markWorkerReviewStatus(fleetId, workerId, "attested", undefined, "人工已确认完整 Diff 审阅（Attest）");
+} catch {}
+this.#persistFleetSessions();
 this.#emitState();
 return result;
 }
 const result = await this.#stage3.mergeWorktree(handle, bundle, {
 commitMessage: bounded(input?.commitMessage, 500)
 });
+try {
+this.#fleet.markWorkerReviewStatus(fleetId, workerId, "merged", "completed", "已通过审批并将变更合并到主分支");
+} catch {}
+this.#persistFleetSessions();
 this.#emitState();
 return { merged: true, result: bounded(JSON.stringify(result?? {}), 1000)};
 }
@@ -673,6 +782,10 @@ if (action === "discard") {
 const result = await this.#stage3.discardWorktree(handle, {});
 this.#fleetHandles.delete(key);
 this.#fleetBundles.delete(key);
+try {
+this.#fleet.markWorkerReviewStatus(fleetId, workerId, "discarded", "aborted", "已丢弃隔离 Worktree 分支与工作目录");
+} catch {}
+this.#persistFleetSessions();
 this.#emitState();
 return { discarded: true, result: bounded(JSON.stringify(result?? {}), 500)};
 }

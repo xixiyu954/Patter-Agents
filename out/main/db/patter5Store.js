@@ -12,7 +12,7 @@ function normalizeEffort(raw) {
 }
 function normalizeBudgetK(raw) {
 	const n = Number(raw);
-	if (n === 32 || n === 128 || n === 200 || n === 1e3) return n;
+	if (n === 32 || n === 128 || n === 200 || n === 256 || n === 1e3) return n;
 	return 128;
 }
 function normalizeStatus(raw) {

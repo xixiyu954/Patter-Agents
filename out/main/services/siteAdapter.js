@@ -92,7 +92,8 @@ var SiteService = class {
 			}
 			const ok = Boolean(healthRes?.ok || publicRes?.ok || detectedPanel === "new-api");
 			const version = (publicSettings?.data)?.version ?? publicSettings?.version ?? "";
-			let message = ok ? `连通正常 · 识别为 ${detectedPanel}${version ? ` v${version}` : ""}（${latencyMs} ms）` : `未响应预期面板接口（HTTP ${healthRes?.status ?? publicRes?.status ?? "超时"}）`;
+			const speedWord = latencyMs < 600 ? "极速" : latencyMs < 1500 ? "畅通" : "稳定";
+			let message = ok ? `连通正常 · ${speedWord} · ${detectedPanel}${version ? ` v${version}` : ""}` : `未响应预期面板接口（HTTP ${healthRes?.status ?? publicRes?.status ?? "超时"}）`;
 			if (!ok) {
 				const probeRes = healthRes ?? publicRes;
 				if (probeRes?.headers) {
@@ -226,14 +227,50 @@ var SiteService = class {
 		const token = this.db.getSiteSessionPlain(siteId);
 		const partition = `persist:site-${siteId}`;
 		const cookieHeader = (await electron.session.fromPartition(partition).cookies.get({ url: site.baseUrl })).map((c) => `${c.name}=${c.value}`).join("; ");
-		if (!token && !cookieHeader) return {
-			siteId,
-			ok: false,
-			balanceUsd: null,
-			userConcurrency: null,
-			syncedGroups: 0,
-			message: "尚未检测到登录态，请先点击「打开登录窗口」完成登录"
-		};
+		if (!token && !cookieHeader) {
+			// Key-only fallback: when user configured an API key without browser login,
+			// probe standard relay key-billing endpoints on the site's own origin without
+			// ever overwriting an existing balance with 0 on unsupported relays.
+			const siteKeys = (this.db.listApiKeys?.() ?? []).filter((k) => k.siteId === siteId && k.enabled);
+			const firstKey = siteKeys[0] ? this.db.getApiKeyPlain?.(siteKeys[0].id)?.plainKey : null;
+			if (firstKey) {
+				const keyHeaders = { Accept: "application/json", Authorization: `Bearer ${firstKey}` };
+				try {
+					const subRes = await this.fetchJsonWithTimeout(`${site.baseUrl}/v1/dashboard/billing/subscription`, { headers: keyHeaders }, 8e3).catch(() => null);
+					const hardLimit = Number(subRes?.data?.hard_limit_usd ?? subRes?.data?.system_hard_limit_usd ?? NaN);
+					if (subRes?.ok && Number.isFinite(hardLimit) && hardLimit >= 0) {
+						let remaining = hardLimit;
+						const today = new Date();
+						const startD = new Date(today.getTime() - 99 * 86400e3);
+						const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+						const useRes = await this.fetchJsonWithTimeout(`${site.baseUrl}/v1/dashboard/billing/usage?start_date=${fmt(startD)}&end_date=${fmt(today)}`, { headers: keyHeaders }, 8e3).catch(() => null);
+						const totalUsageCents = Number(useRes?.data?.total_usage ?? NaN);
+						if (useRes?.ok && Number.isFinite(totalUsageCents) && totalUsageCents >= 0) {
+							remaining = Math.max(0, Number((hardLimit - totalUsageCents / 100).toFixed(4)));
+						}
+						this.db.updateSite(siteId, { balanceUsd: remaining, balanceUpdatedAt: new Date().toISOString() });
+						return {
+							siteId,
+							ok: true,
+							balanceUsd: remaining,
+							userConcurrency: site.userConcurrency,
+							syncedGroups: 0,
+							message: `已通过 API Key 同步剩余额度 $${remaining.toFixed(2)}`
+						};
+					}
+				} catch {}
+			}
+			return {
+				siteId,
+				ok: false,
+				balanceUsd: site.balanceUsd ?? null,
+				userConcurrency: null,
+				syncedGroups: 0,
+				message: firstKey
+					? "该中转站暂未开放 Key 级余额查询，请点击「登录同步」或在司库额度池「手工校准」"
+					: "尚未检测到登录态或 API 密钥，请先登录站点或填入密钥"
+			};
+		}
 		const headers = { Accept: "application/json" };
 		if (token) headers.Authorization = `Bearer ${token}`;
 		if (cookieHeader) headers.Cookie = cookieHeader;

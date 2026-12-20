@@ -6,6 +6,7 @@ const { formatNanoCny, parseNanoCny } = require("../../../shared/money.js");
 const { startRunSchema } = require("../../../shared/schemas/runSchemas.js");
 const { buildUpstreamReasoningPayload, clampPolicyToProfile, estimateTextTokens, resolveModelCapabilityProfile, trimHistoryToContextBudget } = require("../../../shared/modelCapabilities.js");
 const { consumeChatCompletionResponse } = require("./sseStreamDecoder.js");
+const { normalizeResponsesUrl, buildResponsesPayload, consumeResponsesStream } = require("../responsesProtocol.js");
 const { DEFAULT_TOOL_LIMITS } = require("./toolPolicy.js");
 // Stage 1+2 (PR-4): protocol compat (sanitize/heal/tool-name codec), flagged.
 const protocolCompat = require("../../../stage12/main/services/protocolCompatMatrix.js");
@@ -1019,42 +1020,51 @@ var PatterAgentToolLoop = class {
 			};
 			try {
 				const modelCap = resolveModelCapabilityProfile(params.cand.modelId, "api");
-				const reasoningPatch = params.reasoningEffort ? buildUpstreamReasoningPayload(modelCap, params.reasoningEffort, "openai-chat") : {};
 				const toolCodec = this.flags.isEnabled("protocolCompat") ? new protocolCompat.ToolNameCodec() : null;
 				const wireTools = toolCodec ? openAiTools.map((t) => ({ ...t, function: { ...t.function, name: toolCodec.encode(t.function.name) } })) : openAiTools;
-				let requestBodyBase = {
-					model: params.cand.modelId,
-					messages,
-					tools: wireTools,
-					tool_choice: "auto",
-					temperature: .2,
-					stream: true,
-					stream_options: { include_usage: true },
-					...reasoningPatch
-				};
-				if (toolCodec) {
-					requestBodyBase = protocolCompat.sanitizeChatPayload(requestBodyBase, protocolCompat.resolveModelCapabilities(params.cand.modelId, params.cand.siteId, Boolean(reasoningPatch.reasoning_effort)));
-				}
-				let res = await this.fetchImpl(`${params.cand.openaiBase}/chat/completions`, {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						Accept: "text/event-stream, application/json",
-						Authorization: `Bearer ${params.plainKey}`
-					},
-					body: JSON.stringify(requestBodyBase),
-					signal: params.signal
-				});
-				if (res.status === 400) {
-					let fallbackBody = null;
-					if (toolCodec) {
-						const errText = await res.text().catch(() => "");
-						const healed = protocolCompat.healPayloadFrom400Error(requestBodyBase, errText, params.cand.modelId, params.cand.siteId);
-						if (healed.changed) fallbackBody = healed.healed;
+				const useResponsesApi = modelCap.protocol === "openai-responses";
+				let usedResponses = false;
+				let res = null;
+				if (useResponsesApi) {
+					const respUrl = normalizeResponsesUrl(params.cand.openaiBase);
+					const respBody = buildResponsesPayload({
+						model: params.cand.modelId,
+						messages,
+						tools: wireTools,
+						reasoningEffort: params.reasoningEffort || modelCap.defaultEffort,
+						maxOutputTokens: modelCap.nativeMaxOutputTokens,
+						stream: true
+					});
+					const respRes = await this.fetchImpl(respUrl, {
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Accept: "text/event-stream, application/json",
+							Authorization: `Bearer ${params.plainKey}`
+						},
+						body: JSON.stringify(respBody),
+						signal: params.signal
+					});
+					if (respRes.status !== 404 && respRes.status !== 405 && respRes.status !== 501) {
+						res = respRes;
+						usedResponses = true;
 					}
-					if (!fallbackBody) {
-						const { stream_options: _unused, reasoning_effort: _unusedEffort, ...legacyFallback } = requestBodyBase;
-						fallbackBody = legacyFallback;
+				}
+				if (!usedResponses) {
+					const reasoningPatch = params.reasoningEffort ? buildUpstreamReasoningPayload(modelCap, params.reasoningEffort, "openai-chat") : {};
+					let requestBodyBase = {
+						model: params.cand.modelId,
+						messages,
+						tools: wireTools,
+						tool_choice: "auto",
+						temperature: .2,
+						stream: true,
+						stream_options: { include_usage: true },
+						...(modelCap.nativeMaxOutputTokens ? { max_tokens: modelCap.nativeMaxOutputTokens } : {}),
+						...reasoningPatch
+					};
+					if (toolCodec) {
+						requestBodyBase = protocolCompat.sanitizeChatPayload(requestBodyBase, protocolCompat.resolveModelCapabilities(params.cand.modelId, params.cand.siteId, Boolean(reasoningPatch.reasoning_effort)));
 					}
 					res = await this.fetchImpl(`${params.cand.openaiBase}/chat/completions`, {
 						method: "POST",
@@ -1063,23 +1073,65 @@ var PatterAgentToolLoop = class {
 							Accept: "text/event-stream, application/json",
 							Authorization: `Bearer ${params.plainKey}`
 						},
-						body: JSON.stringify(fallbackBody),
+						body: JSON.stringify(requestBodyBase),
 						signal: params.signal
 					});
+					if (res.status === 400) {
+						// Never silently strip reasoning_effort (prevents silent model downgrade).
+						const errText = await res.text().catch(() => "");
+						let fallbackBody = null;
+						if (toolCodec) {
+							const healed = protocolCompat.healPayloadFrom400Error(requestBodyBase, errText, params.cand.modelId, params.cand.siteId);
+							if (healed.changed && (!requestBodyBase.reasoning_effort || healed.healed.reasoning_effort === requestBodyBase.reasoning_effort)) {
+								fallbackBody = healed.healed;
+							}
+						}
+						if (!fallbackBody && requestBodyBase.stream_options) {
+							const { stream_options: _unused, ...withoutStreamOpts } = requestBodyBase;
+							fallbackBody = withoutStreamOpts;
+						}
+						if (fallbackBody) {
+							res = await this.fetchImpl(`${params.cand.openaiBase}/chat/completions`, {
+								method: "POST",
+								headers: {
+									"Content-Type": "application/json",
+									Accept: "text/event-stream, application/json",
+									Authorization: `Bearer ${params.plainKey}`
+								},
+								body: JSON.stringify(fallbackBody),
+								signal: params.signal
+							});
+						} else {
+							res = new Response(errText, { status: 400 });
+						}
+					}
 				}
 				if (!res.ok) throw new Error(`UPSTREAM_HTTP_${res.status}`);
-				const parsed = await consumeChatCompletionResponse(res, {
-					startMs,
-					signal: params.signal,
-					onTextDelta: (delta, ttft) => {
-						if (firstTtftMs === null) firstTtftMs = ttft;
-						pendingDelta += delta;
-						if (!flushTimer) flushTimer = setTimeout(() => {
-							flushTimer = null;
-							flushDelta(firstTtftMs ?? void 0);
-						}, 32);
-					}
-				});
+				const parsed = usedResponses
+					? await consumeResponsesStream(res, {
+						startMs,
+						signal: params.signal,
+						onTextDelta: (delta, ttft) => {
+							if (firstTtftMs === null) firstTtftMs = ttft;
+							pendingDelta += delta;
+							if (!flushTimer) flushTimer = setTimeout(() => {
+								flushTimer = null;
+								flushDelta(firstTtftMs ?? void 0);
+							}, 32);
+						}
+					})
+					: await consumeChatCompletionResponse(res, {
+						startMs,
+						signal: params.signal,
+						onTextDelta: (delta, ttft) => {
+							if (firstTtftMs === null) firstTtftMs = ttft;
+							pendingDelta += delta;
+							if (!flushTimer) flushTimer = setTimeout(() => {
+								flushTimer = null;
+								flushDelta(firstTtftMs ?? void 0);
+							}, 32);
+						}
+					});
 				if (flushTimer) {
 					clearTimeout(flushTimer);
 					flushTimer = null;

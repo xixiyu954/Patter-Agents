@@ -76,12 +76,13 @@ function resolveModelCapabilityProfile(modelId, workerKind = "api") {
 	};
 	if (/(gpt-6|gpt-5|astra|sol|\bo3\b|\bo4\b|codex)/i.test(lower)) {
 		const isTopReasoning = /(astra|6\.3|6\.2|o3|o4|codex|pro)/i.test(lower);
+		const isAstraFlagship = /(6\.3|astra)/i.test(lower);
 		const supports1M = /(gpt-6|astra|4\.1)/i.test(lower);
 		return {
 			modelId: raw,
 			protocol: isTopReasoning ? "openai-responses" : "openai-chat",
 			nativeContextTokens: supports1M ? 1e6 : 2e5,
-			nativeMaxOutputTokens: 32768,
+			nativeMaxOutputTokens: isAstraFlagship ? 128e3 : isTopReasoning ? 64e3 : 32768,
 			supportedEfforts: isTopReasoning ? [
 				"low",
 				"medium",
@@ -93,21 +94,26 @@ function resolveModelCapabilityProfile(modelId, workerKind = "api") {
 				"medium",
 				"high"
 			],
-			defaultEffort: isTopReasoning ? "high" : "medium",
+			defaultEffort: isAstraFlagship ? "xhigh" : isTopReasoning ? "high" : "medium",
 			supportedContextBudgets: supports1M ? [
 				32,
 				128,
 				200,
+				256,
 				1e3
 			] : [
 				32,
 				128,
 				200
 			],
-			defaultContextBudgetK: 128,
+			defaultContextBudgetK: isAstraFlagship ? 1e3 : 128,
 			supportsVision: true,
 			supportsTools: true,
-			notes: isTopReasoning ? "支持 Responses reasoning.effort（含 xhigh 极深档位）" : "支持 OpenAI 推理档位调控"
+			notes: isAstraFlagship
+				? "原生 /v1/responses 满血支持 xhigh 极深推理、1M 上下文与 128K 输出上限"
+				: isTopReasoning
+					? "支持 Responses reasoning.effort（含 xhigh 极深档位）"
+					: "支持 OpenAI 推理档位调控"
 		};
 	}
 	if (lower.includes("claude")) {
@@ -291,12 +297,15 @@ function buildUpstreamReasoningPayload(profile, effort, endpointKind) {
 	const clamped = clampPolicyToProfile(profile, effort, profile.defaultContextBudgetK).reasoningEffort;
 	const meta = REASONING_EFFORT_META.find((m) => m.id === clamped) ?? REASONING_EFFORT_META[2];
 	if (endpointKind === "openai-responses") {
-		if (clamped === "off") return {};
-		return { reasoning: { effort: clamped } };
+		const out = {};
+		if (clamped !== "off") out.reasoning = { effort: clamped };
+		if (profile.nativeMaxOutputTokens > 0) out.max_output_tokens = profile.nativeMaxOutputTokens;
+		return out;
 	}
 	if (endpointKind === "openai-chat") {
 		if (clamped === "off") return {};
-		return { reasoning_effort: clamped === "xhigh" ? "high" : clamped };
+		// Preserve requested effort verbatim (never silently downgrade xhigh -> high).
+		return { reasoning_effort: clamped };
 	}
 	if (clamped === "off" || meta.anthropicBudgetTokens <= 0) return { max_tokens: Math.min(8192, profile.nativeMaxOutputTokens) };
 	const budgetTokens = Math.min(meta.anthropicBudgetTokens, Math.max(1024, profile.nativeMaxOutputTokens - 2048));
@@ -327,8 +336,13 @@ function estimateTextTokens(text) {
 function trimHistoryToContextBudget(params) {
 	const windowTokens = Math.min(params.contextBudgetK * 1e3, params.nativeContextTokens);
 	const meta = REASONING_EFFORT_META.find((m) => m.id === params.reasoningEffort) ?? REASONING_EFFORT_META[2];
-	const reservedOutputTokens = Math.min(Math.floor(windowTokens * .3), Math.max(2048, meta.outputTokenHint * 2));
-	const safetyTokens = Math.max(512, Math.ceil(windowTokens * .02));
+	const targetMaxOutput = typeof params.maxOutputTokens === "number" && params.maxOutputTokens > 0
+		? params.maxOutputTokens
+		: params.reasoningEffort === "xhigh" && windowTokens >= 5e5
+			? 128e3
+			: Math.max(2048, meta.outputTokenHint * 2);
+	const reservedOutputTokens = Math.min(Math.floor(windowTokens * .3), targetMaxOutput);
+	const safetyTokens = Math.max(512, Math.min(8192, Math.ceil(windowTokens * .01)));
 	const maxInputTokens = Math.max(2048, windowTokens - reservedOutputTokens - safetyTokens);
 	let usedTokens = (params.systemOverheadTokens ?? 900) + params.currentPromptTokens;
 	const keptReversed = [];

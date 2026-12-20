@@ -9,8 +9,8 @@ Patter · 淅语是一款 Windows 桌面 AI 多智能体工作站（Electron）�
 ## 下载
 
 - 下载站（Windows 10/11 x64 安装包）：https://patter-releases.chenovo495666.workers.dev/
-- 当前公开版本：**v5.6.0**（2026-12-20，安装包 `Patter-5.6.0-Setup-x64.exe`，`124,664,444` 字节，SHA-256：`c26fbee732434b5ef8f1aa14162704383f11e3106d7c72152d63379f71ade7d9`，无代码签名，与 v5.0.0 / v5.5.0 一致）
-- 支持从 v5.0.0 / v5.5.0 无损覆盖升级或应用内差分增量更新（`appId` 与 NSIS GUID 保持冻结一致）
+- 当前版本：**v6.1.1**（2026-12-20，安装包 `Patter-6.1.1-Setup-x64.exe`，`124,749,452` 字节，SHA-256：`29d89d630af1ec3c1a0fa7eb94788b09c93e1ad89a1ac3f591ecfa7cb103f087`，无代码签名，与此前版本一致）
+- 支持从 v5.0.0 / v5.5.0 / v5.6.0 无损覆盖升级或应用内差分增量更新（`appId` 与 NSIS GUID 保持冻结一致）
 
 ### 自动更新
 
@@ -22,10 +22,26 @@ Patter · 淅语是一款 Windows 桌面 AI 多智能体工作站（Electron）�
 - **双档位推理控台**：同一任务可在快速档与深度推理档之间切换，档位与模型能力矩阵联动。
 - **可视化任务看板**：任务、子任务与智能体执行状态看板化呈现，流式输出实时可见。
 - **断线 failover**：线路健康监测与冷却机制，单站故障时自动切换到可用凭证继续执行。
-- **编程计划与外部智能体生态**：编程计划编排，接入 Claude Code、Codex、Antigravity 等外部智能体（目录见 `out/shared/externalAgentCatalog.js`），本地网关（`127.0.0.1:8787`）供外部工具统一调用额度池。
+- **编程计划与外部智能体生态**：编程计划编排，接入 Claude Code、Codex、Antigravity 等外部智能体（目录见 `out/shared/externalAgentCatalog.js`），外部智能体使用各自的云端直连配置（v6.1.1 起本地网关已移除，桌面端纯云端直连、不监听本机端口）。
 - **技能中心**：内置技能 + GitHub 技能安装，技能信任分级与静态检查。
 - **应用内增量更新**：见上。
 - **本地优先**：数据与密钥存本机 SQLite + 系统密钥库加密（Windows DPAPI），无云端账号体系。
+
+## v6.1.1 重点更新（纯云端直连 + 来源标注验收版）
+
+- **本地网关移除**：删除界面上的本地桥接开关与状态入口；启动时不再按历史设置自启本地网关，`gateway:toggle` 恒保持关闭，也不再把本地网关地址写入外部 CLI 配置。桌面端所有对话、路由与适配器纯云端直连，不占用本机端口（IM 远程桥接开关显式开启时仍需本地 webhook 接收端，默认关闭）。
+- **全界面来源标注与通道切换**（6.1 引入、6.1.1 验收）：左下通道选择器、右上路由胶囊、Orca 舰队与看板统一标注智能体来源 + 中转站 + 分组/倍率 + 模型，可直接切换通道；倍率未回传时如实标注，不伪造。
+- 版本号由 6.1.0 升至 6.1.1，保证差分更新干净；`appId`、NSIS GUID 与更新 feed 不变。
+
+## v6.1.0 更新（天青水镜 × Orca 多智能体舰队指挥舱）
+
+- 底部 Dock 新增「灵枢舰队」：独立 Git Worktree 并行分屏、逐行 Diff 批注退回、统一审批门禁抽屉、双层司库额度护栏。
+- 全界面智能体来源标注与通道直接切换（见 v6.1.1 说明）。
+
+## v6.0.0 更新（天青听雨 · 玉兆灵枢）
+
+- 后端流式根治：非流式长推理超 Node 响应头超时，改默认 `/v1/responses` 流式 SSE。
+- 移除本机旧密钥，DPAPI 入库新密钥并测活；云端直连不占用本地端口。
 
 ## v5.6.0 重点更新（云端直连默认 + 四大生产适配器接线 + Windows 工程工具补齐）
 
@@ -125,6 +141,19 @@ npm run pack:win       # 仅打包目录版（--dir），便于快速检查 asar
 
 ## 版本更新日志
 
+### v6.1.1（2026-12-20）
+
+- 本地网关移除（界面入口、启动自启、外部 CLI 网关配置写入全部关闭），纯云端直连。
+- 6.1 来源标注四文件专项点验（无硬编码密钥、无危险 HTML 注入面），全量验证通过后重新打包。
+
+### v6.1.0（2026-12-20，本机版）
+
+- Orca 多智能体舰队指挥舱、Worktree 并行、逐行 Diff 批注、审批门禁与额度护栏；全界面来源标注与通道切换。
+
+### v6.0.0（2026-12-20，本机版）
+
+- 天青听雨 · 玉兆灵枢重构；`/v1/responses` 流式 SSE 根治长推理超时；DPAPI 密钥轮换测活。
+
 ### v5.6.0（2026-12-20 正式发布）
 
 - 默认云端直连：取消正常启动强制监听 `127.0.0.1:8787` 本地网关，改为设置中按需启停；左下角状态栏升级为绿点「云端直连」+ 动态版本号 `v5.6.0`。
@@ -154,4 +183,4 @@ MIT，见 [`LICENSE`](./LICENSE)。
 
 ## English (brief)
 
-Patter (淅语) is a Windows desktop AI multi-agent workstation built with Electron. It connects directly to cloud model-relay APIs (no mandatory local `:8787` gateway), pools multiple relay accounts with quota/price comparison, offers a dual-tier reasoning console and visual task board, wires production Model/Vision/ACP/IM adapters, orchestrates external agents (Claude Code, Codex, Antigravity, …), and ships a skill center plus in-app incremental updates. Data stays local (SQLite + Windows DPAPI encryption). Download: https://patter-releases.chenovo495666.workers.dev/ — v5.6.0 is now live. License: MIT.
+Patter (淅语) is a Windows desktop AI multi-agent workstation built with Electron. It connects directly to cloud model-relay APIs (no mandatory local `:8787` gateway), pools multiple relay accounts with quota/price comparison, offers a dual-tier reasoning console and visual task board, wires production Model/Vision/ACP/IM adapters, orchestrates external agents (Claude Code, Codex, Antigravity, …), and ships a skill center plus in-app incremental updates. Data stays local (SQLite + Windows DPAPI encryption). Download: https://patter-releases.chenovo495666.workers.dev/ — v6.1.1 (cloud-direct only, local gateway removed). License: MIT.

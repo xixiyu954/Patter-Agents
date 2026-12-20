@@ -364,3 +364,96 @@ test("PROD-IM-01 official signatures, dedup, fail-closed unconfigured, and gatew
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("PROD-RESPONSES-01 gpt-6.3-astra preserves xhigh + 1M + 128K output without silent downgrade", () => {
+	const { resolveModelCapabilityProfile, buildUpstreamReasoningPayload, trimHistoryToContextBudget } = require("../out/shared/modelCapabilities.js");
+	const { normalizeResponsesUrl, buildResponsesPayload } = require("../out/main/services/responsesProtocol.js");
+	const cap = resolveModelCapabilityProfile("gpt-6.3-astra", "api");
+	assert.equal(cap.protocol, "openai-responses");
+	assert.equal(cap.nativeContextTokens, 1000000);
+	assert.equal(cap.nativeMaxOutputTokens, 128000);
+	assert.equal(cap.defaultEffort, "xhigh");
+	assert.equal(cap.defaultContextBudgetK, 1000);
+	assert.ok(cap.supportedContextBudgets.includes(256));
+	assert.ok(cap.supportedContextBudgets.includes(1000));
+
+	const respPatch = buildUpstreamReasoningPayload(cap, "xhigh", "openai-responses");
+	assert.deepEqual(respPatch, { reasoning: { effort: "xhigh" }, max_output_tokens: 128000 });
+	const chatPatch = buildUpstreamReasoningPayload(cap, "xhigh", "openai-chat");
+	assert.equal(chatPatch.reasoning_effort, "xhigh");
+
+	assert.equal(normalizeResponsesUrl("https://vip.auto-code.net/v1"), "https://vip.auto-code.net/v1/responses");
+	assert.equal(normalizeResponsesUrl("https://vip.auto-code.net/v1/chat/completions"), "https://vip.auto-code.net/v1/responses");
+
+	const payload = buildResponsesPayload({
+		model: "gpt-6.3-astra",
+		messages: [
+			{ role: "system", content: "You are Patter." },
+			{ role: "user", content: "Design v6." },
+			{ role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "workspace__grep", arguments: "{\"q\":\"x\"}" } }] },
+			{ role: "tool", tool_call_id: "c1", content: "matched" }
+		],
+		tools: [{ type: "function", function: { name: "workspace__grep", description: "grep", parameters: { type: "object" } } }],
+		reasoningEffort: "xhigh",
+		maxOutputTokens: 128000,
+		stream: true
+	});
+	assert.equal(payload.instructions, "You are Patter.");
+	assert.deepEqual(payload.reasoning, { effort: "xhigh" });
+	assert.equal(payload.max_output_tokens, 128000);
+	assert.equal(payload.tools[0].name, "workspace__grep");
+	assert.equal(payload.input.some((i) => i.type === "function_call" && i.call_id === "c1"), true);
+	assert.equal(payload.input.some((i) => i.type === "function_call_output" && i.call_id === "c1"), true);
+
+	const trimmed = trimHistoryToContextBudget({
+		history: [],
+		currentPromptTokens: 1000,
+		contextBudgetK: 1000,
+		nativeContextTokens: 1000000,
+		reasoningEffort: "xhigh",
+		maxOutputTokens: 128000
+	});
+	assert.equal(trimmed.meter.reservedOutputTokens, 128000);
+	assert.ok(trimmed.meter.remainingInputTokens > 850000);
+});
+
+test("PROD-RESPONSES-02 consumes /v1/responses SSE deltas, tool calls, usage, and marks abnormal EOF interrupted", async () => {
+	const { consumeResponsesStream } = require("../out/main/services/responsesProtocol.js");
+	const encoder = new TextEncoder();
+	const makeSseRes = (chunks) => new Response(
+		new ReadableStream({
+			start(controller) {
+				for (const c of chunks) controller.enqueue(encoder.encode(c));
+				controller.close();
+			}
+		}),
+		{ status: 200, headers: { "Content-Type": "text/event-stream" } }
+	);
+
+	const deltas = [];
+	const okRes = makeSseRes([
+		'data: {"type":"response.output_text.delta","delta":"天青"}\n\n',
+		'data: {"type":"response.output_text.delta","delta":"听雨"}\n\n',
+		'data: {"type":"response.output_item.added","item":{"type":"function_call","id":"fc_1","call_id":"call_9","name":"fs_read","arguments":""}}\n\n',
+		'data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","delta":"{\\"path\\":\\"a.ts\\"}"}\n\n',
+		'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":500,"output_tokens":320,"output_tokens_details":{"reasoning_tokens":210}}}}\n\n'
+	]);
+	const parsed = await consumeResponsesStream(okRes, { onTextDelta: (d) => deltas.push(d) });
+	assert.equal(parsed.content, "天青听雨");
+	assert.deepEqual(deltas, ["天青", "听雨"]);
+	assert.equal(parsed.status, "completed");
+	assert.equal(parsed.terminalReceived, true);
+	assert.equal(parsed.usage.promptTokens, 500);
+	assert.equal(parsed.usage.completionTokens, 320);
+	assert.equal(parsed.usage.reasoningTokens, 210);
+	assert.equal(parsed.toolCalls.length, 1);
+	assert.equal(parsed.toolCalls[0].id, "call_9");
+	assert.equal(parsed.toolCalls[0].function.name, "fs_read");
+
+	const truncatedRes = makeSseRes([
+		'data: {"type":"response.output_text.delta","delta":"半截输出"}\n\n'
+	]);
+	const interrupted = await consumeResponsesStream(truncatedRes);
+	assert.equal(interrupted.status, "interrupted");
+	assert.equal(interrupted.terminalReceived, false);
+});

@@ -415,6 +415,10 @@ class Stage4Services {
         return Array.isArray(skills) ? Object.freeze([...skills]) : skills;
       })(),
       preferredTier: options.preferredTier,
+      manualModelId: typeof options.manualModelId === "string" && options.manualModelId.trim()
+        ? options.manualModelId.trim().slice(0, 128)
+        : undefined,
+      onActivity: typeof options.onActivity === "function" ? options.onActivity : undefined,
       conversationId: options.conversationId,
     });
     if (fixedOptions.preferredTier !== undefined &&
@@ -581,8 +585,36 @@ class Stage4Services {
       lastPersistedStatus = status;
     };
     const context = {
-      onSnapshot: async (snapshot) => persistSnapshot(snapshot),
+      onSnapshot: async (snapshot) => {
+        persistSnapshot(snapshot);
+        if (options.onActivity) {
+          try {
+            const labelMap = {
+              PLANNING: "正在规划执行步骤…",
+              AWAITING_PLAN_APPROVAL: "计划已生成，等待主界面审批放行…",
+              EXECUTING_STEP: `执行中（第 ${(snapshot.currentStepIndex ?? 0) + 1} 步 / 共 ${snapshot.plan?.length ?? 1} 步）`,
+              AWAITING_STEP_APPROVAL: "工具操作等待主界面审批放行…",
+              VERIFYING_ARTIFACTS: "正在核验交付产物…",
+              DELIVERED: "原生智能体已交付完成",
+              FAILED: `执行失败：${snapshot.error ?? ""}`,
+              ABORTED: "执行已中止"
+            };
+            const text = labelMap[snapshot.state] || `状态：${snapshot.state}`;
+            const level = snapshot.state === "FAILED" ? "error" : snapshot.state === "ABORTED" ? "warn" : "step";
+            options.onActivity({ level, text, state: snapshot.state });
+          } catch {}
+        }
+      },
       onToolResult: async ({ stepId, toolName, result }) => {
+        if (options.onActivity) {
+          try {
+            const snippet = String(result.ok ? result.output : (result.error || result.errorCode || "失败")).slice(0, 180);
+            options.onActivity({
+              level: result.ok ? "tool" : "warn",
+              text: `[工具] ${toolName} → ${result.ok ? "成功" : "失败"}${snippet ? `：${snippet}` : ""}`
+            });
+          } catch {}
+        }
         if (!claimedRun) return;
         repo.appendStepLog({
           runId: claimedRun.runId,
@@ -616,6 +648,7 @@ class Stage4Services {
         workspaceRoot,
         skillInstructions: options.skillInstructions,
         preferredTier: options.preferredTier,
+        ...(options.manualModelId ? { manualModelId: options.manualModelId } : {}),
         maxIterations: options.maxIterations,
         runId,
         conversationId: options.conversationId,

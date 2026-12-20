@@ -4,6 +4,7 @@
 let node_child_process = require("node:child_process");
 const { computeSiteUnitPrice } = require("../../shared/pricingMath.js");
 const { buildUpstreamReasoningPayload, clampPolicyToProfile, estimateTextTokens, resolveModelCapabilityProfile, trimHistoryToContextBudget } = require("../../shared/modelCapabilities.js");
+const { normalizeResponsesUrl, buildResponsesPayload, consumeResponsesStream } = require("./responsesProtocol.js");
 // Stage 1+2 (PR-4/PR-7): protocol compat + stream coalescing/snapshots from
 // the isolated stage12 tree, all behind default-off flags. The legacy
 // {kind:"delta"|"complete"|...} event shape is preserved exactly.
@@ -335,11 +336,13 @@ var ChatService = class {
 			currentPromptTokens: estimateTextTokens(params.prompt),
 			contextBudgetK: clamped.contextBudgetK,
 			nativeContextTokens: cap.nativeContextTokens,
-			reasoningEffort: clamped.reasoningEffort
+			reasoningEffort: clamped.reasoningEffort,
+			maxOutputTokens: cap.nativeMaxOutputTokens
 		}).kept, {
 			role: "user",
 			content: params.prompt
 		}];
+		const useResponsesApi = cap.protocol === "openai-responses";
 		const reasoningPatch = buildUpstreamReasoningPayload(cap, clamped.reasoningEffort, "openai-chat");
 		let lastFailure = null;
 		for (let idx = 0; idx < maxTries; idx++) {
@@ -364,37 +367,43 @@ var ChatService = class {
 			}
 			try {
 				const fetchFn = this.network ? (u, init) => this.network.fetch(u, init) : (u, init) => fetch(u, init);
-				let bodyObj = {
-					model: params.model,
-					messages,
-					stream: true,
-					stream_options: { include_usage: true },
-					...reasoningPatch
-				};
-				if (this.flags.isEnabled("protocolCompat")) {
-					bodyObj = protocolCompat.sanitizeChatPayload(bodyObj, protocolCompat.resolveModelCapabilities(params.model, site.id, Boolean(reasoningPatch.reasoning_effort)));
-				}
-				let res = await fetchFn(`${site.openaiBase}/chat/completions`, {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						Authorization: `Bearer ${plainKey}`
-					},
-					body: JSON.stringify(bodyObj),
-					signal: params.signal
-				});
-				if (res.status === 400) {
-					// Pre-output only: no delta has been emitted for this
-					// attempt yet, so one healed retry cannot duplicate output.
-					let retryBody = null;
-					if (this.flags.isEnabled("protocolCompat")) {
-						const errText = await res.text().catch(() => "");
-						const healed = protocolCompat.healPayloadFrom400Error(bodyObj, errText, params.model, site.id);
-						if (healed.changed) retryBody = healed.healed;
+				let usedResponses = false;
+				let res = null;
+				if (useResponsesApi) {
+					const respUrl = normalizeResponsesUrl(site.openaiBase);
+					const respBody = buildResponsesPayload({
+						model: params.model,
+						messages,
+						reasoningEffort: clamped.reasoningEffort,
+						maxOutputTokens: cap.nativeMaxOutputTokens,
+						stream: true
+					});
+					const respRes = await fetchFn(respUrl, {
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Accept: "text/event-stream, application/json",
+							Authorization: `Bearer ${plainKey}`
+						},
+						body: JSON.stringify(respBody),
+						signal: params.signal
+					});
+					if (respRes.status !== 404 && respRes.status !== 405 && respRes.status !== 501) {
+						res = respRes;
+						usedResponses = true;
 					}
-					if (!retryBody) {
-						const { stream_options: _s, reasoning_effort: _r, ...cleanBody } = bodyObj;
-						retryBody = cleanBody;
+				}
+				if (!usedResponses) {
+					let bodyObj = {
+						model: params.model,
+						messages,
+						stream: true,
+						stream_options: { include_usage: true },
+						...(cap.nativeMaxOutputTokens ? { max_tokens: cap.nativeMaxOutputTokens } : {}),
+						...reasoningPatch
+					};
+					if (this.flags.isEnabled("protocolCompat")) {
+						bodyObj = protocolCompat.sanitizeChatPayload(bodyObj, protocolCompat.resolveModelCapabilities(params.model, site.id, Boolean(reasoningPatch.reasoning_effort)));
 					}
 					res = await fetchFn(`${site.openaiBase}/chat/completions`, {
 						method: "POST",
@@ -402,9 +411,37 @@ var ChatService = class {
 							"Content-Type": "application/json",
 							Authorization: `Bearer ${plainKey}`
 						},
-						body: JSON.stringify(retryBody),
+						body: JSON.stringify(bodyObj),
 						signal: params.signal
 					});
+					if (res.status === 400) {
+						// Never silently strip reasoning_effort (prevents silent model downgrade).
+						const errText = await res.text().catch(() => "");
+						let retryBody = null;
+						if (this.flags.isEnabled("protocolCompat")) {
+							const healed = protocolCompat.healPayloadFrom400Error(bodyObj, errText, params.model, site.id);
+							if (healed.changed && (!bodyObj.reasoning_effort || healed.healed.reasoning_effort === bodyObj.reasoning_effort)) {
+								retryBody = healed.healed;
+							}
+						}
+						if (!retryBody && bodyObj.stream_options) {
+							const { stream_options: _s, ...withoutStreamOpts } = bodyObj;
+							retryBody = withoutStreamOpts;
+						}
+						if (retryBody) {
+							res = await fetchFn(`${site.openaiBase}/chat/completions`, {
+								method: "POST",
+								headers: {
+									"Content-Type": "application/json",
+									Authorization: `Bearer ${plainKey}`
+								},
+								body: JSON.stringify(retryBody),
+								signal: params.signal
+							});
+						} else {
+							res = new Response(errText, { status: 400 });
+						}
+					}
 				}
 				if (!res.ok) {
 					const errBody = await res.text().catch(() => "");
@@ -432,7 +469,24 @@ var ChatService = class {
 				let ttftMs = null;
 				let promptTokens = 0;
 				let completionTokens = 0;
-				if ((res.headers.get("content-type") || "").includes("text/event-stream") && res.body) {
+				if (usedResponses) {
+					const parsedResp = await consumeResponsesStream(res, {
+						startMs: start,
+						signal: params.signal,
+						onTextDelta: (delta, t) => {
+							if (ttftMs === null) ttftMs = t;
+							full += delta;
+							params.onDelta(delta, ttftMs);
+						}
+					});
+					promptTokens = parsedResp.usage.promptTokens;
+					completionTokens = parsedResp.usage.completionTokens;
+					if (parsedResp.status === "incomplete" && parsedResp.incompleteReason) {
+						const note = `\n\n> [提示：上游返回未完整状态（${parsedResp.incompleteReason}），已保留已生成正文]`;
+						full += note;
+						params.onDelta(note, ttftMs ?? Date.now() - start);
+					}
+				} else if ((res.headers.get("content-type") || "").includes("text/event-stream") && res.body) {
 					const reader = res.body.getReader();
 					const decoder = new TextDecoder();
 					let buffer = "";

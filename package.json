@@ -1,7 +1,7 @@
 {
   "name": "patter",
-  "version": "5.6.0",
-  "description": "Patter（淅语）5.6 — 云端直连多智能体工作站、双档位推理控台、可视化任务看板、中转站额度池与苏州生态工作台",
+  "version": "6.1.1",
+  "description": "Patter（淅语）6.1.1 — 天青水镜 × Orca 多智能体舰队指挥舱、全界面智能体来源标注与通道切换、纯云端直连（本地网关已移除）",
   "main": "./out/main/index.js",
   "author": "Patter",
   "license": "MIT",

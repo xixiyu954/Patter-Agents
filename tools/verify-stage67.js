@@ -590,6 +590,7 @@ test("IPC-67 channels 180 and trusted-sender wiring", () => {
   assert.match(main, /Stage67Services/);
   assert.match(main, /assertEcosystemSender/);
   assert.match(main, /setStage67PromptProvider/);
+  assert.match(main, /persist:\s*!isEphemeral/, "ephemeral tapr-* approvals must never fail FK on run_events");
 });
 
 test("RENDERER-67 seams within budget, extension exports, disabled null", async () => {
@@ -659,6 +660,9 @@ test("SECRET-67 no seed key or live key material in stage67 files", () => {
     "src/shared/ecosystem/openUiSegmenter.ts",
     "out/main/services/stage67Services.js",
     "renderer-extension/stage67Panel.ts",
+    "renderer-extension/cockpit/approvalGate.ts",
+    "renderer-extension/cockpit/diffReviewer.ts",
+    "renderer-extension/cockpit/orcaFleetView.ts",
     "renderer-extension/suzhou-contract.css",
     "tools/build-renderer-v55.js"
   ];
@@ -666,4 +670,69 @@ test("SECRET-67 no seed key or live key material in stage67 files", () => {
     const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
     assert.equal(/sk-[A-Za-z0-9_-]{16,}/.test(text), false, rel);
   }
+});
+
+test("ORCA-61 fleet logs, modelId race passthrough, skillInstructions array, acp_review & diff parser", async () => {
+  let capturedRunGoal = null;
+  const deps = facadeDeps(
+    ["agentFleet", "unifiedApproval", "worktreeIsolation", "nativeAgentRuntime", "workstationDb"],
+    { modelWired: true }
+  );
+  deps.stage4.runGoalWithSignal = async (opts) => {
+    capturedRunGoal = opts;
+    opts.onActivity?.({ level: "step", text: "正在分析隔离工作区" });
+    opts.onActivity?.({ level: "tool", text: "[工具] workspace.applyPatch → 成功" });
+    return { state: "DELIVERED", finalText: "已完成核心改造" };
+  };
+  deps.acpReview = async ({ generatorModel, reviewerModel }) => ({
+    passed: false,
+    summary: `由 ${reviewerModel} 审阅 ${generatorModel} 输出`,
+    blockingIssues: ["src/a.ts:2 需补充空值保护"]
+  });
+
+  const services = new Stage67Services(deps);
+  const launched = await services.fleetLaunch({
+    goal: "多模型赛马实现",
+    repoRoot: tmpDir(),
+    dispatchMode: "race",
+    tasks: [
+      { id: "r1", title: "方案A", prompt: "实现A", engine: "native", modelId: "gpt-6.3-astra", dispatchMode: "race" }
+    ]
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.ok(Array.isArray(capturedRunGoal.skillInstructions), "skillInstructions must be string[]");
+  assert.equal(capturedRunGoal.manualModelId, "gpt-6.3-astra");
+
+  const session = services.fleetList().sessions.find((s) => s.fleetId === launched.fleetId);
+  assert.equal(session.dispatchMode, "race");
+  const w = session.workers[0];
+  assert.equal(w.status, "awaiting_review");
+  assert.equal(w.modelId, "gpt-6.3-astra");
+  assert.ok(Array.isArray(w.logs) && w.logs.length >= 4);
+  assert.ok(w.logs.some((l) => l.text.includes("workspace.applyPatch")));
+
+  const acp = await services.fleetReview({ fleetId: session.fleetId, workerId: w.workerId, action: "acp_review" });
+  assert.equal(acp.passed, false);
+  assert.equal(acp.suggestions.length, 1);
+  assert.equal(acp.suggestions[0].filePath, "src/a.ts");
+  assert.equal(acp.suggestions[0].lineNumber, 2);
+
+  const ext = await import(pathToFileURL(path.join(ROOT, "out/renderer-v55/assets/extension-v55.js")).href);
+  const sampleDiff = [
+    "diff --git a/src/a.ts b/src/a.ts",
+    "--- a/src/a.ts",
+    "+++ b/src/a.ts",
+    "@@ -1,2 +1,3 @@",
+    " const x = 1;",
+    "-export const y = 2;",
+    "+export const y = 3;",
+    "+export const z = 4;"
+  ].join("\n");
+  const parsed = ext.p6ParseUnifiedDiff(sampleDiff, ["src/a.ts"]);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].path, "src/a.ts");
+  assert.equal(parsed[0].additions, 2);
+  assert.equal(parsed[0].deletions, 1);
+  assert.equal(parsed[0].hunks[0].lines[2].newLine, 2);
+  assert.equal(parsed[0].hunks[0].lines[3].newLine, 3);
 });

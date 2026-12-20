@@ -2109,9 +2109,14 @@ export function createStage67Extension(host: HostBindings67): {
     });
   }
 
+  const P6SuzhouCockpit = typeof createP6SuzhouCockpit === "function"
+    ? createP6SuzhouCockpit({ React, jsx, jsxs, Fragment })
+    : null;
+
   function Panel(): HostElement67 {
     const [status, setStatus] = React.useState<Status67 | null>(null);
     const [open, setOpen] = React.useState(false);
+    const [classicMode, setClassicMode] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [message, setMessage] = React.useState("");
     const [error, setError] = React.useState("");
@@ -2217,7 +2222,7 @@ export function createStage67Extension(host: HostBindings67): {
       let alive = true;
       let gwRunning = false;
       let gwPort = 8787;
-      let appVersion = "5.6.0";
+      let appVersion = "6.0.0";
       const bridge = (window as unknown as {
         patter?: {
           gateway?: { status?: () => Promise<{ running?: boolean; port?: number }> };
@@ -2319,6 +2324,17 @@ export function createStage67Extension(host: HostBindings67): {
       };
     }, [themeOn]);
 
+    React.useEffect(() => {
+      if (typeof document === "undefined") return;
+      const root = document.documentElement;
+      const active = Boolean(themeOn && !classicMode && mode === "workbench" && P6SuzhouCockpit);
+      if (active) root.classList.add("p6-cockpit-active");
+      else root.classList.remove("p6-cockpit-active");
+      return () => {
+        root.classList.remove("p6-cockpit-active");
+      };
+    }, [themeOn, classicMode, mode]);
+
     const toggleAudio = () => {
       const wasMuted = sz67Audio.muted;
       const next = sz67Audio.toggle();
@@ -2399,6 +2415,16 @@ export function createStage67Extension(host: HostBindings67): {
     const shared = { status, busy, run };
     const overlay = effectiveMode !== "workbench";
 
+    if (themeOn && !classicMode && !overlay && P6SuzhouCockpit) {
+      return jsx(P6SuzhouCockpit, {
+        ecoStatus: status,
+        muted,
+        onToggleAudio: toggleAudio,
+        onOpenGarden: () => setMode("garden"),
+        onExitToClassic: () => setClassicMode(true)
+      });
+    }
+
     return jsxs("div", {
       className: "sz67-root",
       "data-motion": motion,
@@ -2409,6 +2435,12 @@ export function createStage67Extension(host: HostBindings67): {
         fontFamily: "inherit", fontSize: 14, lineHeight: 1.6,
       },
       children: [
+        (themeOn && classicMode && !overlay) ? jsx("button", {
+          type: "button",
+          className: "p6-btn p6-btn--primary p6-btn--sm p6-return-pill",
+          onClick: () => setClassicMode(false),
+          children: "返回天青驾驶舱"
+        }) : null,
         !overlay ? jsx("button", {
           type: "button",
           "aria-expanded": open,

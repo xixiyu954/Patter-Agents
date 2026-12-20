@@ -59,7 +59,8 @@ const {
 	createProductionModelAdapter,
 	createProductionVisionProvider,
 	createProductionAcpReviewer,
-	createProductionImTransport
+	createProductionImTransport,
+	createProductionFleetCliAdapters
 } = require("./services/productionAdapters.js");
 const { UndoCheckpointManager } = require("../stage12/main/services/undoCheckpointManager.js");
 const { ConfigSnapshotTimeline } = require("../stage12/main/services/crossToolConfigSyncHub.js");
@@ -231,7 +232,7 @@ var arenaSideSchema = zod.z.object({
 });
 var sendMessageSchema = zod.z.object({
 	conversationId: zod.z.string().min(1),
-	content: zod.z.string().min(1).max(2e4),
+	content: zod.z.string().min(1).max(2e6),
 	mode: zod.z.enum([
 		"direct",
 		"ensemble",
@@ -250,6 +251,14 @@ var sendMessageSchema = zod.z.object({
 		"auto-edit",
 		"plan"
 	]),
+	reasoningEffort: zod.z.enum([
+		"off",
+		"low",
+		"medium",
+		"high",
+		"xhigh"
+	]).optional(),
+	contextBudgetK: zod.z.number().int().positive().max(2e3).optional(),
 	attachedFiles: zod.z.array(zod.z.object({
 		relPath: zod.z.string(),
 		content: zod.z.string()
@@ -391,12 +400,16 @@ function registerIpc() {
 		};
 	});
 	handleIpc(IPC_CHANNELS.GATEWAY_STATUS, () => gatewayServer.getStatus());
-	handleIpc(IPC_CHANNELS.GATEWAY_TOGGLE, async (_e, enable, port) => {
-		db.setSetting("localGatewayEnabled", enable ? "true" : "false");
-		return enable ? gatewayServer.start(port) : gatewayServer.stop();
+	handleIpc(IPC_CHANNELS.GATEWAY_TOGGLE, async () => {
+		// v6.1.1: local gateway entry removed; always stay off (cloud-direct).
+		db.setSetting("localGatewayEnabled", "false");
+		await gatewayServer.stop();
+		return gatewayServer.getStatus();
 	});
 	handleIpc(IPC_CHANNELS.GATEWAY_TEST_MCP, async () => {
-		if (!gatewayServer.getStatus().running) await gatewayServer.start();
+		if (!gatewayServer.getStatus().running) {
+			return { ok: false, tools: [], sampleOutput: "本地网关已移除，当前为纯云端直连模式。" };
+		}
 		const live = gatewayServer.getStatus();
 		const tools = ((await (await fetch(live.mcpUrl, {
 			method: "POST",
@@ -922,9 +935,9 @@ function registerIpc() {
 		};
 	});
 	handleIpc(IPC_CHANNELS.EXT_AGENTS_LAUNCH_INSTALL, (_e, agentId) => externalAgentManager.launchInstallInTerminal(String(agentId)));
-	handleIpc(IPC_CHANNELS.EXT_AGENTS_APPLY_GATEWAY, (_e, agentId) => {
-		const gw = gatewayServer.getStatus();
-		return externalAgentManager.applyGatewayForAgent(String(agentId), gw.port || 8787, gw.localKey);
+	handleIpc(IPC_CHANNELS.EXT_AGENTS_APPLY_GATEWAY, async () => {
+		// v6.1.1: no longer writes local-gateway endpoints into external CLI configs.
+		return { ok: false, message: "本地网关已移除：外部智能体请改用各自的云端直连配置。" };
 	});
 	handleIpc(IPC_CHANNELS.ACCOUNTS_LIST, (_e, filter) => db.v5.listAccounts(filter));
 	handleIpc(IPC_CHANNELS.ACCOUNTS_ADD, (_e, raw) => {
@@ -1769,17 +1782,23 @@ electron.app.whenReady().then(async () => {
 		if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_CHANNELS.RUN_EVENT, evt);
 	});
 	approvalService = new ApprovalService(db, artifactService, (evt) => {
-		if (evt.runId && evt.conversationId) runEventService.emit({
-			runId: evt.runId,
-			conversationId: evt.conversationId,
-			eventType: evt.eventType,
-			payload: {
-				approvalId: evt.approval.id,
-				status: evt.approval.status,
-				artifactId: evt.artifactId
-			},
-			approval: evt.approval
-		});
+		if (evt.runId && evt.conversationId) {
+			const isEphemeral = typeof evt.approval?.id === "string" && evt.approval.id.startsWith("tapr-");
+			try {
+				runEventService.emit({
+					runId: evt.runId,
+					conversationId: evt.conversationId,
+					eventType: evt.eventType,
+					persist: !isEphemeral,
+					payload: {
+						approvalId: evt.approval.id,
+						status: evt.approval.status,
+						artifactId: evt.artifactId
+					},
+					approval: evt.approval
+				});
+			} catch {}
+		}
 	});
 	artifactExportService = new ArtifactExportService(artifactService, approvalService);
 	toolRegistry = new ToolRegistry(artifactService, artifactExportService, {
@@ -1914,6 +1933,8 @@ electron.app.whenReady().then(async () => {
 		stage4: stage4Services,
 		stage5: stage5Services,
 		toolRegistry,
+		acpReview: productionAcpReviewer,
+		fleetCliAdapters: createProductionFleetCliAdapters({ externalAgentManager }),
 		getUsageAnalytics: () => db.v5.getUsageAnalytics({
 			sites: db.listSites(),
 			lots: db.listPurchaseLots(),
@@ -1934,8 +1955,11 @@ electron.app.whenReady().then(async () => {
 		svc?.setFeatureFlags?.(featureFlags);
 	}
 	await skillRegistry.scanAll().catch(() => void 0);
+	// v6.1.1: local gateway removed from the product surface (Dao directive:
+	// cloud-direct only). It no longer auto-starts from a persisted setting;
+	// the server only starts for the explicit IM webhook bridge or test modes.
+	db.setSetting("localGatewayEnabled", "false");
 	const shouldStartLocalGateway =
-		db.getSetting("localGatewayEnabled", "false") === "true" ||
 		featureFlags.isEnabled("imRemoteBridge") ||
 		process.argv.includes("--smoke-test") ||
 		process.argv.includes("--p5-accept") ||

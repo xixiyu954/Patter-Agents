@@ -8,6 +8,33 @@ export type FleetWorkerStatus =
 
 export type FleetLinkHealth = "极速" | "畅通" | "稳定";
 
+export type FleetDispatchMode = "split" | "race";
+
+export type FleetWorkerPhase =
+  | "queued"
+  | "worktree"
+  | "executing"
+  | "diff"
+  | "reviewing"
+  | "completed"
+  | "failed"
+  | "aborted";
+
+export type FleetReviewStatus =
+  | "pending"
+  | "attested"
+  | "acp_passed"
+  | "acp_blocked"
+  | "merged"
+  | "discarded";
+
+export interface FleetWorkerLogEntry {
+  seq: number;
+  at: string;
+  level: "info" | "step" | "tool" | "warn" | "error";
+  text: string;
+}
+
 export interface FleetTaskSpec {
   id: string;
   title: string;
@@ -15,6 +42,9 @@ export interface FleetTaskSpec {
   engine: "native" | "codex_cli" | "claude_cli";
   branchName?: string;
   dependsOn?: string[];
+  modelId?: string;
+  dispatchMode?: FleetDispatchMode;
+  raceGroupId?: string;
 }
 
 export interface DiffLineAnnotation {
@@ -36,7 +66,14 @@ export interface FleetWorkerSnapshot {
   branchName?: string;
   dependsOn?: string[];
   blockedBy?: string[];
+  modelId?: string;
+  resolvedModelId?: string;
+  dispatchMode?: FleetDispatchMode;
+  raceGroupId?: string;
   status: FleetWorkerStatus;
+  phase?: FleetWorkerPhase;
+  reviewStatus?: FleetReviewStatus;
+  revisionNumber?: number;
   viewMode: "chat" | "terminal";
   linkHealth: FleetLinkHealth;
   summary: string;
@@ -44,6 +81,8 @@ export interface FleetWorkerSnapshot {
   diffText: string;
   diffHash?: string;
   annotations: DiffLineAnnotation[];
+  logs?: FleetWorkerLogEntry[];
+  lastLogSeq?: number;
   updatedAt: string;
 }
 
@@ -51,6 +90,7 @@ export interface FleetSessionSnapshot {
   fleetId: string;
   goal: string;
   repoRoot: string;
+  dispatchMode?: FleetDispatchMode;
   workers: FleetWorkerSnapshot[];
   status: "planning" | "running" | "reviewing" | "completed" | "failed";
   createdAt: string;

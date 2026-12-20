@@ -771,6 +771,7 @@ export function createStage5Panel(host: HostBindings) {
     });
 
     return jsxs("div", {
+      className: "p6-suppress-legacy",
       "data-patter-stage5": "workstation",
 
       style: {

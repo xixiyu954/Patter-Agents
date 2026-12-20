@@ -17,6 +17,12 @@ const node_child_process = require("node:child_process");
 const node_crypto = require("node:crypto");
 const node_path = require("node:path");
 const { consumeChatCompletionResponse } = require("./agent/sseStreamDecoder.js");
+const {
+	normalizeResponsesUrl,
+	buildResponsesPayload,
+	consumeResponsesStream
+} = require("./responsesProtocol.js");
+const { resolveModelCapabilityProfile } = require("../../shared/modelCapabilities.js");
 const protocolCompat = require("../../stage12/main/services/protocolCompatMatrix.js");
 const { FileImMessageClaimStore } = require("../../stage12/main/workstation/imRemoteBridge.js");
 
@@ -124,17 +130,27 @@ function recordUsageBestEffort(db, candidate, usage, latencyMs, ok, sourceTag) {
 	try {
 		const rawDb = db?.getRawDb?.();
 		if (!rawDb) return;
+		const promptTokens = Number(usage?.promptTokens ?? 0) || 0;
+		const completionTokens = Number(usage?.completionTokens ?? 0) || 0;
+		const snap = candidate?.pricingSnapshot || {};
+		const inRate = Number(snap.officialInputUsdPer1M ?? 2.5);
+		const outRate = Number(snap.officialOutputUsdPer1M ?? 10);
+		const officialUsd = Math.max(0, Number(((promptTokens * inRate + completionTokens * outRate) / 1e6).toFixed(6)));
+		const effRate = Number(candidate?.effectiveCnyPerOfficialUsd ?? 0);
+		const costCny = effRate > 0 && officialUsd > 0 ? Number((officialUsd * effRate).toFixed(6)) : 0;
 		rawDb.prepare(
 			`INSERT INTO usage_logs (id, source, site_id, site_name, model, prompt_tokens, completion_tokens, cost_cny, official_usd, latency_ms, ok, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		).run(
 			`u-${sourceTag}-${node_crypto.randomUUID().slice(0, 8)}`,
 			sourceTag,
 			candidate.siteId,
 			candidate.siteName,
 			candidate.modelId,
-			Number(usage?.promptTokens ?? 0) || 0,
-			Number(usage?.completionTokens ?? 0) || 0,
+			promptTokens,
+			completionTokens,
+			costCny,
+			officialUsd,
 			Math.max(0, Math.round(latencyMs)),
 			ok ? 1 : 0,
 			new Date().toISOString()
@@ -166,6 +182,8 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 		}))
 		: undefined;
 
+	const modelCap = resolveModelCapabilityProfile(candidate.modelId);
+	const canUseResponses = modelCap.protocol === "openai-responses" && sourceTag !== "vision";
 	let body = {
 		model: candidate.modelId,
 		messages,
@@ -179,7 +197,6 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 			protocolCompat.resolveModelCapabilities(candidate.modelId, candidate.siteId, false)
 		);
 	}
-
 	const endpoint = `${String(candidate.openaiBase).replace(/\/+$/, "")}/chat/completions`;
 	const headers = {
 		"Content-Type": "application/json",
@@ -187,6 +204,7 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 		Authorization: `Bearer ${plainKey}`
 	};
 	const startMs = Date.now();
+	let viaResponses = false;
 	let res = await fetchImpl(endpoint, {
 		method: "POST",
 		headers,
@@ -205,6 +223,25 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 			});
 		}
 	}
+	if (!res.ok && canUseResponses && [400, 404, 405, 422, 501].includes(res.status)) {
+		const responsesEndpoint = normalizeResponsesUrl(candidate.openaiBase);
+		const responsesBody = buildResponsesPayload({
+			model: candidate.modelId,
+			messages,
+			tools: wireTools,
+			reasoningEffort: tier === "fast" ? "medium" : (modelCap.defaultEffort || "high"),
+			maxOutputTokens: Math.min(modelCap.nativeMaxOutputTokens || 32768, 65536),
+			stream: true
+		});
+		res = await fetchImpl(responsesEndpoint, {
+			method: "POST",
+			headers,
+			body: JSON.stringify(responsesBody),
+			signal
+		});
+		viaResponses = true;
+	}
+
 	if (!res.ok) {
 		const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
 		recordUsageBestEffort(db, candidate, null, Date.now() - startMs, false, sourceTag);
@@ -217,23 +254,56 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 	let rawToolCalls = [];
 	let usage = { promptTokens: null, completionTokens: null };
 
-	if (ct.includes("application/json")) {
+	if (viaResponses && !ct.includes("application/json")) {
+		const parsed = await consumeResponsesStream(res, { startMs, signal });
+		if (parsed.status === "failed" || parsed.status === "interrupted") {
+			recordUsageBestEffort(db, candidate, parsed.usage, Date.now() - startMs, false, sourceTag);
+			throw new Error(`UPSTREAM_STREAM_${parsed.status.toUpperCase()}: ${parsed.incompleteReason || "响应流中断"}`);
+		}
+		text = parsed.content || "";
+		rawToolCalls = Array.isArray(parsed.toolCalls) ? parsed.toolCalls : [];
+		finishReason = rawToolCalls.length > 0 ? "tool_calls" : (parsed.status === "incomplete" ? "length" : "stop");
+		usage = parsed.usage || usage;
+	} else if (ct.includes("application/json")) {
 		const json = await res.json();
-		const choice = json?.choices?.[0];
-		const msg = choice?.message ?? {};
-		text = typeof msg.content === "string"
-			? msg.content
-			: Array.isArray(msg.content)
-				? msg.content.map((p) => (typeof p?.text === "string" ? p.text : "")).join("")
-				: "";
-		finishReason = typeof choice?.finish_reason === "string" && choice.finish_reason
-			? choice.finish_reason
-			: "stop";
-		rawToolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-		usage = {
-			promptTokens: typeof json?.usage?.prompt_tokens === "number" ? json.usage.prompt_tokens : null,
-			completionTokens: typeof json?.usage?.completion_tokens === "number" ? json.usage.completion_tokens : null
-		};
+		if (viaResponses && !json?.choices && (typeof json?.output_text === "string" || Array.isArray(json?.output))) {
+			text = typeof json.output_text === "string" ? json.output_text : "";
+			for (const item of Array.isArray(json.output) ? json.output : []) {
+				if (item?.type === "message" && Array.isArray(item.content) && !text) {
+					text += item.content.map((p) => (typeof p?.text === "string" ? p.text : "")).join("");
+				} else if (item?.type === "function_call") {
+					rawToolCalls.push({
+						id: String(item.call_id || item.id || `call_${rawToolCalls.length}`),
+						type: "function",
+						function: {
+							name: String(item.name || ""),
+							arguments: typeof item.arguments === "string" ? item.arguments : JSON.stringify(item.arguments ?? {})
+						}
+					});
+				}
+			}
+			finishReason = rawToolCalls.length > 0 ? "tool_calls" : "stop";
+			usage = {
+				promptTokens: typeof json?.usage?.input_tokens === "number" ? json.usage.input_tokens : null,
+				completionTokens: typeof json?.usage?.output_tokens === "number" ? json.usage.output_tokens : null
+			};
+		} else {
+			const choice = json?.choices?.[0];
+			const msg = choice?.message ?? {};
+			text = typeof msg.content === "string"
+				? msg.content
+				: Array.isArray(msg.content)
+					? msg.content.map((p) => (typeof p?.text === "string" ? p.text : "")).join("")
+					: "";
+			finishReason = typeof choice?.finish_reason === "string" && choice.finish_reason
+				? choice.finish_reason
+				: "stop";
+			rawToolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+			usage = {
+				promptTokens: typeof json?.usage?.prompt_tokens === "number" ? json.usage.prompt_tokens : null,
+				completionTokens: typeof json?.usage?.completion_tokens === "number" ? json.usage.completion_tokens : null
+			};
+		}
 	} else {
 		const parsed = await consumeChatCompletionResponse(res, { startMs, signal });
 		text = parsed.content || "";
@@ -325,6 +395,7 @@ function createProductionModelAdapter({ db, costRouter, fetchImpl, flags }) {
 			fetchImpl: doFetch,
 			flags,
 			tier: req.tier || "reasoning",
+			...(req.manualModelId ? { manualModelId: req.manualModelId } : {}),
 			messages: wireMessages,
 			tools: req.tools || [],
 			signal: req.signal,
@@ -333,7 +404,8 @@ function createProductionModelAdapter({ db, costRouter, fetchImpl, flags }) {
 		return {
 			text: result.text,
 			toolCalls: result.toolCalls,
-			finishReason: result.finishReason
+			finishReason: result.finishReason,
+			modelId: result.modelId
 		};
 	};
 }
@@ -966,11 +1038,104 @@ function createProductionImTransport({ db, vault, fetchImpl, dataDir, workflowSc
 	};
 }
 
+// ============================================================================
+// 5. Safe Non-Shell CLI Adapters for Fleet Workers (codex_cli / claude_cli)
+// ============================================================================
+function createProductionFleetCliAdapters({ externalAgentManager } = {}) {
+	const findCliCommand = async (agentId, fallbackNames) => {
+		try {
+			const list = await externalAgentManager?.list?.(false);
+			if (Array.isArray(list)) {
+				const found = list.find((a) => (a?.manifest?.id || a?.id) === agentId && a.installed);
+				const resolvedPath = found?.resolvedBinaryPath || found?.customBinaryPath || found?.binaryPath;
+				if (resolvedPath && typeof resolvedPath === "string") return resolvedPath;
+			}
+		} catch {}
+		for (const bin of fallbackNames) {
+			try {
+				const cmd = process.platform === "win32" ? "where" : "which";
+				const out = node_child_process.execFileSync(cmd, [bin], { encoding: "utf8", timeout: 3000, windowsHide: true }).trim();
+				const first = out.split(/\r?\n/)[0]?.trim();
+				if (first) return first;
+			} catch {}
+		}
+		return null;
+	};
+
+	const runCli = (bin, args, { worktreePath, signal, onLog, onProgress, label }) =>
+		new Promise((resolve) => {
+			if (signal?.aborted) {
+				resolve({ ok: false, summary: `${label} 在启动前已中止` });
+				return;
+			}
+			onProgress?.(`正在启动 ${label}（隔离 Worktree）…`);
+			onLog?.("step", `执行 ${label}：${node_path.basename(bin)}（cwd=${worktreePath}）`);
+			const isWinCmd = process.platform === "win32" && /\.(cmd|bat)$/i.test(bin);
+			const spawnBin = isWinCmd ? (process.env.ComSpec || "cmd.exe") : bin;
+			const spawnArgs = isWinCmd ? ["/d", "/s", "/c", bin, ...args] : args;
+			const child = node_child_process.spawn(spawnBin, spawnArgs, {
+				cwd: worktreePath,
+				shell: false,
+				windowsHide: true,
+				stdio: ["ignore", "pipe", "pipe"]
+			});
+			let outputTail = "";
+			const pushChunk = (level, chunk) => {
+				const text = String(chunk || "");
+				outputTail = (outputTail + text).slice(-8000);
+				for (const line of text.split(/\r?\n/)) {
+					const trimmed = line.trim();
+					if (trimmed) onLog?.(level, trimmed.slice(0, 320));
+				}
+			};
+			child.stdout?.on("data", (d) => pushChunk("info", d));
+			child.stderr?.on("data", (d) => pushChunk("warn", d));
+			const onAbort = () => {
+				try { child.kill("SIGTERM"); } catch {}
+			};
+			signal?.addEventListener?.("abort", onAbort, { once: true });
+			child.on("error", (err) => {
+				signal?.removeEventListener?.("abort", onAbort);
+				resolve({ ok: false, summary: `${label} 启动失败：${err.message}` });
+			});
+			child.on("close", (code) => {
+				signal?.removeEventListener?.("abort", onAbort);
+				if (signal?.aborted) {
+					resolve({ ok: false, summary: `${label} 已被用户中止` });
+				} else if (code === 0) {
+					resolve({ ok: true, summary: outputTail.trim().slice(-1000) || `${label} 执行完成` });
+				} else {
+					resolve({ ok: false, summary: `${label} 退出码 ${code}：${outputTail.trim().slice(-600)}` });
+				}
+			});
+		});
+
+	return {
+		codex_cli: async ({ worktreePath, prompt, modelId, signal, onLog, onProgress }) => {
+			const bin = await findCliCommand("codex", ["codex", "codex.cmd"]);
+			if (!bin) {
+				return { ok: false, summary: "FLEET_CLI_NOT_INSTALLED: 本机未检测到 Codex CLI，请在「百工技能」安装或改用内置 Native 引擎" };
+			}
+			const args = ["exec", ...(modelId ? ["-m", modelId] : []), prompt];
+			return runCli(bin, args, { worktreePath, signal, onLog, onProgress, label: "Codex CLI" });
+		},
+		claude_cli: async ({ worktreePath, prompt, modelId, signal, onLog, onProgress }) => {
+			const bin = await findCliCommand("claude-code", ["claude", "claude.cmd"]);
+			if (!bin) {
+				return { ok: false, summary: "FLEET_CLI_NOT_INSTALLED: 本机未检测到 Claude Code CLI，请在「百工技能」安装或改用内置 Native 引擎" };
+			}
+			const args = ["-p", ...(modelId ? ["--model", modelId] : []), prompt];
+			return runCli(bin, args, { worktreePath, signal, onLog, onProgress, label: "Claude CLI" });
+		}
+	};
+}
+
 module.exports = {
 	createProductionModelAdapter,
 	createProductionVisionProvider,
 	createProductionAcpReviewer,
 	createProductionImTransport,
+	createProductionFleetCliAdapters,
 	verifyFeishuSignature,
 	verifyWecomSignature,
 	verifyTelegramSecretToken,
