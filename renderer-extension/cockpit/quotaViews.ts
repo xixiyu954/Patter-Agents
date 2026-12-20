@@ -4,6 +4,7 @@
 
 function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJsx67; Fragment: unknown }) {
   const { React, jsx, jsxs } = host;
+  const { P6RollingNumber } = createP6Motion(host);
 
   function P6QuickAddModal(props: {
     mode: "site" | "key" | "calibrate" | null;
@@ -314,7 +315,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
               className: "p6-kpi",
               children: [
                 jsx("div", { className: "p6-kpi__label", children: "总可用余额" }),
-                jsx("div", { className: "p6-kpi__val p6-kpi__val--accent p6-num", children: p6FmtUsd(totalUsd) })
+                jsx("div", { className: "p6-kpi__val p6-kpi__val--accent p6-num", children: jsx(P6RollingNumber, { value: totalUsd, format: (n: number) => p6FmtUsd(n) }) })
               ]
             }),
             jsxs("div", {
@@ -323,7 +324,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
                 jsx("div", { className: "p6-kpi__label", children: showSaving ? "今日已省" : "可核实资产" }),
                 jsx("div", {
                   className: `p6-kpi__val p6-num ${showSaving ? "p6-kpi__val--vermilion" : ""}`,
-                  children: showSaving ? p6FmtCny(todaySaving) : p6FmtCny(assetCny)
+                  children: jsx(P6RollingNumber, { value: showSaving ? todaySaving : assetCny, format: (n: number) => p6FmtCny(n) })
                 })
               ]
             })
@@ -356,7 +357,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
                       jsxs("span", {
                         className: "p6-site-row__bal p6-num",
                         children: [
-                          p6FmtUsd(pool.balanceUsd),
+                          jsx(P6RollingNumber, { value: pool.balanceUsd, format: (n: number) => p6FmtUsd(n) }),
                           jsx("span", {
                             className: `p6-health-tag ${hw.tone === "warn" ? "p6-health-tag--warn" : hw.tone === "muted" ? "p6-health-tag--muted" : ""}`,
                             children: hw.label
@@ -474,7 +475,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
                   className: "p6-kpi",
                   children: [
                     jsx("div", { className: "p6-kpi__label", children: "总司库可用美元" }),
-                    jsx("div", { className: "p6-kpi__val p6-kpi__val--accent p6-num", children: p6FmtUsd(a?.totalBalanceUsd ?? 0) }),
+                    jsx("div", { className: "p6-kpi__val p6-kpi__val--accent p6-num", children: jsx(P6RollingNumber, { value: a?.totalBalanceUsd ?? 0, format: (n: number) => p6FmtUsd(n) }) }),
                     jsx("div", { style: { fontSize: 11, color: "var(--p6-muted)", marginTop: 3 }, children: `覆盖 ${a?.balanceSiteCount ?? 0} 个计费中转站` })
                   ]
                 }),
@@ -482,7 +483,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
                   className: "p6-kpi",
                   children: [
                     jsx("div", { className: "p6-kpi__label", children: "可核实实付资产" }),
-                    jsx("div", { className: "p6-kpi__val p6-num", children: p6FmtCny(a?.verifiableAssetCny ?? 0) }),
+                    jsx("div", { className: "p6-kpi__val p6-num", children: jsx(P6RollingNumber, { value: a?.verifiableAssetCny ?? 0, format: (n: number) => p6FmtCny(n) }) }),
                     jsx("div", { style: { fontSize: 11, color: "var(--p6-muted)", marginTop: 3 }, children: `按实际充值批次单价折算` })
                   ]
                 }),
@@ -490,7 +491,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
                   className: "p6-kpi",
                   children: [
                     jsx("div", { className: "p6-kpi__label", children: "今日已省 / 今日实付" }),
-                    jsx("div", { className: "p6-kpi__val p6-kpi__val--vermilion p6-num", children: p6FmtCny(a?.todaySavingCny ?? 0) }),
+                    jsx("div", { className: "p6-kpi__val p6-kpi__val--vermilion p6-num", children: jsx(P6RollingNumber, { value: a?.todaySavingCny ?? 0, format: (n: number) => p6FmtCny(n) }) }),
                     jsx("div", { style: { fontSize: 11, color: "var(--p6-muted)", marginTop: 3 }, className: "p6-num", children: `实付 ${p6FmtCny(a?.todayPaidCny ?? 0, 3)} · 节省 ${a?.todaySavingPercent ?? 0}%` })
                   ]
                 }),
@@ -498,7 +499,7 @@ function createP6QuotaViews(host: { React: HostReact67; jsx: HostJsx67; jsxs: Ho
                   className: "p6-kpi",
                   children: [
                     jsx("div", { className: "p6-kpi__label", children: "近 7 日总省 / 今日调用" }),
-                    jsx("div", { className: "p6-kpi__val p6-num", children: p6FmtCny(a?.total7dSavingCny ?? 0) }),
+                    jsx("div", { className: "p6-kpi__val p6-num", children: jsx(P6RollingNumber, { value: a?.total7dSavingCny ?? 0, format: (n: number) => p6FmtCny(n) }) }),
                     jsx("div", { style: { fontSize: 11, color: "var(--p6-muted)", marginTop: 3 }, className: "p6-num", children: `今日 ${a?.todayCalls ?? 0} 次 · ${(a?.todayTokens ?? 0).toLocaleString()} tok` })
                   ]
                 })

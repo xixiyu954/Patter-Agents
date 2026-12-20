@@ -7187,3 +7187,750 @@ button.p6-tree-worker--sources,
   .p6-live-log { padding: 7px 10px; }
   .p6-water-tank { height: 44px; }
 }
+
+/* ============================================================================
+ * Patter 6.1.3 「天青听雨」动效系统（追加覆盖层，类名零删改）
+ * Dao 反馈 6.1.2「没有动效，差太多了」——本层全量补齐活感：
+ * 背景雨丝/涟漪/雾气、月洞门光晕呼吸+旋转、水箱水波流动、卡片入场 stagger、
+ * 视图切换过渡、悬停浮起+高光扫过、按钮按压、选择器浮层展开、
+ * 对话流式打字光标/墨迹晕染、朱砂印章落章、数字滚动（JS 见 cockpit/motion.ts）。
+ * 性能守则：只动 transform/opacity（GPU 合成层）；无大面积 blur 动画、无 layout 动画
+ * （水位条 width 过渡为 6.1.2 既有小面积例外）；prefers-reduced-motion 全停；
+ * 窗口隐藏/失焦由 JS 给 <html> 加 .p6-motion-paused，暂停全部循环动画。
+ * 缓动取自 suzhou kit motion presets：ink ease cubic-bezier(.22,1,.36,1)，
+ * 水弹簧近似 cubic-bezier(.34,1.4,.64,1)（轻微过冲），stagger 60–80ms。
+ * ========================================================================== */
+
+.p6-shell {
+  --p6-ease-ink: cubic-bezier(0.22, 1, 0.36, 1);
+  --p6-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --p6-ease-water: cubic-bezier(0.45, 0.05, 0.35, 1);
+}
+
+/* ---------- keyframes（全部 transform/opacity） ---------- */
+@keyframes p613RainFall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(9deg); opacity: 0; }
+  12% { opacity: 0.75; }
+  88% { opacity: 0.55; }
+  100% { transform: translate3d(-9vh, 112vh, 0) rotate(9deg); opacity: 0; }
+}
+@keyframes p613RainSheet {
+  0% { transform: translate3d(0, -25%, 0); }
+  100% { transform: translate3d(-6%, 25%, 0); }
+}
+@keyframes p613RippleExpand {
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0; }
+  18% { opacity: 0.65; }
+  100% { transform: translate(-50%, -50%) scale(1.9); opacity: 0; }
+}
+@keyframes p613MistDrift {
+  0%, 100% { transform: translate3d(-2.5%, 0, 0) scale(1); opacity: 0.75; }
+  50% { transform: translate3d(2.5%, -1.5%, 0) scale(1.06); opacity: 1; }
+}
+@keyframes p613WaterlineFlow {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+@keyframes p613CardIn {
+  0% { transform: translateY(18px) scale(0.985); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes p613ViewIn {
+  0% { transform: translateY(14px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes p613RowIn {
+  0% { transform: translateX(-10px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@keyframes p613MsgIn {
+  0% { transform: translateY(12px) scale(0.99); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes p613PopIn {
+  0% { transform: translateY(10px) scale(0.96); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes p613ModalIn {
+  0% { transform: translateY(22px) scale(0.965); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes p613BackdropIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes p613DrawerIn {
+  0% { transform: translateX(56px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@keyframes p613ToastIn {
+  0% { transform: translate(-50%, 16px) scale(0.96); opacity: 0; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+@keyframes p613HeaderIn {
+  0% { transform: translateY(-16px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes p613DockIn {
+  0% { transform: translateY(18px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes p613InkReveal {
+  0% { transform: translateY(10px); opacity: 0; }
+  55% { opacity: 0.55; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes p613SealStamp {
+  0% { transform: rotate(-14deg) scale(2.1); opacity: 0; }
+  55% { transform: rotate(-2deg) scale(0.92); opacity: 1; }
+  75% { transform: rotate(-2deg) scale(1.05); }
+  100% { transform: rotate(-2deg) scale(1); opacity: 1; }
+}
+@keyframes p613SealStampSvg {
+  0% { transform: translate(206px, 198px) rotate(-16deg) scale(2.2); opacity: 0; }
+  55% { transform: translate(206px, 198px) rotate(-3deg) scale(0.92); opacity: 1; }
+  75% { transform: translate(206px, 198px) rotate(-3deg) scale(1.06); }
+  100% { transform: translate(206px, 198px) rotate(-3deg) scale(1); opacity: 1; }
+}
+@keyframes p613SealStampMini {
+  0% { transform: rotate(-18deg) scale(2.4); opacity: 0; }
+  60% { transform: rotate(-4deg) scale(0.9); opacity: 1; }
+  100% { transform: rotate(-4deg) scale(1); opacity: 1; }
+}
+@keyframes p613DoneRipple {
+  0% { transform: scale(0.35); opacity: 0.85; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+@keyframes p613HaloBreath {
+  0%, 100% { transform: scale(1); opacity: 0.35; }
+  50% { transform: scale(1.045); opacity: 0.8; }
+}
+@keyframes p613HaloSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes p613NodeFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes p613NodeFloatCenter {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+@keyframes p613NodeIn {
+  0% { transform: translateY(10px) scale(0.9); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes p613DotPulse {
+  0% { box-shadow: 0 0 0 0 rgba(44, 122, 116, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(44, 122, 116, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(44, 122, 116, 0); }
+}
+@keyframes p613CaretBlink {
+  0%, 45% { opacity: 1; }
+  55%, 100% { opacity: 0.08; }
+}
+@keyframes p613InkBloom {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+@keyframes p613SheenSweep {
+  0% { transform: translateX(-160%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+@keyframes p613TankSheen {
+  0% { transform: translateX(-120%) skewX(-16deg); opacity: 0; }
+  25% { opacity: 0.8; }
+  60%, 100% { transform: translateX(320%) skewX(-16deg); opacity: 0; }
+}
+@keyframes p613FillSheen {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(340%) skewX(-20deg); }
+}
+@keyframes p613PendingPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+@keyframes p613GlyphPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.14); }
+}
+@keyframes p613ChevronNudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+
+/* ---------- 背景环境层：雨丝 / 涟漪 / 雾气 / 水线（内容之下，不挡交互） ---------- */
+.p6-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.p6-shell > .p6-header,
+.p6-shell > .p6-dock-wrap { position: relative; }
+.p6-shell > .p6-main { position: relative; z-index: 5; }
+.p6-ambient__mist {
+  position: absolute;
+  inset: -12% -6%;
+  background:
+    radial-gradient(52% 38% at 50% 38%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(38% 30% at 82% 78%, rgba(59, 148, 141, 0.20), rgba(59, 148, 141, 0) 72%),
+    radial-gradient(34% 28% at 12% 84%, rgba(44, 122, 116, 0.18), rgba(44, 122, 116, 0) 72%);
+  animation: p613MistDrift 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.p6-ambient__rain {
+  position: absolute;
+  inset: -30% -8%;
+  background-image: repeating-linear-gradient(
+    99deg,
+    rgba(44, 122, 116, 0.16) 0 1px,
+    transparent 1px 74px
+  );
+  background-size: 180px 240px;
+  animation: p613RainSheet 2.6s linear infinite;
+  will-change: transform;
+}
+.p6-ambient__rain--far {
+  opacity: 0.4;
+  background-image: repeating-linear-gradient(
+    99deg,
+    rgba(59, 148, 141, 0.13) 0 1px,
+    transparent 1px 46px
+  );
+  background-size: 130px 170px;
+  animation-duration: 3.8s;
+}
+.p6-ambient__rain--near { opacity: 0.55; }
+.p6-shell.is-streaming .p6-ambient__rain--near { opacity: 0.85; }
+.p6-shell.is-streaming .p6-ambient__rain--far { opacity: 0.6; }
+.p6-rain-drop {
+  position: absolute;
+  top: 0;
+  width: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(59, 148, 141, 0), rgba(44, 122, 116, 0.55));
+  animation: p613RainFall 1.5s linear infinite;
+  will-change: transform, opacity;
+}
+.p6-ambient-ripple {
+  position: absolute;
+  border: 1.5px solid rgba(44, 122, 116, 0.4);
+  border-radius: 50%;
+  animation: p613RippleExpand 5.2s var(--p6-ease-water) infinite;
+  will-change: transform, opacity;
+}
+.p6-ambient-ripple::after {
+  content: "";
+  position: absolute;
+  inset: 22% 14%;
+  border: 1px solid rgba(59, 148, 141, 0.35);
+  border-radius: 50%;
+}
+.p6-shell.is-streaming .p6-ambient-ripple { border-color: rgba(44, 122, 116, 0.6); }
+.p6-ambient__waterline {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 46px;
+  background:
+    radial-gradient(60px 14px at 30px 8px, rgba(59, 148, 141, 0.16), transparent 70%),
+    radial-gradient(90px 16px at 150px 14px, rgba(44, 122, 116, 0.13), transparent 70%),
+    radial-gradient(70px 12px at 270px 6px, rgba(181, 122, 40, 0.10), transparent 70%);
+  background-size: 340px 46px;
+  background-repeat: repeat-x;
+  animation: p613WaterlineFlow 11s linear infinite;
+  will-change: transform;
+}
+
+/* ---------- 入场：顶栏 / 坞 / 视图 / 卡片 stagger ---------- */
+.p6-header { animation: p613HeaderIn 0.55s var(--p6-ease-ink) backwards; }
+.p6-dock-wrap { animation: p613DockIn 0.55s var(--p6-ease-ink) 0.12s backwards; }
+.p6-view-enter { animation: p613ViewIn 0.42s var(--p6-ease-ink) backwards; }
+.p6-cockpit .p6-card,
+.p6-cockpit .p6-reader,
+.p6-cockpit .p6-stage-top {
+  animation: p613CardIn 0.6s var(--p6-ease-ink) backwards;
+}
+.p6-col-left > *:nth-child(1) { animation-delay: 0.04s; }
+.p6-col-left > *:nth-child(2) { animation-delay: 0.14s; }
+.p6-col-center > *:nth-child(1) { animation-delay: 0.08s; }
+.p6-col-center > *:nth-child(2) { animation-delay: 0.18s; }
+.p6-col-right > *:nth-child(1) { animation-delay: 0.12s; }
+.p6-col-right > *:nth-child(2) { animation-delay: 0.22s; }
+.p6-page > *,
+.p6-orca-root > * { animation: p613CardIn 0.55s var(--p6-ease-ink) backwards; }
+.p6-page > *:nth-child(2), .p6-orca-root > *:nth-child(2) { animation-delay: 0.07s; }
+.p6-page > *:nth-child(3), .p6-orca-root > *:nth-child(3) { animation-delay: 0.14s; }
+.p6-page > *:nth-child(4), .p6-orca-root > *:nth-child(4) { animation-delay: 0.21s; }
+.p6-page > *:nth-child(5), .p6-orca-root > *:nth-child(5) { animation-delay: 0.28s; }
+.p6-page > *:nth-child(6), .p6-orca-root > *:nth-child(6) { animation-delay: 0.35s; }
+.p6-grid-4 > *, .p6-grid-3 > *, .p6-grid-2 > * {
+  animation: p613CardIn 0.5s var(--p6-ease-ink) backwards;
+}
+.p6-grid-4 > *:nth-child(2), .p6-grid-3 > *:nth-child(2), .p6-grid-2 > *:nth-child(2) { animation-delay: 0.07s; }
+.p6-grid-4 > *:nth-child(3), .p6-grid-3 > *:nth-child(3) { animation-delay: 0.14s; }
+.p6-grid-4 > *:nth-child(4) { animation-delay: 0.21s; }
+.p6-hero-h1 { animation: p613InkReveal 0.85s var(--p6-ease-ink) 0.15s backwards; }
+.p6-hero-sub { animation: p613InkReveal 0.7s var(--p6-ease-ink) 0.05s backwards; }
+.p6-hero-desc { animation: p613InkReveal 0.7s var(--p6-ease-ink) 0.3s backwards; }
+.p6-vertical-seal { animation: p613SealStamp 0.55s var(--p6-ease-spring) 0.45s backwards; }
+
+/* 列表行 stagger（挂载时；轮询复用 DOM 不重播） */
+.p6-scroll-list > *,
+.p6-channel-popover__scroll .p6-channel-row,
+.p6-history-drawer__list > *,
+.p6-kanban-column__list > *,
+.p6-orca-session-list > *,
+.p6-fleet-builder__list > * {
+  animation: p613RowIn 0.45s var(--p6-ease-ink) backwards;
+}
+.p6-scroll-list > *:nth-child(2), .p6-channel-popover__scroll .p6-channel-row:nth-child(2),
+.p6-history-drawer__list > *:nth-child(2), .p6-kanban-column__list > *:nth-child(2),
+.p6-orca-session-list > *:nth-child(2), .p6-fleet-builder__list > *:nth-child(2) { animation-delay: 0.05s; }
+.p6-scroll-list > *:nth-child(3), .p6-channel-popover__scroll .p6-channel-row:nth-child(3),
+.p6-history-drawer__list > *:nth-child(3), .p6-kanban-column__list > *:nth-child(3),
+.p6-orca-session-list > *:nth-child(3), .p6-fleet-builder__list > *:nth-child(3) { animation-delay: 0.1s; }
+.p6-scroll-list > *:nth-child(4), .p6-channel-popover__scroll .p6-channel-row:nth-child(4),
+.p6-history-drawer__list > *:nth-child(4), .p6-kanban-column__list > *:nth-child(4),
+.p6-orca-session-list > *:nth-child(4), .p6-fleet-builder__list > *:nth-child(4) { animation-delay: 0.15s; }
+.p6-scroll-list > *:nth-child(5), .p6-channel-popover__scroll .p6-channel-row:nth-child(5),
+.p6-history-drawer__list > *:nth-child(5), .p6-kanban-column__list > *:nth-child(5),
+.p6-orca-session-list > *:nth-child(5), .p6-fleet-builder__list > *:nth-child(5) { animation-delay: 0.2s; }
+.p6-scroll-list > *:nth-child(6), .p6-channel-popover__scroll .p6-channel-row:nth-child(6),
+.p6-history-drawer__list > *:nth-child(6), .p6-kanban-column__list > *:nth-child(6),
+.p6-orca-session-list > *:nth-child(6), .p6-fleet-builder__list > *:nth-child(6) { animation-delay: 0.25s; }
+.p6-live-log__row { animation: p613RowIn 0.4s var(--p6-ease-ink) backwards; }
+.p6-live-log__row:nth-child(2) { animation-delay: 0.06s; }
+.p6-live-log__row:nth-child(3) { animation-delay: 0.12s; }
+
+/* ---------- 悬停浮起 + 高光扫过 ---------- */
+.p6-card, .p6-kpi, .p6-site-row, .p6-agent-row, .p6-kanban-task,
+.p6-tree-worker, .p6-race-card, .p6-mode-card, .p6-starter-card,
+.p6-builder-row, .p6-approval-card, .p6-history-row, .p6-orca-session-item,
+.p6-channel-row, .p6-channel-site, .p6-harness-step {
+  transition: transform 0.28s var(--p6-ease-ink), border-color 0.2s ease,
+    box-shadow 0.28s ease, background-color 0.2s ease;
+}
+.p6-kpi:hover, .p6-site-row:hover, .p6-agent-row:hover, .p6-kanban-task:hover,
+.p6-tree-worker:hover, .p6-race-card:hover, .p6-mode-card:hover,
+.p6-starter-card:hover, .p6-builder-row:hover, .p6-history-row:hover,
+.p6-orca-session-item:hover, .p6-channel-row:hover {
+  transform: translateY(-3px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 12px 28px rgba(44, 122, 116, 0.16);
+}
+.p6-card { position: relative; }
+.p6-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  clip-path: inset(0 round var(--p6-radius));
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.5) 50%, transparent 58%);
+  transform: translateX(-160%) skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.p6-card:hover::after {
+  opacity: 1;
+  animation: p613SheenSweep 0.9s var(--p6-ease-ink);
+}
+.p6-btn, .p6-channel-btn, .p6-dock__tab, .p6-chip, .p6-seg__btn,
+.p6-channel-tab, .p6-approval-pill, .p6-route-chip--interactive {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.16s var(--p6-ease-ink), background-color 0.18s ease,
+    border-color 0.18s ease, box-shadow 0.22s ease, color 0.18s ease;
+}
+.p6-btn::after, .p6-channel-btn::after, .p6-dock__tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.55) 50%, transparent 60%);
+  transform: translateX(-160%) skewX(-18deg);
+  pointer-events: none;
+}
+.p6-btn:hover:not(:disabled)::after,
+.p6-channel-btn:hover:not(:disabled)::after,
+.p6-dock__tab:hover::after {
+  animation: p613SheenSweep 0.7s var(--p6-ease-ink);
+}
+.p6-btn:hover:not(:disabled), .p6-chip:hover, .p6-approval-pill:hover {
+  transform: translateY(-1px);
+}
+.p6-channel-btn:hover:not(:disabled), .p6-route-chip--interactive:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.p6-dock__tab:hover:not(.is-active) { transform: translateY(-2px); }
+.p6-dock__tab.is-active { animation: p613PopIn 0.35s var(--p6-ease-spring); }
+.p6-seg__btn.is-active, .p6-channel-tab.is-active {
+  animation: p613PopIn 0.3s var(--p6-ease-spring);
+}
+
+/* ---------- 按钮按压反馈 ---------- */
+.p6-btn:active:not(:disabled), .p6-chip:active, .p6-seg__btn:active:not(:disabled),
+.p6-dock__tab:active, .p6-approval-pill:active, .p6-channel-tab:active {
+  transform: translateY(1px) scale(0.96);
+  transition-duration: 0.06s;
+}
+.p6-channel-btn:active:not(:disabled), .p6-route-chip--interactive:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+  transition-duration: 0.06s;
+}
+.p6-channel-chevron { display: inline-block; transition: transform 0.3s var(--p6-ease-spring); }
+.p6-channel-btn:hover:not(:disabled) .p6-channel-chevron {
+  animation: p613ChevronNudge 0.9s ease-in-out infinite;
+}
+.p6-channel-btn.is-open .p6-channel-chevron { transform: rotate(180deg); }
+.p6-channel-emblem { transition: transform 0.3s var(--p6-ease-spring); }
+.p6-channel-btn:hover:not(:disabled) .p6-channel-emblem { transform: rotate(-4deg) scale(1.06); }
+
+/* ---------- 选择器浮层 / 弹窗 / 抽屉 / Toast 展开 ---------- */
+.p6-channel-popover {
+  transform-origin: top center;
+  animation: p613PopIn 0.34s var(--p6-ease-spring) backwards;
+}
+.p6-modal-backdrop, .p6-drawer-backdrop { animation: p613BackdropIn 0.25s ease backwards; }
+.p6-modal, .p6-fleet-launch-modal {
+  animation: p613ModalIn 0.42s var(--p6-ease-spring) backwards;
+}
+.p6-drawer, .p6-history-drawer, .p6-approval-drawer {
+  animation: p613DrawerIn 0.42s var(--p6-ease-ink) backwards;
+}
+.p6-approval-overlay { animation: p613DrawerIn 0.42s var(--p6-ease-ink) backwards; }
+.p6-cockpit-toast { animation: p613ToastIn 0.42s var(--p6-ease-spring) backwards; }
+.p6-approval-pill.is-pending { animation: p613PendingPulse 1.6s ease-in-out infinite; }
+.p6-route-error, .p6-channel-empty { animation: p613PopIn 0.4s var(--p6-ease-ink) backwards; }
+
+/* ---------- 月洞门：光晕呼吸 / 旋转 / 节点浮动 / 落章涟漪 ---------- */
+.p6-moongate-svg { animation: p613CardIn 0.7s var(--p6-ease-ink) backwards; }
+.p6-moongate-halo {
+  transform-origin: 160px 160px;
+  animation: p613HaloBreath 4.6s ease-in-out infinite;
+}
+.p6-moongate-halo--outer {
+  animation: p613HaloSpin 46s linear infinite;
+}
+.p6-moongate-arena.is-thinking .p6-moongate-halo { animation-duration: 2.2s; }
+.p6-moongate-arena.is-thinking .p6-moongate-halo--outer { animation-duration: 14s; }
+.p6-moongate-dashring {
+  transform-origin: 160px 160px;
+  animation: p613HaloSpin 60s linear infinite reverse;
+}
+.p6-moongate-arena.is-thinking .p6-moongate-dashring { animation-duration: 16s; }
+.p6-ripple-pulse { animation-duration: 3.4s; }
+.p6-moongate-arena.is-thinking .p6-ripple-pulse { animation-duration: 1.9s; }
+.p6-orbit-slow { animation-duration: 22s; }
+.p6-orbit-active { animation-duration: 6.5s; }
+.p6-node {
+  animation: p613NodeIn 0.55s var(--p6-ease-spring) backwards,
+    p613NodeFloat 5.5s ease-in-out infinite;
+}
+.p6-node--n1 { animation-delay: 0.25s, 0.8s; }
+.p6-node--n2 { animation-delay: 0.33s, 1.6s; }
+.p6-node--n3 { animation-delay: 0.41s, 2.4s; }
+.p6-node--n4 { animation-delay: 0.49s, 3.2s; }
+.p6-node--n5 {
+  animation: p613NodeIn 0.55s var(--p6-ease-spring) 0.57s backwards,
+    p613NodeFloatCenter 5.5s ease-in-out 4s infinite;
+}
+.p6-node:hover { transform: translateY(-3px) scale(1.03); animation-play-state: paused; }
+.p6-node--n5:hover { transform: translateX(-50%) translateY(-3px) scale(1.03); }
+.p6-node.is-active .p6-node__glyph { animation: p613GlyphPulse 1.5s ease-in-out infinite; }
+.p6-done-ripple {
+  transform-origin: 160px 160px;
+  animation: p613DoneRipple 1.8s var(--p6-ease-water) backwards;
+}
+.p6-done-ripple--2 { animation-delay: 0.28s; }
+.p6-done-ripple--3 { animation-delay: 0.56s; }
+.p6-seal-stamp-svg {
+  transform-origin: 217px 209px;
+  animation: p613SealStampSvg 0.6s var(--p6-ease-spring) 0.35s backwards;
+}
+.p6-mini-moongate { transition: transform 0.25s var(--p6-ease-spring); }
+.p6-mini-moongate:hover { transform: scale(1.08) rotate(-3deg); }
+.p6-mini-moongate:active { transform: scale(0.94); }
+.p6-mini-moongate__ring {
+  transform-origin: 32px 32px;
+  stroke-dasharray: 5 4;
+}
+.p6-mini-moongate.is-thinking .p6-mini-moongate__ring {
+  animation: p613HaloSpin 3.2s linear infinite;
+}
+.p6-mini-moongate.is-idle .p6-mini-moongate__ring {
+  animation: p613HaloSpin 24s linear infinite;
+}
+.p6-mini-moongate .p6-seal-stamp-svg {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: p613SealStampMini 0.55s var(--p6-ease-spring) backwards;
+}
+.p6-stage-states { animation: p613DockIn 0.5s var(--p6-ease-ink) 0.35s backwards; }
+
+/* ---------- 水箱：水波流动加速 + 液面扫光 + 气泡 ---------- */
+.p6-wave-track { animation-duration: 6.5s; }
+.p6-wave-track--slow { animation-duration: 11s; }
+.p6-wave-track--mid { animation-duration: 8.5s; animation-direction: reverse; }
+.p6-bubble { animation-duration: 4.2s; }
+.p6-water-tank__sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: p613TankSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.p6-water-tank__badge, .p6-water-tank__meta {
+  transition: transform 0.3s var(--p6-ease-spring);
+}
+.p6-water-tank:hover .p6-water-tank__badge { transform: scale(1.07); }
+.p6-water-mini { position: relative; }
+.p6-water-mini__fill {
+  position: relative;
+  overflow: hidden;
+  transition: width 0.7s var(--p6-ease-water);
+}
+.p6-water-mini__fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: p613FillSheen 3.4s ease-in-out infinite;
+}
+.p6-rolling-num { display: inline-block; font-variant-numeric: tabular-nums; }
+
+/* ---------- 对话：消息入场 / 流式光标 / 墨迹晕染 ---------- */
+.p6-reader { animation: p613CardIn 0.5s var(--p6-ease-ink) backwards; }
+.p6-msg { animation: p613MsgIn 0.45s var(--p6-ease-ink) backwards; }
+.p6-msg--user { animation-name: p613RowIn; }
+.p6-msg__bubble {
+  position: relative;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.p6-msg:hover .p6-msg__bubble {
+  border-color: rgba(44, 122, 116, 0.45);
+  box-shadow: inset 0 1px 0 #ffffff, 0 10px 26px rgba(44, 122, 116, 0.12);
+}
+.p6-msg.is-streaming .p6-msg__bubble {
+  border-color: rgba(44, 122, 116, 0.55);
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 3px rgba(59, 148, 141, 0.14),
+    0 12px 30px rgba(44, 122, 116, 0.14);
+  animation: p613InkBloom 0.9s ease-out;
+}
+.p6-stream-caret {
+  display: inline-block;
+  width: 8px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #3b948d, #2c7a74);
+  box-shadow: 0 0 8px rgba(59, 148, 141, 0.55);
+  animation: p613CaretBlink 0.95s steps(1) infinite;
+}
+.p6-channel-ready { animation: p613PendingPulse 1.8s ease-in-out infinite; }
+.p6-composer-textarea {
+  caret-color: var(--p6-primary);
+  transition: border-color 0.2s ease, box-shadow 0.3s ease, transform 0.25s var(--p6-ease-ink);
+}
+.p6-composer-textarea:focus { transform: translateY(-1px); }
+.p6-input, .p6-select {
+  transition: border-color 0.2s ease, box-shadow 0.3s ease;
+}
+
+/* ---------- 印章 / 状态点 / 杂项活感 ---------- */
+.p6-seal { transition: transform 0.3s var(--p6-ease-spring); }
+.p6-header__brand:hover .p6-seal,
+.p6-card__title:hover .p6-seal { transform: rotate(3deg) scale(1.1); }
+.p6-seal.is-stamped { animation: p613SealStamp 0.6s var(--p6-ease-spring) backwards; }
+.p6-dot--live { animation: p613DotPulse 2.2s ease-out infinite; }
+.p6-pill { transition: transform 0.22s var(--p6-ease-ink), border-color 0.2s ease; }
+.p6-pill:hover { transform: translateY(-1px); }
+.p6-health-tag, .p6-source-badge, .p6-worker-pill, .p6-branch-chip, .p6-file-chip {
+  transition: transform 0.2s var(--p6-ease-spring);
+}
+.p6-health-tag:hover, .p6-source-badge:hover, .p6-worker-pill:hover {
+  transform: translateY(-1px) scale(1.04);
+}
+.p6-header__title { transition: letter-spacing 0.4s var(--p6-ease-ink); }
+.p6-header__brand:hover .p6-header__title { letter-spacing: 0.09em; }
+.p6-shell ::-webkit-scrollbar-thumb { transition: background-color 0.2s ease; }
+.p6-diff-row { transition: background-color 0.15s ease; }
+.p6-diff-file-tab { transition: transform 0.18s var(--p6-ease-ink), background-color 0.18s ease; }
+.p6-diff-file-tab:hover { transform: translateY(-1px); }
+.p6-harness-step:hover { transform: translateX(3px); }
+
+/* ---------- 失焦 / 隐藏：暂停全部循环动画（入场动画不冻结） ---------- */
+html.p6-motion-paused .p6-ambient *,
+html.p6-motion-paused .p6-ambient__mist,
+html.p6-motion-paused .p6-ambient__rain,
+html.p6-motion-paused .p6-ambient__waterline,
+html.p6-motion-paused .p6-shell .p6-wave-track,
+html.p6-motion-paused .p6-shell .p6-wave-track--slow,
+html.p6-motion-paused .p6-shell .p6-wave-track--mid,
+html.p6-motion-paused .p6-shell .p6-bubble,
+html.p6-motion-paused .p6-shell .p6-orbit-slow,
+html.p6-motion-paused .p6-shell .p6-orbit-active,
+html.p6-motion-paused .p6-shell .p6-ripple-pulse,
+html.p6-motion-paused .p6-shell .p6-moongate-halo,
+html.p6-motion-paused .p6-shell .p6-moongate-dashring,
+html.p6-motion-paused .p6-shell .p6-node,
+html.p6-motion-paused .p6-shell .p6-dot--live,
+html.p6-motion-paused .p6-shell .p6-stream-caret,
+html.p6-motion-paused .p6-shell .p6-water-tank__sheen,
+html.p6-motion-paused .p6-shell .p6-water-mini__fill::after,
+html.p6-motion-paused .p6-shell .p6-approval-pill.is-pending,
+html.p6-motion-paused .p6-shell .p6-mini-moongate__ring {
+  animation-play-state: paused !important;
+}
+
+/* ---------- reduced-motion：全停，保留静态结构与真实数据 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .p6-shell *, .p6-shell *::before, .p6-shell *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .p6-ambient__rain, .p6-rain-drop, .p6-ambient-ripple,
+  .p6-ambient__waterline, .p6-stream-caret { display: none !important; }
+  .p6-card:hover, .p6-kpi:hover, .p6-site-row:hover, .p6-agent-row:hover,
+  .p6-kanban-task:hover, .p6-btn:hover:not(:disabled), .p6-dock__tab:hover,
+  .p6-channel-btn:hover:not(:disabled), .p6-node:hover {
+    transform: none !important;
+  }
+  .p6-node--n5, .p6-node--n5:hover { transform: translateX(-50%) !important; }
+}
+
+/* ---------- 6.1.3 审计清单补齐层（M02/M06/M07/M10/M12/M15/M20/M21/M26/M28/M30） ---------- */
+
+/* M10 灵脉 Canvas：背景与卡片之间，只在间隙可见，不挡交互 */
+.p6-conduit-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* M06 背景几何低频光流：折线虚线慢流 + 月洞轮廓呼吸 */
+.p6-bg-geometry polyline {
+  stroke-dasharray: 7 13;
+  animation: p613GeometryFlow 26s linear infinite;
+}
+.p6-bg-geometry polyline:last-of-type { animation-duration: 34s; animation-direction: reverse; }
+.p6-bg-geometry circle {
+  transform-origin: 720px 450px;
+  animation: p613HaloBreath 7s ease-in-out infinite;
+}
+@keyframes p613GeometryFlow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -400; }
+}
+
+/* M07 状态光影：thinking 微亮、done 微暖，900ms 过渡（只动雾气层 opacity） */
+.p6-ambient__mist { transition: opacity 0.9s var(--p6-ease-ink); }
+.p6-shell[data-visual-state="thinking"] .p6-ambient__mist { opacity: 1; }
+.p6-shell[data-visual-state="done"] .p6-ambient__mist { opacity: 0.9; }
+.p6-shell[data-visual-state="idle"] .p6-ambient__mist { opacity: 0.72; }
+
+/* M12 卡片焦散高光：--mx/--my 跟随（JS rAF 节流写入） */
+.p6-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(59, 148, 141, 0.14), rgba(59, 148, 141, 0) 70%);
+  opacity: 0;
+  transition: opacity 0.35s var(--p6-ease-ink);
+  pointer-events: none;
+}
+.p6-card:hover::before { opacity: 1; }
+
+/* M28 分段滑块 thumb 滑动 */
+.p6-seg--thumb { position: relative; }
+.p6-seg__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: 999px;
+  background: linear-gradient(155deg, #37918a, #256b65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(44, 122, 116, 0.30);
+  transition: transform 0.34s var(--p6-ease-ink);
+  pointer-events: none;
+}
+.p6-seg--thumb .p6-seg__btn { position: relative; z-index: 1; }
+.p6-seg--thumb .p6-seg__btn.is-active {
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+/* M20 题字/横幅过渡 */
+.p6-moongate-title { animation: p613InkReveal 0.42s var(--p6-ease-ink) backwards; }
+.p6-stage-state-label {
+  display: inline-block;
+  animation: p613InkReveal 0.4s var(--p6-ease-ink) backwards;
+}
+
+/* M21/M22 完成仪式时序：水滴坠落 0.44s → 三重涟漪 0/140/280ms → 落印 */
+@keyframes p613DropletFall {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  18% { opacity: 1; }
+  82% { transform: translateY(82px) scale(1.05, 0.92); opacity: 1; }
+  100% { transform: translateY(88px) scale(1.5, 0.4); opacity: 0; }
+}
+.p6-done-droplet { animation: p613DropletFall 0.44s cubic-bezier(0.55, 0, 0.85, 0.36) backwards; }
+.p6-done-ripple { animation-delay: 0.44s; }
+.p6-done-ripple--2 { animation-delay: 0.58s; }
+.p6-done-ripple--3 { animation-delay: 0.72s; }
+.p6-seal-stamp-svg { animation-delay: 0.95s; }
+.p6-seal.is-stamped { animation-delay: 0.95s; }
+
+/* M26 水位涨落 600ms + 空槽 */
+.p6-water-tank__level { transition: transform 0.6s var(--p6-ease-ink); }
+.p6-water-tank.is-empty { background: linear-gradient(180deg, rgba(248, 251, 250, 0.94), rgba(238, 244, 242, 0.7)); }
+
+/* M15 双环反向：外环虚线慢转与内环反向（halo--outer 已旋转，dashring 反向） */
+.p6-moongate-arena.is-idle .p6-orbit-slow { animation-duration: 52s; }
+.p6-moongate-arena.is-thinking .p6-orbit-active { animation-duration: 6.3s; }
+.p6-moongate-arena.is-done .p6-orbit-slow { animation-duration: 28s; }
+.p6-moongate-arena.is-idle .p6-ripple-pulse { animation-duration: 4.2s; }
+.p6-moongate-arena.is-done .p6-ripple-pulse { animation: none; opacity: 0.5; }
+
+/* M30 三栏借宽过渡（Chromium fr 过渡，不支持时退化为跳变） */
+.p6-cockpit { transition: grid-template-columns 0.45s var(--p6-ease-ink); }
+
+/* M02/M05 等级降级：essential/static/suspended 停环境循环（必要反馈保留） */
+.p6-shell[data-motion="essential"] .p6-ambient,
+.p6-shell[data-motion="static"] .p6-ambient,
+.p6-shell[data-motion="suspended"] .p6-ambient {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.p6-ambient { transition: opacity 0.3s ease; }
+.p6-shell[data-motion="essential"] .p6-wave-track,
+.p6-shell[data-motion="essential"] .p6-wave-track--slow,
+.p6-shell[data-motion="essential"] .p6-wave-track--mid,
+.p6-shell[data-motion="essential"] .p6-bubble,
+.p6-shell[data-motion="essential"] .p6-orbit-slow,
+.p6-shell[data-motion="essential"] .p6-orbit-active,
+.p6-shell[data-motion="essential"] .p6-moongate-halo,
+.p6-shell[data-motion="essential"] .p6-node,
+.p6-shell[data-motion="static"] *,
+.p6-shell[data-motion="suspended"] * {
+  animation-play-state: paused !important;
+}
+.p6-shell[data-motion="static"] .p6-card::before,
+.p6-shell[data-motion="essential"] .p6-card::before { display: none; }
+
+/* M42 Fleet running 呼吸点（essential 下仍保留必要反馈） */
+.p6-worker-pill--live { animation: p613PendingPulse 2.2s ease-in-out infinite; }
+.p6-worker-pill { transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--p6-ease-spring); }
+
+/* M41 急停按钮入场 */
+.p6-dock-wrap .p6-btn--danger { animation: p613PopIn 0.28s var(--p6-ease-spring) backwards; }

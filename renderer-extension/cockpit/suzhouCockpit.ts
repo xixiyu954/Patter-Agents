@@ -1003,6 +1003,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
   const { P6KanbanPage, P6SkillsAgentsPage, P6WorkbenchOpsPage, P6HistoryDrawer } = createP6SecondaryViews(host);
   const { useP6ApprovalController, P6ApprovalPill, P6ApprovalDrawer } = createP6ApprovalGate(host);
   const { P6OrcaFleetPage } = createP6OrcaFleetView(host);
+  const { P6AmbientLayer, useP6AmbientPause, useP6CardCaustic, P6ConduitCanvas } = createP6Motion(host);
 
   return function P6SuzhouCockpit(props: {
     ecoStatus: Status67 | null;
@@ -1010,7 +1011,10 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
     onToggleAudio: () => void;
     onOpenGarden: () => void;
     onExitToClassic: () => void;
+    motionLevel?: string;
   }): HostElement67 {
+    useP6AmbientPause();
+    useP6CardCaustic();
     const [activeTab, setActiveTab] = React.useState<P6TabId>("cockpit");
     const [centerView, setCenterView] = React.useState<P6CenterView>("mirror");
     const [showResourceSheet, setShowResourceSheet] = React.useState(false);
@@ -1032,7 +1036,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
     const [offers, setOffers] = React.useState<P6Offer[]>([]);
     const [gatewayRunning, setGatewayRunning] = React.useState(false);
     const [gatewayPort, setGatewayPort] = React.useState(8787);
-    const [appVersion, setAppVersion] = React.useState("6.1.2");
+    const [appVersion, setAppVersion] = React.useState("6.1.3");
     const [fleetPrefill, setFleetPrefill] = React.useState<P6RoutePrefill | null>(null);
 
     const [selection, setSelection] = React.useState<P6Channel | null>(null);
@@ -1376,7 +1380,13 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
 
     React.useEffect(() => {
       if (centerView === "conversation" && readerEndRef.current) {
-        try { readerEndRef.current.scrollIntoView({ behavior: "auto", block: "end" }); } catch {}
+        // M36 用户上翻时不抢滚：仅当已贴近底部（240px 内）才跟随流式输出
+        const scroller = readerEndRef.current.closest(".p6-reader__scroll") as HTMLElement | null;
+        const nearBottom = !scroller
+          || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 240;
+        if (nearBottom) {
+          try { readerEndRef.current.scrollIntoView({ behavior: "auto", block: "end" }); } catch {}
+        }
       }
     }, [messages, streaming, centerView]);
 
@@ -1655,6 +1665,11 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
     }, false);
 
     const effectiveVisual: P6VisualState = streaming ? "thinking" : visualPreview ?? realVisual;
+    // M02/M05 动效等级：stage67 下发（full/light/essential/static/suspended）；
+    // 舰队页并发降 essential；thinking 本身不降级（修正误判反杀）。
+    const effectiveMotion = activeTab === "ops" && (props.motionLevel === "full" || props.motionLevel === "light" || !props.motionLevel)
+      ? "essential"
+      : props.motionLevel || "light";
     const waterPct = p6ComputePoolWaterPercent(analytics);
     const installedAgents = agents.filter((a) => a.installed);
     const sortedAgents = [...agents].sort((a, b) => Number(b.installed) - Number(a.installed));
@@ -1697,7 +1712,15 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
         el("span", "", label),
         el("strong", "p6-num", current)
       ]),
-      div("p6-seg", options.map(([id, text]) =>
+      div("p6-seg p6-seg--thumb", [
+        el("span", "p6-seg__thumb", "", {
+          "aria-hidden": true,
+          style: {
+            width: `calc(${100 / options.length}% - 3px)`,
+            transform: `translateX(${Math.max(0, options.findIndex(([id]) => id === value)) * 100}%)`
+          }
+        }),
+        ...options.map(([id, text]) =>
         jsx("button", {
           type: "button",
           className: `p6-seg__btn ${value === id ? "is-active" : ""}`,
@@ -1706,7 +1729,8 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
           onClick: () => change(id),
           children: text
         }, id)
-      ))
+        )
+      ])
     ]);
 
     const renderReader = () => el("section", "p6-reader", [
@@ -1747,7 +1771,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
           const remembered = messageSources.current.get(`${message.conversationId}:${message.id}`);
           const source = p6DescribeSource(message, channels, remembered);
 
-          return el("article", `p6-msg ${isUser ? "p6-msg--user" : ""}`, [
+          return el("article", `p6-msg ${isUser ? "p6-msg--user" : ""} ${message.streaming ? "is-streaming" : ""}`, [
             div("p6-msg__meta p6-msg__meta--source", [
               isUser
                 ? el("strong", "", "你")
@@ -1759,9 +1783,12 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
                 : null,
               message.streaming ? el("span", "p6-channel-ready", "流式凝结中…") : null
             ]),
-            div("p6-msg__bubble", isUser
-              ? div("", message.content, { style: { whiteSpace: "pre-wrap" } })
-              : p6RenderMarkdown(host, message.content))
+            div("p6-msg__bubble", [
+              isUser
+                ? div("", message.content, { style: { whiteSpace: "pre-wrap" } })
+                : p6RenderMarkdown(host, message.content),
+              message.streaming ? el("span", "p6-stream-caret", "", { "aria-hidden": true }) : null
+            ])
           ], {}, message.id);
         }),
 
@@ -1807,7 +1834,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
           jsx(P6WaterTank, {
             waterPercent: waterPct,
             leftText: `曲水流觞 · 有效输入 ${contextBudgetK >= 1000 ? "864K" : `${Math.round(contextBudgetK * 0.72)}K`} / 总额 ${p6FmtUsd(analytics?.totalBalanceUsd)}`,
-            rightLabel: `水位 ${waterPct}%`
+            rightLabel: waterPct === null ? "待同步" : `水位 ${waterPct}%`
           })
         ], { "aria-label": "推理与上下文档位控台" }),
 
@@ -1901,9 +1928,9 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
         div("p6-stage-top", [
           el("span", "p6-flex-row", [
             el("span", `p6-dot ${effectiveVisual === "idle" ? "p6-dot--muted" : "p6-dot--live"}`, ""),
-            el("span", "", effectiveVisual === "thinking"
+            el("span", "p6-stage-state-label", effectiveVisual === "thinking"
               ? "灵枢推演 · 五脉齐发"
-              : effectiveVisual === "done" ? "玉润落成 · 玉简已结" : "静候听雨 · 玉兆待命")
+              : effectiveVisual === "done" ? "玉润落成 · 玉简已结" : "静候听雨 · 玉兆待命", {}, effectiveVisual)
           ]),
           div("p6-flex-row", [
             btn("灵枢视图", () => {
@@ -2044,7 +2071,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
       ["ops", "灵枢舰队"]
     ];
 
-    return div("p6-shell", [
+    return div(`p6-shell ${streaming ? "is-streaming" : ""} ${effectiveVisual === "done" ? "is-done" : ""}`, [
       div("p6-titlebar-drag", el("span", "", `Patter · 淅语 v${appVersion} — 天青听雨 · 玉兆灵枢`)),
 
       jsx("svg", {
@@ -2066,9 +2093,12 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
         })
       }),
 
+      jsx(P6AmbientLayer, {}),
+      jsx(P6ConduitCanvas, { visualState: effectiveVisual, motionLevel: effectiveMotion, phaseIndex }),
+
       el("header", "p6-header", [
         div("p6-header__brand", [
-          el("span", "p6-seal", "淅"),
+          el("span", `p6-seal ${effectiveVisual === "done" ? "is-stamped" : ""}`, "淅"),
           el("span", "p6-header__title", "淅语 · 天青听雨"),
           el("span", "p6-header__sub", "苏式水镜 · 多智能体灵枢")
         ]),
@@ -2104,7 +2134,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
 
       toast ? div("p6-cockpit-toast", toast, { role: "status", "aria-live": "polite" }) : null,
 
-      el("main", "p6-main", [
+      el("main", "p6-main p6-view-enter", [
         activeTab === "cockpit" ? renderCockpit() : null,
 
         activeTab === "kanban" ? jsx(P6KanbanPage, {
@@ -2186,7 +2216,7 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
             onToast: showToast
           })
         }) : null
-      ]),
+      ], {}, activeTab),
 
       el("footer", "p6-dock-wrap", [
         el("nav", "p6-dock", dockTabs.map(([id, label]) =>
@@ -2272,6 +2302,6 @@ function createP6SuzhouCockpit(host: P6HostRuntime) {
           } catch (e) { showToast(p6StatusText(e)); }
         }
       })
-    ], { "data-tab": activeTab });
+    ], { "data-tab": activeTab, "data-motion": effectiveMotion, "data-visual-state": effectiveVisual });
   };
 }

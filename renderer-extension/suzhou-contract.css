@@ -200,3 +200,26 @@ html.patter-suzhou-ui body { background: var(--patter-canvas); }
   }
   .sz67-rain { display: none; }
 }
+
+/* 6.1.3 M38 赏园/迎宾进出转场 + M08 雨丝下落（full 等级才渲染雨层） */
+@keyframes sz67-env-in {
+  from { opacity: 0; transform: scale(1.012); }
+  to { opacity: 1; transform: scale(1); }
+}
+.sz67-garden, .sz67-welcome {
+  animation: sz67-env-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes sz67-rain-drop {
+  0% { transform: translate3d(0, -6vh, 0) rotate(9deg); opacity: 0; }
+  15% { opacity: 0.8; }
+  100% { transform: translate3d(-7vh, 104vh, 0) rotate(9deg); opacity: 0; }
+}
+.sz67-rain > span {
+  animation: sz67-rain-drop 1.6s linear infinite;
+}
+.sz67-rain > span:nth-child(3n) { animation-duration: 2.3s; animation-delay: -0.7s; }
+.sz67-rain > span:nth-child(3n+1) { animation-duration: 1.25s; animation-delay: -0.35s; }
+.sz67-rain > span:nth-child(4n) { animation-delay: -1.1s; }
+@media (prefers-reduced-motion: reduce) {
+  .sz67-garden, .sz67-welcome, .sz67-rain > span { animation: none !important; }
+}

@@ -553,11 +553,9 @@ function sz67MotionLevel(
 ): Motion67 {
   if (hidden) return "suspended";
   if (reducedMotion) return "static";
-  if (
-    fleetRunning ||
-    visual.aiState === "thinking" ||
-    /^(?:streaming|essential)$/i.test(visual.motion || "")
-  ) return "essential";
+  // M02 修正：thinking 本身不降 essential（曾误杀赏园雨幕/分支环）；
+  // 仅 Fleet 并发或后端显式 essential 才降级（DESIGN §8.2）。
+  if (fleetRunning || /^essential$/i.test(visual.motion || "")) return "essential";
   return mode === "workbench" ? "light" : "full";
 }
 
@@ -587,12 +585,59 @@ const sz67Audio = {
   muted: true,
   context: null as AudioContext | null,
   active: new Set<OscillatorNode>(),
+  rain: null as { source: AudioBufferSourceNode; gain: GainNode } | null,
 
   silence(): void {
     this.active.forEach((node) => {
       try { node.stop(); } catch { /* 已结束的音符无需处理。 */ }
     });
     this.active.clear();
+    this.stopRain();
+  },
+
+  // M39 江南雨声底噪：粉噪近似 + bandpass 1120Hz，淡入/淡出；单一 AudioContext。
+  startRain(): void {
+    const context = this.context;
+    if (!context || this.rain || this.muted) return;
+    try {
+      const length = context.sampleRate * 2;
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.02 * white) / 1.02;
+        data[i] = last * 3.2;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = context.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 1120;
+      filter.Q.value = 0.45;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.setTargetAtTime(0.14, context.currentTime, 0.25);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(context.destination);
+      source.start();
+      this.rain = { source, gain };
+    } catch { /* 雨声失败不影响完成音 */ }
+  },
+
+  stopRain(): void {
+    const rain = this.rain;
+    this.rain = null;
+    if (!rain || !this.context) return;
+    try {
+      rain.gain.gain.setTargetAtTime(0.0001, this.context.currentTime, 0.12);
+      const source = rain.source;
+      window.setTimeout(() => { try { source.stop(); } catch { /* 已停 */ } }, 450);
+    } catch {
+      try { rain.source.stop(); } catch { /* 已停 */ }
+    }
   },
 
   toggle(): boolean {
@@ -613,6 +658,7 @@ const sz67Audio = {
         void this.context.resume().catch(() => undefined);
       }
       this.muted = false;
+      this.startRain();
     } catch {
       this.muted = true;
     }
@@ -622,17 +668,19 @@ const sz67Audio = {
   playCompletion(): void {
     const context = this.context;
     if (this.muted || document.hidden || !context || context.state !== "running") return;
+    if (typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     try {
       const start = context.currentTime + 0.025;
       [261.626, 293.665, 329.628, 391.995, 440].forEach((frequency, index) => {
         const oscillator = context.createOscillator();
         const gain = context.createGain();
-        const at = start + index * 0.105;
+        const at = start + index * 0.11;
         oscillator.type = "sine";
         oscillator.frequency.setValueAtTime(frequency, at);
         gain.gain.setValueAtTime(0.0001, at);
         gain.gain.exponentialRampToValueAtTime(0.035, at + 0.022);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.2);
         oscillator.connect(gain);
         gain.connect(context.destination);
         this.active.add(oscillator);
@@ -642,7 +690,7 @@ const sz67Audio = {
           gain.disconnect();
         };
         oscillator.start(at);
-        oscillator.stop(at + 0.36);
+        oscillator.stop(at + 1.25);
       });
     } catch {
       this.silence();
@@ -2186,7 +2234,10 @@ export function createStage67Extension(host: HostBindings67): {
       const visibility = () => {
         setHidden(document.hidden);
         if (document.hidden) sz67Audio.silence();
-        else void refresh();
+        else {
+          if (!sz67Audio.muted) sz67Audio.startRain();
+          void refresh();
+        }
       };
       document.addEventListener("visibilitychange", visibility);
       try {
@@ -2222,7 +2273,7 @@ export function createStage67Extension(host: HostBindings67): {
       let alive = true;
       let gwRunning = false;
       let gwPort = 8787;
-      let appVersion = "6.0.0";
+      let appVersion = "6.1.3";
       const bridge = (window as unknown as {
         patter?: {
           gateway?: { status?: () => Promise<{ running?: boolean; port?: number }> };
@@ -2406,7 +2457,7 @@ export function createStage67Extension(host: HostBindings67): {
       status.visual,
       reduced,
       hidden,
-      streaming || sz67FleetRunning(status.fleet.sessions)
+      sz67FleetRunning(status.fleet.sessions)
     );
     const motionLabel: Record<Motion67, string> = {
       full: "完整", light: "轻量", essential: "必要",
@@ -2421,7 +2472,8 @@ export function createStage67Extension(host: HostBindings67): {
         muted,
         onToggleAudio: toggleAudio,
         onOpenGarden: () => setMode("garden"),
-        onExitToClassic: () => setClassicMode(true)
+        onExitToClassic: () => setClassicMode(true),
+        motionLevel: motion
       });
     }
 

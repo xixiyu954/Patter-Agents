@@ -7,22 +7,28 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
   const { jsx, jsxs } = host;
 
   function P6WaterTank(props: {
-    waterPercent: number;
+    waterPercent: number | null;
     leftText: string;
     rightLabel: string;
   }): HostElement67 {
-    const pct = Math.max(8, Math.min(100, Math.round(props.waterPercent || 0)));
-    // Surface Y in SVG viewBox 0..100 (higher pct -> higher liquid -> smaller Y)
-    const surfaceY = Math.round(86 - pct * 0.62);
-    const waveBack = `M0 ${surfaceY + 3} Q 50 ${surfaceY - 5}, 100 ${surfaceY + 3} T 200 ${surfaceY + 3} T 300 ${surfaceY + 3} T 400 ${surfaceY + 3} L 400 100 L 0 100 Z`;
-    const waveFront = `M0 ${surfaceY} Q 50 ${surfaceY + 6}, 100 ${surfaceY} T 200 ${surfaceY} T 300 ${surfaceY} T 400 ${surfaceY} L 400 100 L 0 100 Z`;
+    // M25/M26 真实水位：null=待同步空槽、0=完全空槽，禁强制最低 8% 假水位。
+    // 波形按 50% 基准面绘制，整组液面用 transform translateY 600ms 平滑涨落。
+    const hasWater = typeof props.waterPercent === "number"
+      && Number.isFinite(props.waterPercent) && props.waterPercent > 0;
+    const pct = hasWater
+      ? Math.max(0, Math.min(100, Math.round(props.waterPercent as number)))
+      : 0;
+    const surfaceY = 55;
+    const levelShift = (50 - pct) * 0.62;
+    const waveBack = `M0 ${surfaceY + 3} Q 50 ${surfaceY - 5}, 100 ${surfaceY + 3} T 200 ${surfaceY + 3} T 300 ${surfaceY + 3} T 400 ${surfaceY + 3} L 400 170 L 0 170 Z`;
+    const waveFront = `M0 ${surfaceY} Q 50 ${surfaceY + 6}, 100 ${surfaceY} T 200 ${surfaceY} T 300 ${surfaceY} T 400 ${surfaceY} L 400 170 L 0 170 Z`;
     const meniscus = `M0 ${surfaceY} Q 50 ${surfaceY + 6}, 100 ${surfaceY} T 200 ${surfaceY} T 300 ${surfaceY} T 400 ${surfaceY}`;
 
     return jsxs("div", {
-      className: "p6-water-tank",
+      className: `p6-water-tank ${hasWater ? "" : "is-empty"}`,
       role: "progressbar",
       "aria-label": "司库额度水位",
-      "aria-valuenow": pct,
+      "aria-valuenow": hasWater ? pct : undefined,
       "aria-valuemin": 0,
       "aria-valuemax": 100,
       children: [
@@ -42,23 +48,41 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
                 ]
               })
             }),
-            jsx("g", {
-              className: "p6-wave-track--slow",
-              children: jsx("path", { d: waveBack, fill: "rgba(59, 148, 141, 0.22)" })
-            }),
-            jsx("g", {
-              className: "p6-wave-track",
+            hasWater ? jsxs("g", {
+              className: "p6-water-tank__level",
+              style: { transform: `translateY(${levelShift}px)` },
               children: [
-                jsx("path", { d: waveFront, fill: "url(#p6WaterGrad)" }),
-                jsx("path", { d: meniscus, fill: "none", stroke: "rgba(255, 255, 255, 0.72)", strokeWidth: "2.2" })
+              jsx("g", {
+                className: "p6-wave-track--slow",
+                children: jsx("path", { d: waveBack, fill: "rgba(59, 148, 141, 0.22)" })
+              }),
+              jsx("g", {
+                className: "p6-wave-track p6-wave-track--mid",
+                children: jsx("path", { d: waveBack, fill: "rgba(59, 148, 141, 0.16)" })
+              }),
+              jsx("g", {
+                className: "p6-wave-track",
+                children: [
+                  jsx("path", { d: waveFront, fill: "url(#p6WaterGrad)" }),
+                  jsx("path", { d: meniscus, fill: "none", stroke: "rgba(255, 255, 255, 0.72)", strokeWidth: "2.2" })
+                ]
+              }),
+              jsx("circle", { className: "p6-bubble", cx: "36", cy: String(Math.min(92, surfaceY + 18)), r: "2.2", fill: "rgba(255,255,255,0.7)" }),
+              jsx("circle", { className: "p6-bubble", cx: "112", cy: String(Math.min(92, surfaceY + 22)), r: "1.8", fill: "rgba(255,255,255,0.6)", style: { animationDelay: "1.8s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "164", cy: String(Math.min(92, surfaceY + 16)), r: "2", fill: "rgba(255,255,255,0.65)", style: { animationDelay: "3.1s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "72", cy: String(Math.min(94, surfaceY + 26)), r: "1.5", fill: "rgba(255,255,255,0.55)", style: { animationDelay: "0.9s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "188", cy: String(Math.min(94, surfaceY + 24)), r: "1.6", fill: "rgba(255,255,255,0.5)", style: { animationDelay: "4.2s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "18", cy: String(Math.min(94, surfaceY + 30)), r: "1.4", fill: "rgba(255,255,255,0.5)", style: { animationDelay: "2.6s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "94", cy: String(Math.min(94, surfaceY + 34)), r: "1.7", fill: "rgba(255,255,255,0.55)", style: { animationDelay: "1.2s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "140", cy: String(Math.min(94, surfaceY + 28)), r: "1.3", fill: "rgba(255,255,255,0.5)", style: { animationDelay: "3.8s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "56", cy: String(Math.min(96, surfaceY + 38)), r: "1.9", fill: "rgba(255,255,255,0.45)", style: { animationDelay: "0.4s" } }),
+              jsx("circle", { className: "p6-bubble", cx: "176", cy: String(Math.min(96, surfaceY + 36)), r: "1.4", fill: "rgba(255,255,255,0.45)", style: { animationDelay: "4.9s" } })
               ]
-            }),
-            jsx("circle", { className: "p6-bubble", cx: "36", cy: String(Math.min(92, surfaceY + 18)), r: "2.2", fill: "rgba(255,255,255,0.7)" }),
-            jsx("circle", { className: "p6-bubble", cx: "112", cy: String(Math.min(92, surfaceY + 22)), r: "1.8", fill: "rgba(255,255,255,0.6)", style: { animationDelay: "1.8s" } }),
-            jsx("circle", { className: "p6-bubble", cx: "164", cy: String(Math.min(92, surfaceY + 16)), r: "2", fill: "rgba(255,255,255,0.65)", style: { animationDelay: "3.1s" } })
+            }) : null
           ]
         }),
         jsx("span", { className: "p6-water-tank__meta", children: props.leftText }),
+        hasWater ? jsx("span", { className: "p6-water-tank__sheen", "aria-hidden": true }) : null,
         jsx("span", { className: "p6-water-tank__badge p6-num", children: props.rightLabel })
       ]
     });
@@ -72,6 +96,7 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
     const isDone = props.visualState === "done";
     return jsx("button", {
       type: "button",
+      className: `p6-mini-moongate ${isThinking ? "is-thinking" : isDone ? "is-done" : "is-idle"}`,
       onClick: props.onClick,
       title: "点击返回玉兆灵枢月洞视图",
       style: {
@@ -94,9 +119,9 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
         "aria-hidden": true,
         children: [
           jsx("circle", { cx: 32, cy: 32, r: 28, fill: "#eef4f2", stroke: "#2c7a74", strokeOpacity: 0.25, strokeWidth: 2 }),
-          jsx("circle", { cx: 32, cy: 32, r: 19, fill: isThinking ? "rgba(44,122,116,0.22)" : isDone ? "rgba(36,138,114,0.2)" : "rgba(59,148,141,0.14)", stroke: "#2c7a74", strokeOpacity: isThinking ? 0.65 : 0.3, strokeWidth: 1.5 }),
+          jsx("circle", { className: "p6-mini-moongate__ring", cx: 32, cy: 32, r: 19, fill: isThinking ? "rgba(44,122,116,0.22)" : isDone ? "rgba(36,138,114,0.2)" : "rgba(59,148,141,0.14)", stroke: "#2c7a74", strokeOpacity: isThinking ? 0.65 : 0.3, strokeWidth: 1.5 }),
           jsx("circle", { cx: 32, cy: 32, r: 7, fill: isDone ? "#248a72" : "#2c7a74" }),
-          isDone ? jsx("rect", { x: 42, y: 42, width: 10, height: 10, rx: 3, fill: "#c44d3c" }) : null
+          isDone ? jsx("rect", { className: "p6-seal-stamp-svg", x: 42, y: 42, width: 10, height: 10, rx: 3, fill: "#c44d3c" }) : null
         ]
       })
     });
@@ -145,7 +170,7 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
       className: "p6-stage-body",
       children: [
         jsxs("div", {
-          className: "p6-moongate-arena",
+          className: `p6-moongate-arena ${isThinking ? "is-thinking" : isDone ? "is-done" : "is-idle"}`,
           children: [
             // Connecting subtle orbital silk threads + Central Celadon Moon-Gate Water Mirror
             jsxs("svg", {
@@ -184,6 +209,8 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
                 // Outer porcelain Moon-Gate bezel
                 jsx("circle", { cx: 160, cy: 160, r: 144, fill: "rgba(255,255,255,0.72)", stroke: "rgba(44,122,116,0.16)", strokeWidth: 2 }),
                 jsx("circle", { cx: 160, cy: 160, r: 132, fill: "url(#p6MirrorWater)", stroke: "rgba(44,122,116,0.22)", strokeWidth: 1.5 }),
+                jsx("circle", { className: "p6-moongate-halo", cx: 160, cy: 160, r: 140, fill: "none", stroke: "rgba(59,148,141,0.45)", strokeWidth: 10 }),
+                jsx("circle", { className: "p6-moongate-halo p6-moongate-halo--outer", cx: 160, cy: 160, r: 150, fill: "none", stroke: "rgba(44,122,116,0.35)", strokeWidth: 1.6, strokeDasharray: "3 9" }),
                 // Five radial silk filaments connecting to constellation nodes
                 jsx("path", { d: "M160 160 C 110 112, 72 80, 34 48", fill: "none", stroke: "#2c7a74", strokeOpacity: isThinking ? 0.34 : 0.16, strokeWidth: 1.3 }),
                 jsx("path", { d: "M160 160 C 210 120, 250 96, 290 72", fill: "none", stroke: "#2c7a74", strokeOpacity: isThinking ? 0.34 : 0.16, strokeWidth: 1.3 }),
@@ -192,7 +219,7 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
                 jsx("path", { d: "M160 160 C 160 218, 160 258, 160 302", fill: "none", stroke: "#2c7a74", strokeOpacity: isDone ? 0.45 : 0.18, strokeWidth: 1.4 }),
                 // Concentric ripples & ink swirl
                 jsx("circle", { cx: 160, cy: 160, r: 106, fill: "url(#p6VortexGlow)", className: "p6-ripple-pulse" }),
-                jsx("circle", { cx: 160, cy: 160, r: 92, fill: "none", stroke: "#2c7a74", strokeOpacity: isThinking ? 0.28 : 0.15, strokeWidth: 1.2, strokeDasharray: "6 8" }),
+                jsx("circle", { className: "p6-moongate-dashring", cx: 160, cy: 160, r: 92, fill: "none", stroke: "#2c7a74", strokeOpacity: isThinking ? 0.28 : 0.15, strokeWidth: 1.2, strokeDasharray: "6 8" }),
                 jsx("circle", { cx: 160, cy: 160, r: 64, fill: "rgba(248,251,250,0.45)", stroke: "#3b948d", strokeOpacity: 0.35, strokeWidth: 1.2 }),
                 // Rotating constellation orbit particles
                 jsxs("g", {
@@ -208,6 +235,7 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
                 }),
                 // Center calligraphy-inspired state inscription
                 jsx("text", {
+                  className: "p6-moongate-title",
                   x: 160, y: 156,
                   textAnchor: "middle",
                   fill: "#182e2c",
@@ -224,7 +252,12 @@ function createP6Visuals(host: { React: HostReact67; jsx: HostJsx67; jsxs: HostJ
                   children: centerSub.length > 22 ? centerSub.slice(0, 21) + "…" : centerSub
                 }),
                 // Vermilion "成" seal on true completion
+                isDone ? jsx("circle", { className: "p6-done-droplet", cx: 160, cy: 74, r: 5.5, fill: "#2c7a74" }) : null,
+                isDone ? jsx("circle", { className: "p6-done-ripple", cx: 160, cy: 160, r: 70, fill: "none", stroke: "rgba(44,122,116,0.5)", strokeWidth: 1.6 }) : null,
+                isDone ? jsx("circle", { className: "p6-done-ripple p6-done-ripple--2", cx: 160, cy: 160, r: 70, fill: "none", stroke: "rgba(59,148,141,0.45)", strokeWidth: 1.4 }) : null,
+                isDone ? jsx("circle", { className: "p6-done-ripple p6-done-ripple--3", cx: 160, cy: 160, r: 70, fill: "none", stroke: "rgba(196,77,60,0.4)", strokeWidth: 1.2 }) : null,
                 isDone ? jsxs("g", {
+                  className: "p6-seal-stamp-svg",
                   transform: "translate(206, 198)",
                   children: [
                     jsx("rect", { width: 22, height: 22, rx: 5, fill: "#c44d3c" }),

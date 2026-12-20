@@ -83,6 +83,7 @@ const extensionParts = [
   ["src/shared/ecosystem/openUiSegmenter.ts", transpile("src/shared/ecosystem/openUiSegmenter.ts")],
   ["renderer-extension/stage5Panel.ts", transpile("renderer-extension/stage5Panel.ts")],
   ["renderer-extension/cockpit/types.ts", transpile("renderer-extension/cockpit/types.ts")],
+  ["renderer-extension/cockpit/motion.ts", transpile("renderer-extension/cockpit/motion.ts")],
   ["renderer-extension/cockpit/moonGate.ts", transpile("renderer-extension/cockpit/moonGate.ts")],
   ["renderer-extension/cockpit/quotaViews.ts", transpile("renderer-extension/cockpit/quotaViews.ts")],
   ["renderer-extension/cockpit/approvalGate.ts", transpile("renderer-extension/cockpit/approvalGate.ts")],

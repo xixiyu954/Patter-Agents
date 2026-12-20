@@ -311,8 +311,9 @@ function p6HealthWord(pool: P6PoolItem): { label: string; tone: "ok" | "warn" | 
   return { label: "就绪", tone: "ok" };
 }
 
-function p6ComputePoolWaterPercent(analytics: P6QuotaAnalytics | null): number {
-  if (!analytics || !Array.isArray(analytics.pools) || analytics.pools.length === 0) return 0;
+function p6ComputePoolWaterPercent(analytics: P6QuotaAnalytics | null): number | null {
+  // M26 真实水位：无数据返回 null（待同步空槽），禁最低装饰水位（DESIGN §6.1）
+  if (!analytics || !Array.isArray(analytics.pools) || analytics.pools.length === 0) return null;
   let totalBal = 0;
   let totalBase = 0;
   for (const p of analytics.pools) {
@@ -322,8 +323,8 @@ function p6ComputePoolWaterPercent(analytics: P6QuotaAnalytics | null): number {
       totalBase += base;
     }
   }
-  if (totalBase <= 0) return 0;
-  return Math.max(4, Math.min(100, Math.round((totalBal / totalBase) * 100)));
+  if (totalBase <= 0) return null;
+  return Math.max(0, Math.min(100, Math.round((totalBal / totalBase) * 100)));
 }
 
 function p6EffortLabel(effort: string): string {
