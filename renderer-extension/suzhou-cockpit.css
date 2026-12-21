@@ -1,45 +1,4 @@
-/* ============================================================================
- * Patter 6.1.2 「汝窑天青 · 苏州博物馆 OS」视觉重做
- * 字体本地打包（CSP default-src 'self'，同源文件；构建脚本拷至 assets/fonts/，
- * 本文件位于 assets/ 下，故相对路径 ./fonts/...）。
- * Ma Shan Zheng 已子集化（renderer-extension 全部中文 + 标题常用字）；
- * Noto Serif SC 400/600/900 全量（正文动态中文不缺字）；JetBrains Mono 等宽。
- * ========================================================================== */
-@font-face {
-  font-family: "Ma Shan Zheng";
-  src: url("./fonts/MaShanZheng.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Noto Serif SC";
-  src: url("./fonts/NotoSerifSC-400.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Noto Serif SC";
-  src: url("./fonts/NotoSerifSC-600.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Noto Serif SC";
-  src: url("./fonts/NotoSerifSC-900.woff2") format("woff2");
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "JetBrains Mono";
-  src: url("./fonts/JetBrainsMono.woff2") format("woff2");
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* 汝窑天青 · 苏州博物馆 OS。构建时由 fonts.css 加载随应用分发的字体。 */
 
 /* Patter v6.0 「天青听雨 · 玉兆灵枢」 Suzhou Water-Mirror Cockpit Stylesheet
  * Strictly honors DESIGN.md tokens, WCAG AA >= 4.5:1 contrast, tactile Emil
@@ -7934,3 +7893,30 @@ html.p6-motion-paused .p6-shell .p6-mini-moongate__ring {
 
 /* M41 急停按钮入场 */
 .p6-dock-wrap .p6-btn--danger { animation: p613PopIn 0.28s var(--p6-ease-spring) backwards; }
+
+/* Fleet dependency controls and delivery summary */
+.p6-fleet-presets, .p6-handoff-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  font-size: 12px;
+  line-height: 1.55;
+  min-width: 0;
+}
+.p6-builder-row--sources > .p6-fleet-presets { order: 2; flex: 1 0 100%; }
+.p6-handoff-option { flex-wrap: nowrap; cursor: pointer; align-items: baseline; }
+.p6-handoff-option input { accent-color: #277970; }
+.p6-dependency {
+  font: inherit; color: inherit; padding: 3px 9px; cursor: pointer;
+  background: transparent; border: 1px solid rgba(44,122,116,.38); border-radius: 9px;
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.p6-dependency[aria-pressed="true"] { background: #216c63; color: white; border-color: transparent; }
+.p6-dependency:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.p6-dep-label { font-size: 12px; opacity: .8; }
+.p6-fleet-report { padding: 16px; min-width: 0; min-height: 0; overflow: auto; flex: 1; }
+.p6-fleet-report pre {
+  color: inherit; font: inherit; line-height: 1.8; padding: 16px; border-radius: 14px;
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; background: rgba(44,122,116,.07);
+}

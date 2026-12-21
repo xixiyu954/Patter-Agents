@@ -24,7 +24,11 @@
     "verify:stage67": "node --test tools/verify-stage67.js",
     "verify:wiring": "node --test tools/verify-production-wiring.js",
     "build:openui-vendor": "node tools/build-openui-vendor.js",
-    "verify:620": "node --test tools/verify-620.js"
+    "verify:620": "node --test tools/verify-620.js",
+    "build": "npm run build:core && npm run build:openui-vendor && npm run build:renderer-v55",
+    "verify:reliability": "node --test tools/verify-desktop.js tools/verify-reliability.js",
+    "test": "npm run build && npm run typecheck && npm run verify && node --test tools/verify-desktop.js tools/verify-reliability.js tools/verify-stage5.js tools/verify-stage67.js tools/verify-620.js",
+    "preview:win": "npm run build && node tools/pack-preview.js"
   },
   "dependencies": {
     "diff": "^9.0.0",
@@ -34,6 +38,9 @@
   },
   "devDependencies": {
     "@electron/fuses": "^1.8.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "@fontsource/ma-shan-zheng": "^5.3.2",
     "@types/node": "^24.19.5",
     "acorn": "^8.14.0",
     "dompurify": "^3.5.1",
@@ -41,6 +48,7 @@
     "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "eslint-scope": "^8.2.0",
+    "jsdom": "^31.3.0",
     "lucide-react": "^1.94.0",
     "marked": "^18.4.2",
     "motion": "^15.0.3",
@@ -59,6 +67,8 @@
     },
     "files": [
       "out/**/*",
+      "!out/.*-staging-*/**/*",
+      "!out/.*-previous-*/**/*",
       "resources/**/*",
       "package.json"
     ],

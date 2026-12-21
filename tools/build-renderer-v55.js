@@ -36,8 +36,7 @@ const RICH_SEGMENT = "src/renderer/src/components/chat/RichMessageBody.tsx";
 const MAIN_SEGMENT = "src/renderer/src/main.tsx";
 
 function fail(message) {
-  console.error(`build-renderer-v55: ${message}`);
-  process.exit(1);
+  throw new Error(message);
 }
 function sha256(buf) {
   return crypto.createHash("sha256").update(buf).digest("hex");
@@ -214,21 +213,25 @@ try {
   for (const css of ["stage5-contract.css", "suzhou-contract.css", "suzhou-cockpit.css"]) {
     fs.copyFileSync(path.join(ROOT, "renderer-extension", css), path.join(staging, "assets", css));
   }
-  // 6.1.2: bundled local fonts (CSP default-src 'self'; @font-face in
-  // suzhou-cockpit.css references ./fonts/... relative to assets/).
-  const FONT_FILES = [
-    "MaShanZheng.woff2",
-    "NotoSerifSC-400.woff2",
-    "NotoSerifSC-600.woff2",
-    "NotoSerifSC-900.woff2",
-    "JetBrainsMono.woff2"
-  ];
-  fs.mkdirSync(path.join(staging, "assets", "fonts"), { recursive: true });
-  for (const font of FONT_FILES) {
-    const src = path.join(ROOT, "renderer-extension", "fonts", font);
-    if (!fs.existsSync(src)) fail(`missing bundled font renderer-extension/fonts/${font}`);
-    fs.copyFileSync(src, path.join(staging, "assets", "fonts", font));
+  // Ship Fontsource's offline unicode subsets and licenses. The original
+  // hand-built font binaries aren't included in a public checkout.
+  const fontDir = path.join(staging, "assets", "fonts");
+  fs.mkdirSync(fontDir, { recursive: true });
+  const sheets = [];
+  for (const pkg of ["@fontsource/ma-shan-zheng", "@fontsource-variable/noto-serif-sc", "@fontsource-variable/jetbrains-mono"]) {
+    const srcDir = path.dirname(require.resolve(pkg + "/index.css"));
+    fs.copyFileSync(path.join(srcDir, "LICENSE"), path.join(fontDir, path.basename(pkg) + "-LICENSE.txt"));
+    const sheet = fs.readFileSync(path.join(srcDir, "index.css"), "utf8")
+      .replace(/ Variable'/g, "'")
+      .replace(/, url\(\.\/files\/[\w-]+\.woff\) format\('woff'\)/g, "")
+      .replace(/url\(\.\/files\/([\w-]+\.woff2)\)/g, (_, name) => {
+        fs.copyFileSync(path.join(srcDir, "files", name), path.join(fontDir, name));
+        return "url(./fonts/" + name + ")";
+      });
+    if (!sheet.includes("url(./fonts/") || sheet.includes("url(./files/")) throw new Error("Unexpected font CSS: " + pkg);
+    sheets.push(sheet);
   }
+  fs.writeFileSync(path.join(staging, "assets", "fonts.css"), sheets.join("\n"));
   let html = fs.readFileSync(path.join(staging, "index.html"), "utf8");
   if (!html.includes("./assets/index-CugCbnOX.js")) fail("index.html bundle reference not found");
   html = html.replace("./assets/index-CugCbnOX.js", "./assets/index-v55.js");
@@ -237,6 +240,7 @@ try {
   html = html.replace(
     cssLink,
     cssLink +
+      '\n    <link rel="stylesheet" crossorigin href="./assets/fonts.css">' +
       '\n    <link rel="stylesheet" crossorigin href="./assets/stage5-contract.css">' +
       '\n    <link rel="stylesheet" crossorigin href="./assets/suzhou-contract.css">' +
       '\n    <link rel="stylesheet" crossorigin href="./assets/suzhou-cockpit.css">'
@@ -246,7 +250,7 @@ try {
     "assets/index-v55.js", "assets/extension-v55.js",
     "assets/stage5-contract.css", "assets/suzhou-contract.css", "assets/suzhou-cockpit.css",
     "assets/index-B-I931l_.css", "assets/rolldown-runtime-C78Zp_UF.js",
-    ...FONT_FILES.map((font) => `assets/fonts/${font}`)
+    "assets/fonts.css"
   ]) {
     if (!fs.existsSync(path.join(staging, rel))) fail(`resource closure missing ${rel}`);
   }

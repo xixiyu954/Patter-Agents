@@ -84,9 +84,10 @@ var AutoUpdateService = class {
 			bytesPerSecond: 0,
 			feedUrl: savedUrl,
 			channel: savedChannel,
-			autoCheckOnStart: autoCheck,
+			isPreview: Boolean(options.isPreview),
+			autoCheckOnStart: !options.isPreview && autoCheck,
 			isPackaged: options.isPackaged,
-			message: savedUrl ? `当前版本 v${options.currentVersion}，更新源已就绪` : `当前版本 v${options.currentVersion}（填入你的更新源域名即可开启全自动推送升级）`,
+			message: options.isPreview ? "独立预览版 · 数据单独保存，应用内升级已停用" : savedUrl ? `当前版本 v${options.currentVersion}，更新源已就绪` : `当前版本 v${options.currentVersion}（填入你的更新源域名即可开启全自动推送升级）`,
 			checkedAt: null
 		};
 	}
@@ -172,6 +173,7 @@ var AutoUpdateService = class {
 		}, 6e3);
 	}
 	setConfig(patch) {
+		if (this.state.isPreview) return this.state;
 		if (patch.feedUrl !== void 0) {
 			const check = validateUpdateFeedUrl(patch.feedUrl);
 			if (!check.ok) throw new Error(check.reason ?? "更新源地址非法");
@@ -188,6 +190,7 @@ var AutoUpdateService = class {
 		});
 	}
 	async checkForUpdates() {
+		if (this.state.isPreview) return this.state;
 		const feedUrl = this.state.feedUrl.trim();
 		if (!feedUrl) return this.emit({
 			phase: "idle",

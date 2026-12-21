@@ -96,7 +96,7 @@ try {
   const publish = [];
   const manifest = { generatedAt: new Date().toISOString(), modules: [] };
   for (const file of emitted) {
-    const rel = path.relative(tmp, file);
+    const rel = path.relative(tmp, file).split(path.sep).join('/');
     const dest = path.join(DEST, rel);
     const relFromOut = path.relative(OUT_ROOT, dest);
     if (relFromOut.startsWith("..") || path.isAbsolute(relFromOut)) {

@@ -863,8 +863,9 @@ async function runInner() {
     fs.mkdirSync(path.join(homeR, '.codex'), { recursive: true });
     fs.writeFileSync(path.join(homeR, '.codex', 'config.toml'), '# mine\nmodel = "old"\n');
     fs.writeFileSync(path.join(homeR, '.codex', 'auth.json'), JSON.stringify({ OPENAI_API_KEY: 'old-key' }));
-    const prevHome = process.env.HOME;
-    process.env.HOME = homeR;
+    // Windows os.homedir() ignores HOME. Never use the real profile in this fixture.
+    const prevHome = os.homedir;
+    os.homedir = () => homeR;
     try {
       const approvalsC = new ApprovalService({ v2: {} }, stubArtifacts, () => {});
       const timelineC = new crossTool.ConfigSnapshotTimeline(path.join(tmp, 'codex-config-sync'));
@@ -883,7 +884,7 @@ async function runInner() {
       try { adapterC.applyCodexConfigLocked({ target: 'gateway', model: 'x' }); } catch { bypassRefused = true; }
       check('R-G04 direct locked writer bypass refused when sync on', bypassRefused);
     } finally {
-      process.env.HOME = prevHome;
+      os.homedir = prevHome;
     }
   }
 

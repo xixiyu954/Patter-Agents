@@ -2440,15 +2440,18 @@ export function createStage67Extension(host: HostBindings67): {
       let gwRunning = false;
       let gwPort = 8787;
       let appVersion = "6.2.0";
+      let preview = false;
+      let cachedFooter: Element | null = null;
       const bridge = (window as unknown as {
         patter?: {
           gateway?: { status?: () => Promise<{ running?: boolean; port?: number }> };
-          updater?: { getState?: () => Promise<{ currentVersion?: string }> };
+          updater?: { getState?: () => Promise<{ currentVersion?: string; isPreview?: boolean }> };
         };
       }).patter;
 
       const patchFooter = () => {
-        const footer = document.querySelector(".sb-footer-row");
+        if (!cachedFooter?.isConnected) cachedFooter = document.querySelector(".sb-footer-row");
+        const footer = cachedFooter;
         if (!footer) return;
         const spans = Array.from(footer.children).filter(
           (el): el is HTMLElement => el instanceof HTMLElement && el.tagName === "SPAN"
@@ -2480,7 +2483,7 @@ export function createStage67Extension(host: HostBindings67): {
         }
         const versionSpan = spans[1];
         if (versionSpan) {
-          const wantVer = `v${appVersion}`;
+          const wantVer = (preview ? "预览 " : "") + "v" + appVersion;
           const tNode = Array.from(versionSpan.childNodes).find((n): n is Text => n.nodeType === 3);
           if (tNode) {
             if (tNode.nodeValue !== wantVer) tNode.nodeValue = wantVer;
@@ -2501,6 +2504,7 @@ export function createStage67Extension(host: HostBindings67): {
         try {
           const upd = await bridge?.updater?.getState?.();
           if (alive && upd && typeof upd.currentVersion === "string" && upd.currentVersion.trim()) {
+            preview = Boolean(upd.isPreview);
             appVersion = upd.currentVersion.trim().replace(/^v/i, "");
           }
         } catch { /* ignore */ }
@@ -2513,7 +2517,11 @@ export function createStage67Extension(host: HostBindings67): {
         if (!document.hidden) void syncMeta();
       }, 4500);
       const observer = typeof MutationObserver !== "undefined"
-        ? new MutationObserver(() => { if (alive) patchFooter(); })
+        ? new MutationObserver(records => {
+            if (!alive) return;
+            // Streaming text elsewhere should not trigger footer work.
+            if (!cachedFooter?.isConnected || records.some(r => cachedFooter?.contains(r.target))) patchFooter();
+          })
         : null;
       if (observer && document.body) {
         observer.observe(document.body, { childList: true, subtree: true, characterData: true });

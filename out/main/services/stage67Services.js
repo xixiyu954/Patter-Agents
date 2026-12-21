@@ -23,7 +23,7 @@ const node_path = require("node:path");
 const node_crypto = require("node:crypto");
 const { DesignMdRegistry} = require("../../stage12/main/ecosystem/designMdRegistry.js");
 const { EngineeringHarnessService} = require("../../stage12/main/ecosystem/engineeringHarnessService.js");
-const { AgentFleetOrchestrator} = require("../../stage12/main/ecosystem/agentFleetOrchestrator.js");
+const { AgentFleetOrchestrator, validateLaunch, withFleetHandoff } = require("../../stage12/main/ecosystem/agentFleetOrchestrator.js");
 const {
 EditorialDiagramService,
 SUPPORTED_DIAGRAM_CATEGORIES,
@@ -79,6 +79,8 @@ class Stage67Services {
 #diagram = new EditorialDiagramService();
 #harness;
 #fleet;
+// Only the current process retains the original instructions for retry.
+#fleetPlans = new Map();
 #fleetHandles = new Map(); // `${fleetId}/${workerId}` -> stage3 worktree handle (never sent to renderer)
 #fleetBundles = new Map(); // `${fleetId}/${workerId}` -> collected review bundle
 #diagramCache = new Map(); // diagramId -> {output, request}
@@ -244,6 +246,7 @@ return this.status();
 
 async dispose() {
 this.#disposed = true;
+this.#fleetPlans.clear();
 try { this.#toolRegistry.setStage67Gate(null);} catch {}
 try { this.#toolRegistry.setToolExecutedHook(null);} catch {}
 try { this.#toolRegistry.setStage67Deps(null);} catch {}
@@ -356,7 +359,7 @@ activePresetId: this.#db.getSetting(SETTINGS.designPresetId, "") || null
 },
 harness: this.#harness.getSession(),
 fleet: {
-sessions: this.#fleet.listSessions(),
+sessions: this.#fleetSnapshots(),
 modelWired: this.#stage4.status().modelWired === true,
 terminalWired: false
 },
@@ -621,7 +624,7 @@ this.#pendingHandles.delete(worker.workerId);
 }
 #persistFleetSessions() {
 try {
-const sessions = this.#fleet.listSessions().slice(0, 20).map((s) => ({
+const sessions = this.#fleet.listSessions().slice(-20).map((s) => ({
 ...s,
 workers: s.workers.map((w) => ({
 ...w,
@@ -632,9 +635,38 @@ logs: Array.isArray(w.logs) ? w.logs.slice(-100) : []
 this.#writeJsonSetting(SETTINGS.fleetSessions, sessions);
 } catch {}
 }
+#fleetSnapshots() {
+return this.#fleet.listSessions().map(session => ({
+...session,
+canRetry: session.status === "failed" && this.#fleetPlans.has(session.fleetId)
+  && session.workers.some(w => w.reviewStatus !== "discarded" && ["failed", "aborted"].includes(w.status))
+}));
+}
+
+#retryPlan(fleetId) {
+const original = this.#fleetPlans.get(fleetId);
+const prior = this.#fleet.listSessions().find(session => session.fleetId === fleetId);
+if (!original || prior?.status !== "failed") fail("FLEET_RETRY_UNAVAILABLE", "仅本次打开应用后已停止的失败任务可以重试");
+const failed = new Set(prior.workers.filter(w => w.reviewStatus !== "discarded" && ["failed", "aborted"].includes(w.status)).map(w => w.taskId));
+if (!failed.size) fail("FLEET_RETRY_UNAVAILABLE", "没有需要重试的任务");
+const tasks = original.tasks.filter(t => failed.has(t.id)).map(task => {
+const deps = task.dependsOn || [];
+const successful = deps.filter(id => !failed.has(id)).map(id => prior.workers.find(w => w.taskId === id));
+if (successful.some(w => !w || !["awaiting_review", "completed"].includes(w.status) || ["discarded","acp_blocked"].includes(w.reviewStatus))) {
+fail("FLEET_RETRY_BLOCKED", "请先处理被阻止或已丢弃的前置任务");
+}
+// New worktrees and branches. Keep the previous session and its diffs intact.
+const next = { ...task, dependsOn: deps.filter(id => failed.has(id)) };
+delete next.branchName;
+if (original.shareResults) next.prompt = withFleetHandoff(task.prompt, successful);
+return next;
+});
+return { ...original, tasks, retryOf: fleetId };
+}
+
 fleetList() {
 return {
-sessions: this.#fleet.listSessions(),
+sessions: this.#fleetSnapshots(),
 modelWired: this.#stage4.status().modelWired === true,
 terminalWired: false,
 capability: this.capability("fleet")
@@ -642,22 +674,20 @@ capability: this.capability("fleet")
 }
 async fleetLaunch(input) {
 this.#assertCapability("fleet", "FLEET_CAPABILITY_DISABLED");
-const goal = bounded(input?.goal, 4000).trim();
-const repoRoot = typeof input?.repoRoot === "string"? input.repoRoot: "";
-const tasks = Array.isArray(input?.tasks)? input.tasks: [];
-const dispatchMode = input?.dispatchMode === "race"? "race": "split";
-if (!goal ||!repoRoot || tasks.length === 0) {
-fail("FLEET_VALIDATION", "goal、repoRoot 与至少一个任务必填");
-}
+const request = input?.retryOf
+? this.#retryPlan(String(input.retryOf))
+: { goal: input?.goal, repoRoot: input?.repoRoot, tasks: input?.tasks, dispatchMode: input?.dispatchMode, shareResults: input?.shareResults };
+const launch = validateLaunch(request);
+const { goal, repoRoot, tasks, dispatchMode, shareResults, retryOf } = launch;
 // One launch approval binding the exact plan; each worktree
 // creation and each worker tool call still approve separately
 // inside stage3 / ToolRegistry (no blanket authorization).
 const plan = {
 goalHash: sha256(goal),
 repoRoot,
-dispatchMode,
+dispatchMode, shareResults, retryOf: retryOf || null,
 tasks: tasks.map((t) => ({
-id: String(t.id?? ""), title: bounded(t.title, 200),
+id: t.id, title: t.title, promptHash: sha256(t.prompt),
 engine: String(t.engine?? "native"),
 modelId: typeof t.modelId === "string" && t.modelId.trim()? bounded(t.modelId.trim(), 128): null,
 branchName: t.branchName?? null,
@@ -672,27 +702,27 @@ toolName: "fleet.launch",
 conversationId: "stage67-fleet",
 insideWorkspace: true,
 params: plan,
-bindings: { repoRoot, goalHash: plan.goalHash},
+bindings: { repoRoot, goalHash: plan.goalHash, planHash: sha256(JSON.stringify(plan)) },
 display: {
-requesterLabel: `启动 ${modeLabel} · ${tasks.length} 个 Worker`,
-riskNotice: "每个 Worker 在独立 Git Worktree 中隔离执行，所有工具调用逐次统一审批；合并需独立审阅确认与合并批准。本卡不授予任何工具权限。",
-previewSnippet: bounded(`${goal}\n${plan.tasks.map((t) => `- ${t.id} ${t.title} (${t.engine}${t.modelId ? ` · ${t.modelId}` : ""})`).join("\n")}`, 1400),
+requesterLabel: `${retryOf ? "重新运行未成功的任务" : "启动"} ${modeLabel} · ${tasks.length} 个 Worker`,
+riskNotice: (shareResults ? "将向指定下游模型或 CLI 发送直接前置任务的摘要及变更文件名，不传递代码差异。" : "不传递前置任务摘要。") +
+" 每个任务使用独立工作树。内置工具与合并另行审批。本机 CLI 使用自身的权限设置。",
+previewSnippet: bounded(goal.slice(0, 320) + "\n" + plan.tasks.map(t => "- " + t.id + " " + t.title.slice(0, 40) + " (" + t.engine + (t.modelId ? " · " + t.modelId : "") + ")" + (t.dependsOn.length ? " ← " + t.dependsOn.join(", ") : "")).join("\n"), 1400),
 targetDisplay: repoRoot,
 undoable: false
 }
 },
 async () => {
-// Fire-and-forget orchestration; surface synchronous/immediate validation failures.
-let immediateErr = null;
-const launchPromise = this.#fleet.launchFleet({ goal, repoRoot, tasks, dispatchMode});
-launchPromise.catch((err) => { immediateErr = err; });
-// Give the orchestrator a tick to validate & register the session.
-await new Promise((resolve) => setTimeout(resolve, 10));
-if (immediateErr) throw immediateErr;
-const sessions = this.#fleet.listSessions();
-const session = sessions[sessions.length - 1]?? null;
+if (retryOf && JSON.stringify(validateLaunch(this.#retryPlan(retryOf))) !== JSON.stringify(launch)) {
+fail("FLEET_RETRY_CHANGED", "审批期间原任务已变化，请刷新后重试");
+}
+// Register synchronously. Parallel launches cannot pick another fleet's ID.
+const { session, completion } = this.#fleet.startFleet(launch);
+this.#fleetPlans.set(session.fleetId, launch);
+if (this.#fleetPlans.size > 20) this.#fleetPlans.delete(this.#fleetPlans.keys().next().value);
+completion.catch(() => this.#emitState());
 this.#emitState();
-return { accepted: true, fleetId: session?.fleetId?? null, session};
+return { accepted: true, fleetId: session.fleetId, session };
 }
 );
 }

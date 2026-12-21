@@ -67,6 +67,7 @@ var PatterDatabase = class {
 			this.stage12.migrationStatus = "ledger-error";
 			this.stage12.error = stage12Ledger.error;
 		}
+		if (opts.fleetPreview && !existedBefore) workstationFlag = true;
 		if (stage4Ledger.error) {
 			workstationFlag = false;
 			this.stage4.migrationStatus = "ledger-error";
@@ -132,6 +133,11 @@ var PatterDatabase = class {
 		}
 		this.initSchema();
 		this.seedDefaultsIfEmpty();
+		if (opts.fleetPreview && !existedBefore) {
+			for (const name of ["workstationDb", "worktreeIsolation", "nativeAgentRuntime", "unifiedApproval", "agentFleet", "suzhouUi", "protocolCompat", "streamCoalescing", "engineeringTools"]) {
+				this.setSetting("feature." + name, "true");
+			}
+		}
 		this.migrationResult = runPatter2Migrations(this.db, this.dataDir, this.dbPath);
 		if (hardening) this.runStage12Migration(backupPath, stage12Ledger);
 		else if (stage12AppliedBefore && this.stage12.migrationStatus !== "skipped-pragma-failed") {
@@ -691,12 +697,12 @@ var PatterDatabase = class {
 				authorWorker: "antigravity",
 				model: "多模型合奏",
 				siteName: "Patter 编排引擎",
-				content: "已完成 **三角色合奏分析**（点击上方步骤条可切换查看每个 Agent 的独立结论）：\n• **本地网关已实时运行在 `127.0.0.1:8787`**：Codex 可直接连它实现自动切站省钱，反重力也可通过 MCP 直接查询余额与比价。\n• **试试下方三种模式**：切到 **「团队合奏」** 体验自动拆任务→编码→审查，或切到 **「双通道擂台 PK」** 把同一句话同时发给两个中转站看谁快又不降智！",
+				content: "**三角色合奏示例**\n以下是内置演示，未调用模型、未产生费用。价格仅作示例，网关状态请在设置中查看。\n打开灵枢舰队，选择本地 Git 仓库和分工模板，即可编排多智能体任务。",
 				ensemble: {
 					teamName: "反重力 × Codex 主力开发组",
 					goal: "制定多中转站最优省钱分工方案",
 					status: "done",
-					totalCostCny: .0142,
+					totalCostCny: 0,
 					steps: [
 						{
 							stepId: "s1",
@@ -706,7 +712,7 @@ var PatterDatabase = class {
 							siteName: "本机反重力",
 							model: "gemini-4-neon",
 							status: "done",
-							mode: "live",
+							mode: "simulated",
 							output: "已拆解为 4 个分工位：编码走不降智 GPT，测试走 0.03x 福利 GPT，调研走 0.2x 国产，架构与代码审查走异源反重力（0 额度消耗）。",
 							ttftMs: 420,
 							durationMs: 1120,
@@ -720,11 +726,11 @@ var PatterDatabase = class {
 							siteName: "DigitalCats 电子猫",
 							model: "gpt-6.2-astra",
 							status: "done",
-							mode: "live",
+							mode: "simulated",
 							output: "按当前实付价核算：Codex 主力建议接入 Patter 本地网关 `127.0.0.1:8787/v1`，优先路由至 DigitalCats「GPT 不降智 0.14x」（¥0.14/官方$），限流时自动切 Auto-Code「限时福利 2.8x」（¥0.187/官方$）。",
 							ttftMs: 510,
 							durationMs: 1460,
-							costCny: .0118
+							costCny: 0
 						},
 						{
 							stepId: "s3",
@@ -734,17 +740,17 @@ var PatterDatabase = class {
 							siteName: "本机反重力",
 							model: "claude-sonnet-5-5",
 							status: "done",
-							mode: "live",
+							mode: "simulated",
 							output: "复核通过。额外提醒：DigitalCats 面板开启了输入风险审计，若处理敏感私有密钥代码，路由应优先走 Auto-Code 或本机反重力。",
 							ttftMs: 390,
 							durationMs: 980,
-							costCny: .0024
+							costCny: 0
 						}
 					]
 				},
 				ttftMs: 420,
 				durationMs: 3560,
-				costCny: .0142
+				costCny: 0
 			});
 		}
 	}

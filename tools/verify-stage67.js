@@ -738,3 +738,115 @@ test("ORCA-61 fleet logs, modelId race passthrough, skillInstructions array, acp
   assert.equal(parsed[0].hunks[0].lines[2].newLine, 2);
   assert.equal(parsed[0].hunks[0].lines[3].newLine, 3);
 });
+
+function workerSpec(id, dependsOn = []) {
+  return { id, title: id, prompt: "do-" + id, engine: "native", dependsOn };
+}
+
+test("Fleet fan-in awaits both parents and passes only direct, opt-in summaries", async () => {
+  for (const shareResults of [true, false]) {
+    const bridges = fakeFleetBridges();
+    const seen = new Map();
+    const both = Promise.withResolvers();
+    bridges.executorBridge.executeWorkerTask = async ({ taskId, prompt }) => {
+      seen.set(taskId, prompt);
+      if (taskId === "one") await both.promise;
+      if (taskId === "two") both.resolve();
+      return { ok: true, summary: "summary-" + taskId + " Bearer " + "x".repeat(24) };
+    };
+    const fleet = new AgentFleetOrchestrator({ ...bridges, maxConcurrentWorkers: 3 });
+    const session = await fleet.launchFleet({
+      goal: "goal", repoRoot: tmpDir(), shareResults,
+      tasks: [workerSpec("one"), workerSpec("two"), workerSpec("other"), workerSpec("join", ["one","two"])]
+    });
+    assert.equal(session.status, "reviewing");
+    const msg = seen.get("join");
+    if (!shareResults) assert.equal(msg, "do-join");
+    else {
+      assert.match(msg, /summary-one/);
+      assert.match(msg, /summary-two/);
+      assert.match(msg, /src\/a.ts/);
+      assert.doesNotMatch(msg, /summary-other|\+change|xxxxxxxxxxxxx/);
+    }
+  }
+});
+
+test("Fleet rejects cycles before approval, retries failures with upstream context and a fresh branch", async () => {
+  const deps = facadeDeps(["agentFleet", "unifiedApproval", "worktreeIsolation", "nativeAgentRuntime", "workstationDb"], { modelWired: true });
+  const goals = [];
+  let shouldFail = true;
+  deps.stage4.runGoalWithSignal = async ({ goal }) => {
+    goals.push(goal);
+    if (goal.startsWith("do-build") && shouldFail) return { state: "FAILED", error: "no build" };
+    return { state: "DELIVERED", finalText: goal.startsWith("do-plan") ? "plan-result" : "ok" };
+  };
+  const services = new Stage67Services(deps);
+  const plan = { repoRoot: tmpDir(), goal: "goal", shareResults: true };
+  await assert.rejects(services.fleetLaunch({ ...plan, tasks: [workerSpec("x",["y"]),workerSpec("y",["x"])] }));
+  assert.equal(deps.approvals.length, 0);
+  const settle = async id => {
+    for (let i = 0; i < 150; i++) {
+      const s = services.fleetList().sessions.find(item => item.fleetId === id);
+      if (s && !["planning","running"].includes(s.status)) return s;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.fail("fleet did not settle");
+  };
+  const first = await services.fleetLaunch({ ...plan, tasks: [
+    workerSpec("plan"), { ...workerSpec("build", ["plan"]), branchName: "original-build" }, workerSpec("review", ["plan","build"])
+  ] });
+  const failed = await settle(first.fleetId);
+  assert.equal(failed.canRetry, true);
+  assert.equal(goals.length, 2);
+  shouldFail = false;
+  const next = await services.fleetLaunch({ retryOf: failed.fleetId });
+  const retried = await settle(next.fleetId);
+  assert.equal(retried.retryOf, failed.fleetId);
+  assert.notEqual(retried.fleetId, failed.fleetId);
+  assert.equal(retried.status, "reviewing");
+  assert.deepEqual(retried.workers.map(w => w.taskId), ["build", "review"]);
+  assert.notEqual(retried.workers[0].branchName, "original-build");
+  assert.equal(goals.length, 4);
+  assert.match(goals[2], /plan-result/);
+  assert.match(goals[3], /plan-result/);
+  assert.match(goals[3], /【build】/);
+  assert.equal(deps.approvals.length, 2);
+  assert.equal(deps.approvals[1].params.shareResults, true);
+  await assert.rejects(services.fleetLaunch({ retryOf: retried.fleetId }), /RETRY_UNAVAILABLE/);
+});
+
+
+test("Real Git worktrees isolate parallel edits and downstream receives filenames, not patches", { timeout: 45000 }, async t => {
+  const { execFileSync } = require("node:child_process");
+  const { WorktreeIsolationService } = stage12("main/services/worktreeIsolationService.js");
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "patter-git-fleet-")));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }));
+  const repoRoot = path.join(base, "project");
+  fs.mkdirSync(repoRoot);
+  const git = (...args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8", windowsHide: true });
+  git("init", "-q", "-b", "main");
+  git("-c", "user.name=Fixture", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false", "commit", "-qm", "init", "--allow-empty");
+  const worktreeBridge = new WorktreeIsolationService({ baseDir: path.join(base, "trees") });
+  const fleet = new AgentFleetOrchestrator({ worktreeBridge, executorBridge: {
+    executeWorkerTask: async ({ taskId, worktreePath, prompt }) => {
+      assert.equal(fs.existsSync(path.join(worktreePath, "共同.txt")), false);
+      if (taskId === "report") {
+        assert.match(prompt, /共同.txt/);
+        assert.doesNotMatch(prompt, /private-content/);
+      } else {
+        fs.writeFileSync(path.join(worktreePath, "共同.txt"), "private-content-" + taskId);
+      }
+      return { ok: true, summary: "finished " + taskId };
+    }
+  } });
+  const result = await fleet.launchFleet({ goal: "integration", repoRoot, shareResults: true,
+    tasks: [workerSpec("first"), workerSpec("second"), workerSpec("report", ["first","second"])] });
+  assert.equal(result.status, "reviewing", result.workers.map(w => w.summary).join("\n"));
+  for (const w of result.workers.slice(0, 2)) {
+    assert.deepEqual(w.changedFiles, ["共同.txt"], w.summary);
+    assert.ok(w.diffText.includes("private-content-" + w.taskId));
+  }
+  assert.equal(git("status", "--porcelain"), "");
+  assert.equal(git("branch", "--show-current").trim(), "main");
+  assert.equal(fs.existsSync(path.join(repoRoot, "共同.txt")), false);
+});

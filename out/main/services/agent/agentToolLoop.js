@@ -6,7 +6,8 @@ const { formatNanoCny, parseNanoCny } = require("../../../shared/money.js");
 const { startRunSchema } = require("../../../shared/schemas/runSchemas.js");
 const { buildUpstreamReasoningPayload, clampPolicyToProfile, estimateTextTokens, resolveModelCapabilityProfile, trimHistoryToContextBudget } = require("../../../shared/modelCapabilities.js");
 const { consumeChatCompletionResponse } = require("./sseStreamDecoder.js");
-const { normalizeResponsesUrl, buildResponsesPayload, consumeResponsesStream } = require("../responsesProtocol.js");
+const { negotiateResponses, relayError } = require("../relayResponse.js");
+const { normalizeChatUrl, normalizeResponsesUrl, buildResponsesPayload, consumeResponsesStream } = require("../responsesProtocol.js");
 const { DEFAULT_TOOL_LIMITS } = require("./toolPolicy.js");
 // Stage 1+2 (PR-4): protocol compat (sanitize/heal/tool-name codec), flagged.
 const protocolCompat = require("../../../stage12/main/services/protocolCompatMatrix.js");
@@ -616,20 +617,14 @@ var PatterAgentToolLoop = class {
 			const isDocSummary = activeSkillNames.has("patter-document-summary") || /(提炼|总结|摘要|归纳).*(文档|纪要|资料|内容)/i.test(input.prompt);
 			let finalNarrative = "";
 			let usedRealModel = false;
+			let fallbackNote = "";
+			const allowLocalFallback = Boolean((isFolderReview || isProjectOverview) && input.workspacePath || isDocSummary || activeExpert?.id === "builtin.cost-advisor" && this.tools.get("pricing.compare"));
 			if (routeDecision.selected && !routeDecision.fallbackToLocal && input.mode === "execute") {
 				const cand = routeDecision.selected;
 				const plainKey = cand.accountId ? this.db.v5.getAccountSecretPlain(cand.accountId) : this.db.getApiKeyPlain(cand.keyId)?.plainKey;
 				if (plainKey) {
-					const estNano = parseNanoCny(cand.estimatedNanoCny) ?? 0n;
-					if (!this.budget.reserve(run.id, estNano).ok) {
-						this.transitionRun(run.id, "waiting_budget", {
-							errorCode: "BUDGET_EXCEEDED",
-							errorMessage: "原子预算预留失败：剩余任务预算不足以发起本轮模型调用"
-						});
-						syncBoardTask("failed", "剩余任务预算不足以发起本轮模型调用");
-						return this.getRunDetail(run.id);
-					}
 					const modelResult = await this.runOnlineToolCallingTurns({
+						allowLocalFallback,
 						runId: run.id,
 						conversationId: input.conversationId,
 						streamingMsgId,
@@ -649,15 +644,24 @@ var PatterAgentToolLoop = class {
 					modelTurnsUsed = modelResult.turnsUsed;
 					finalTtftMs = modelResult.ttftMs;
 					this.db.v2.updateRun(run.id, { modelTurns: modelTurnsUsed });
+					if (modelResult.waitingBudget) {
+						const errorMessage = "剩余任务预算不足以发起下一轮模型调用，已暂停。";
+						this.transitionRun(run.id, "waiting_budget", { errorCode: "BUDGET_EXCEEDED", errorMessage });
+						syncBoardTask("failed", errorMessage);
+						this.db.addMessage({ conversationId: input.conversationId, sender: "assistant", authorName: "Patter 预算守卫", content: errorMessage });
+						this.emitStream?.({ conversationId: input.conversationId, messageId: streamingMsgId, kind: "aborted" });
+						return this.getRunDetail(run.id);
+					}
 					if (cand.accountId) {
 						if (modelResult.ok) this.db.v5.updateAccount(cand.accountId, { healthState: "ready" });
 						else if (!controller.signal.aborted) this.db.v5.markAccountCooldown(cand.accountId, this.db.v5.getQuotaPoolSettings().cooldownSeconds, "在线工具回路调用失败，已回退至受控本地工作流");
 					}
+					if (!modelResult.ok) fallbackNote = "在线模型调用失败（" + modelResult.error + "），以下为本地工作流结果。\n\n";
 					if (modelResult.ok && modelResult.finalText) {
 						usedRealModel = true;
 						finalNarrative = modelResult.finalText;
 					}
-				}
+				} else if (!allowLocalFallback) throw new Error("当前通道密钥不可用，请重新选择中转站或检查密钥");
 			}
 			if (!usedRealModel || isFolderReview && createdArtifacts.length === 0) {
 				if (isFolderReview && input.workspacePath) finalNarrative = await this.runLocalFolderReviewWorkflow({
@@ -681,13 +685,6 @@ var PatterAgentToolLoop = class {
 					attachedFiles: input.attachedFiles,
 					executeTool: executeControlledTool
 				});
-				else if (input.workspacePath && input.mode === "execute") finalNarrative = await this.runLocalFolderReviewWorkflow({
-					runId: run.id,
-					conversationId: input.conversationId,
-					workspacePath: input.workspacePath,
-					usedRealModel,
-					executeTool: executeControlledTool
-				});
 				else if (!usedRealModel && activeExpert?.id === "builtin.cost-advisor" && this.tools.get("pricing.compare")) {
 					const kwMatch = input.prompt.match(/(gpt|claude|gemini|deepseek|kimi|qwen|glm|grok|auto-code|digitalcats)/i);
 					const modelQuery = kwMatch ? kwMatch[1].toLowerCase() : void 0;
@@ -708,41 +705,7 @@ var PatterAgentToolLoop = class {
 					}
 					finalNarrative = lines.join("\n");
 				} else if (!usedRealModel) {
-					const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-					this.db.v2.insertRoutingAttempt({
-						runId: run.id,
-						purpose: "agent",
-						attemptNo: 1,
-						siteId: null,
-						groupId: null,
-						modelId: "local-workflow",
-						groupMultiplier: 0,
-						estimatedInputTokens: 0,
-						estimatedOutputTokens: 0,
-						estimatedNanoCny: "0",
-						reservedNanoCny: "0",
-						settledNanoCny: "0",
-						inputTokens: 0,
-						outputTokens: 0,
-						pricingSnapshot: {
-							siteId: null,
-							siteName: "本地受控工作流",
-							groupId: null,
-							groupName: "离线执行",
-							modelId: "local-workflow",
-							groupMultiplier: 0,
-							siteUnitPriceCnyPerUsd: 0,
-							officialInputUsdPer1M: 0,
-							officialOutputUsdPer1M: 0,
-							discountFactor: 1,
-							capturedAt: nowIso,
-							pricingKnown: true,
-							note: routeDecision.reason
-						},
-						status: "fallback",
-						fallbackReason: routeDecision.reason,
-						finishedAt: nowIso
-					});
+					if (input.mode === "execute") throw new Error(routeDecision.reason || "没有可用的模型通道或适用的本地工作流");
 					finalNarrative = [
 						`已按 **本地离线工作流** 受理你的请求（当前未配置可用的中转站 API 密钥，因此未发起付费模型调用）。`,
 						`• 若要整理本地文件夹或查看项目概览，请先点左上角 **「挂载工作区」** 选择一个目录，并挂载 \`/patter-folder-review\` 或 \`/patter-project-overview\` 技能；`,
@@ -754,6 +717,7 @@ var PatterAgentToolLoop = class {
 				syncBoardTask("cancelled", "用户主动停止");
 				return this.getRunDetail(run.id);
 			}
+			finalNarrative = fallbackNote + finalNarrative;
 			const finalRun = this.transitionRun(run.id, "completed");
 			try {
 				const settledCny = finalRun.settledNanoCny ? Number(finalRun.settledNanoCny) / 1e9 : 0;
@@ -816,7 +780,7 @@ var PatterAgentToolLoop = class {
 					} catch {}
 				} else {
 					this.transitionRun(run.id, "failed", {
-						errorCode: "RUN_FAILED",
+						errorCode: /^UPSTREAM_HTTP_\d{3}$/.test(err?.code) ? err.code : "RUN_FAILED",
 						errorMessage: msg
 					});
 					try {
@@ -987,22 +951,36 @@ var PatterAgentToolLoop = class {
 		let firstTtftMs = null;
 		for (let turn = 1; turn <= params.maxModelTurns; turn++) {
 			if (params.signal.aborted) throw new Error("RUN_CANCELLED");
+			// Each settled turn releases its reservation. Check again before
+			// sending tool results to the model, including turns after the first.
+			const estimate = parseNanoCny(params.cand.estimatedNanoCny) ?? 0n;
+			if (!this.budget.reserve(params.runId, estimate).ok) {
+				return { ok: false, waitingBudget: true, turnsUsed, ttftMs: firstTtftMs };
+			}
 			turnsUsed = turn;
-			const attempt = this.db.v2.insertRoutingAttempt({
-				runId: params.runId,
-				purpose: "agent",
-				attemptNo: turn,
-				siteId: params.cand.siteId,
-				groupId: params.cand.groupId,
-				modelId: params.cand.modelId,
-				groupMultiplier: params.cand.groupMultiplier,
-				estimatedInputTokens: 900,
-				estimatedOutputTokens: 800,
-				estimatedNanoCny: params.cand.estimatedNanoCny,
-				reservedNanoCny: turn === 1 ? params.cand.estimatedNanoCny : "0",
-				pricingSnapshot: params.cand.pricingSnapshot,
-				status: "running"
-			});
+			let attempt;
+			try {
+				attempt = this.db.v2.insertRoutingAttempt({
+					runId: params.runId,
+					purpose: "agent",
+					attemptNo: turn,
+					siteId: params.cand.siteId,
+					groupId: params.cand.groupId,
+					modelId: params.cand.modelId,
+					groupMultiplier: params.cand.groupMultiplier,
+					estimatedInputTokens: 900,
+					estimatedOutputTokens: 800,
+					estimatedNanoCny: params.cand.estimatedNanoCny,
+					reservedNanoCny: estimate.toString(),
+					pricingSnapshot: params.cand.pricingSnapshot,
+					status: "running"
+				});
+			} catch (err) {
+				this.budget.settleAndRelease(params.runId, estimate, null);
+				throw err;
+			}
+			let settlementStarted = false;
+			let readingResponse = false;
 			const startMs = Date.now();
 			let pendingDelta = "";
 			let flushTimer = null;
@@ -1045,10 +1023,8 @@ var PatterAgentToolLoop = class {
 						body: JSON.stringify(respBody),
 						signal: params.signal
 					});
-					if (respRes.status !== 404 && respRes.status !== 405 && respRes.status !== 501) {
-						res = respRes;
-						usedResponses = true;
-					}
+					res = await negotiateResponses(respRes);
+					usedResponses = Boolean(res);
 				}
 				if (!usedResponses) {
 					const reasoningPatch = params.reasoningEffort ? buildUpstreamReasoningPayload(modelCap, params.reasoningEffort, "openai-chat") : {};
@@ -1066,7 +1042,7 @@ var PatterAgentToolLoop = class {
 					if (toolCodec) {
 						requestBodyBase = protocolCompat.sanitizeChatPayload(requestBodyBase, protocolCompat.resolveModelCapabilities(params.cand.modelId, params.cand.siteId, Boolean(reasoningPatch.reasoning_effort)));
 					}
-					res = await this.fetchImpl(`${params.cand.openaiBase}/chat/completions`, {
+					res = await this.fetchImpl(normalizeChatUrl(params.cand.openaiBase), {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/json",
@@ -1086,12 +1062,12 @@ var PatterAgentToolLoop = class {
 								fallbackBody = healed.healed;
 							}
 						}
-						if (!fallbackBody && requestBodyBase.stream_options) {
+						if (!fallbackBody && requestBodyBase.stream_options && /stream_options/i.test(errText)) {
 							const { stream_options: _unused, ...withoutStreamOpts } = requestBodyBase;
 							fallbackBody = withoutStreamOpts;
 						}
 						if (fallbackBody) {
-							res = await this.fetchImpl(`${params.cand.openaiBase}/chat/completions`, {
+							res = await this.fetchImpl(normalizeChatUrl(params.cand.openaiBase), {
 								method: "POST",
 								headers: {
 									"Content-Type": "application/json",
@@ -1106,37 +1082,41 @@ var PatterAgentToolLoop = class {
 						}
 					}
 				}
-				if (!res.ok) throw new Error(`UPSTREAM_HTTP_${res.status}`);
-				const parsed = usedResponses
-					? await consumeResponsesStream(res, {
-						startMs,
-						signal: params.signal,
-						onTextDelta: (delta, ttft) => {
-							if (firstTtftMs === null) firstTtftMs = ttft;
-							pendingDelta += delta;
-							if (!flushTimer) flushTimer = setTimeout(() => {
-								flushTimer = null;
-								flushDelta(firstTtftMs ?? void 0);
-							}, 32);
-						}
-					})
-					: await consumeChatCompletionResponse(res, {
-						startMs,
-						signal: params.signal,
-						onTextDelta: (delta, ttft) => {
-							if (firstTtftMs === null) firstTtftMs = ttft;
-							pendingDelta += delta;
-							if (!flushTimer) flushTimer = setTimeout(() => {
-								flushTimer = null;
-								flushDelta(firstTtftMs ?? void 0);
-							}, 32);
-						}
-					});
+				if (!res.ok) {
+					const detail = await res.text().catch(() => "");
+					throw Object.assign(new Error(relayError(res.status, detail)), { code: "UPSTREAM_HTTP_" + res.status });
+				}
+				readingResponse = true;
+				const consume = usedResponses ? consumeResponsesStream : consumeChatCompletionResponse;
+				const parsed = await consume(res, {
+					startMs,
+					signal: params.signal,
+					onTextDelta: (delta, ttft) => {
+						if (firstTtftMs === null) firstTtftMs = ttft;
+						pendingDelta += delta;
+						if (!flushTimer) flushTimer = setTimeout(() => {
+							flushTimer = null;
+							flushDelta(firstTtftMs ?? void 0);
+						}, 32);
+					}
+				});
+				if (params.signal.aborted) throw new Error("RUN_CANCELLED");
+				if (parsed.status !== "completed") throw new Error("上游响应未完成，已停止后续工具调用");
+				if (!parsed.toolCalls.length && !parsed.content.trim()) throw new Error("模型未返回内容");
+				// Validate the entire batch before executing any call.
+				const args = parsed.toolCalls.map(tc => {
+					let value;
+					try { value = JSON.parse(tc.function.arguments || "{}"); }
+					catch { throw new Error("模型返回的工具参数不是有效 JSON"); }
+					if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("工具参数必须是对象");
+					return value;
+				});
 				if (flushTimer) {
 					clearTimeout(flushTimer);
 					flushTimer = null;
 				}
 				flushDelta(firstTtftMs ?? void 0);
+				settlementStarted = true;
 				const settled = this.settlement.settleAttempt({
 					attemptId: attempt.id,
 					runId: params.runId,
@@ -1170,13 +1150,9 @@ var PatterAgentToolLoop = class {
 					content: parsed.content || null,
 					tool_calls: toolCalls
 				});
-				for (const tc of toolCalls) {
-					let parsedArgs = {};
-					try {
-						parsedArgs = JSON.parse(tc.function.arguments || "{}");
-					} catch {
-						parsedArgs = {};
-					}
+				for (const [index, tc] of toolCalls.entries()) {
+					if (params.signal.aborted) throw new Error("RUN_CANCELLED");
+					const parsedArgs = args[index];
 					const internalToolName = toolCodec ? toolCodec.decode(tc.function.name) : tc.function.name;
 					const execRes = await params.executeTool(internalToolName, parsedArgs, `模型调用工具 ${internalToolName}`);
 					messages.push({
@@ -1197,36 +1173,34 @@ var PatterAgentToolLoop = class {
 				}
 				const msg = err instanceof Error ? err.message : String(err);
 				const isHardLimit = msg.includes("DUPLICATE_TOOL_LIMIT") || msg.includes("TOOL_CALL_LIMIT_REACHED") || msg === "RUN_CANCELLED" || params.signal.aborted;
-				if (isHardLimit) this.emitStream?.({
+				const mustStop = !params.allowLocalFallback || isHardLimit || readingResponse || turn > 1;
+				if (mustStop) this.emitStream?.({
 					conversationId: params.conversationId,
 					messageId: params.streamingMsgId,
 					kind: "aborted"
 				});
-				this.settlement.settleAttempt({
+				if (!settlementStarted) this.settlement.settleAttempt({
 					attemptId: attempt.id,
 					runId: params.runId,
 					inputTokens: null,
 					outputTokens: null,
 					pricingSnapshot: params.cand.pricingSnapshot,
-					status: isHardLimit ? "failed" : "fallback",
-					fallbackReason: isHardLimit ? msg.slice(0, 160) : `在线工具回路调用失败，回退至受控本地目录工作流 (${msg.slice(0, 100)})`,
-					errorCode: isHardLimit ? "TOOL_LOOP_LIMIT" : "ONLINE_TOOL_LOOP_FAILED"
+					status: mustStop ? "failed" : "fallback",
+					fallbackReason: mustStop ? msg.slice(0, 160) : `在线工具回路调用失败，回退至受控本地目录工作流 (${msg.slice(0, 100)})`,
+					errorCode: isHardLimit ? "TOOL_LOOP_LIMIT" : err?.code || "ONLINE_TOOL_LOOP_FAILED"
 				});
-				if (isHardLimit) throw err;
+				if (mustStop) throw err;
 				return {
 					ok: false,
+					error: msg,
 					turnsUsed,
 					finalText: "",
 					ttftMs: firstTtftMs
 				};
 			}
 		}
-		return {
-			ok: false,
-			turnsUsed,
-			finalText: "",
-			ttftMs: firstTtftMs
-		};
+		this.emitStream?.({ conversationId: params.conversationId, messageId: params.streamingMsgId, kind: "aborted" });
+		throw new Error("已达到模型调用轮数上限，任务未完成");
 	}
 	/**
 	* 真实本地文件夹整理工作流（完全基于真实 workspace.list / workspace.gitSummary / artifact.create）：

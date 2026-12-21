@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T10:46:14.911Z",
+  "generatedAt": "2026-12-21T03:30:43.087Z",
   "modules": [
     {
       "source": "src/main/bootstrap/stagedStartup.ts",
@@ -14,7 +14,7 @@
     {
       "source": "src/main/ecosystem/agentFleetOrchestrator.ts",
       "output": "out/stage12/main/ecosystem/agentFleetOrchestrator.js",
-      "sha256": "c0b86fbb22463e17b9e1147e4367c445e962d3fbf1420e88a79e9fcff4939178"
+      "sha256": "4017563e77f339de9d8e2de6379136a34d7b3432633502f40df72a3b0e58bcf8"
     },
     {
       "source": "src/main/ecosystem/agentVisualState.ts",
@@ -69,7 +69,7 @@
     {
       "source": "src/main/security/safeExecWindows.ts",
       "output": "out/stage12/main/security/safeExecWindows.js",
-      "sha256": "1b609e71bc827f911cf68e70585a7df8e96aee90542cfb9dff85f15a2e71c15c"
+      "sha256": "9a29f06371d24c6af85621898ed2661330586847e6ecd511d824668f288d26a5"
     },
     {
       "source": "src/main/security/vault.ts",
@@ -124,7 +124,7 @@
     {
       "source": "src/main/services/protocolCompatMatrix.ts",
       "output": "out/stage12/main/services/protocolCompatMatrix.js",
-      "sha256": "00b7f7fe08cc6a065e2fe523471700da0fd80b4f0dd39b97ffbbb20686a4b4e2"
+      "sha256": "032af9ecd9dba148771dbe1f7c7d0219425573b36af57c81de3550c2d3367a6a"
     },
     {
       "source": "src/main/services/resilientNetworkTransport.ts",

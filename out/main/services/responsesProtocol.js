@@ -3,6 +3,12 @@
 // incremental UTF-8 SSE streaming, bidirectional function_call/function_call_output
 // mapping, and strict completion verification (never treating abnormal EOF as success).
 "use strict";
+const { readEventStream } = require("./eventStream.js");
+
+function normalizeChatUrl(openaiBase) {
+	const base = String(openaiBase || "").trim().replace(/\/+$/, "");
+	return base.replace(/\/(responses|chat\/completions)$/i, "") + "/chat/completions";
+}
 
 function normalizeResponsesUrl(openaiBase) {
 	const trimmed = String(openaiBase || "").trim().replace(/\/+$/, "");
@@ -188,10 +194,17 @@ function extractOutputFromCompletedResponse(resp) {
 	return { text, toolCalls };
 }
 
-async function consumeResponsesStream(res, { startMs = Date.now(), signal, onTextDelta, onReasoningDelta } = {}) {
+async function consumeResponsesStream(res, { startMs = Date.now(), signal, onTextDelta, onReasoningDelta, idleMs } = {}) {
+	if (signal?.aborted) throw new Error("RUN_CANCELLED");
 	const ct = (res.headers.get("content-type") || "").toLowerCase();
 	if (ct.includes("application/json")) {
 		const json = await res.json();
+		if (signal?.aborted) throw new Error("RUN_CANCELLED");
+		if (json?.error || json?.status === "failed") throw new Error(json.error?.message || "上游响应失败");
+		if (Array.isArray(json?.choices) && !json.output && !json.output_text && (!json.status || json.status === "completed")) {
+			const result = require("./agent/sseStreamDecoder.js").parseNonStreamJson(json, { signal, startMs, onTextDelta });
+			return { ...result, usage: normalizeResponsesUsage(json.usage), terminalReceived: true, reasoningSummary: result.reasoningContent };
+		}
 		const { text, toolCalls } = extractOutputFromCompletedResponse(json);
 		const ttftMs = Date.now() - startMs;
 		if (text && typeof onTextDelta === "function") onTextDelta(text, ttftMs);
@@ -210,9 +223,6 @@ async function consumeResponsesStream(res, { startMs = Date.now(), signal, onTex
 	if (!res.body) {
 		throw new Error("RESPONSES_STREAM_EMPTY_BODY");
 	}
-	const reader = res.body.getReader();
-	const decoder = new TextDecoder("utf-8");
-	let buffer = "";
 	let content = "";
 	let reasoningSummary = "";
 	let ttftMs = null;
@@ -224,7 +234,7 @@ async function consumeResponsesStream(res, { startMs = Date.now(), signal, onTex
 	const fnOrder = [];
 
 	const upsertFn = (itemId, patch) => {
-		const key = String(itemId || `fn_${fnOrder.length}`);
+		const key = String(itemId ?? `fn_${fnOrder.length}`);
 		let rec = fnMap.get(key);
 		if (!rec) {
 			rec = { id: patch.call_id || key, name: "", arguments: "" };
@@ -238,18 +248,12 @@ async function consumeResponsesStream(res, { startMs = Date.now(), signal, onTex
 		return rec;
 	};
 
-	const processLine = (rawLine) => {
-		const line = rawLine.trim();
-		if (!line.startsWith("data:")) return;
-		const payload = line.slice(5).trim();
-		if (!payload || payload === "[DONE]") return;
-		let evt;
-		try {
-			evt = JSON.parse(payload);
-		} catch {
-			return;
+	await readEventStream(res.body, signal, (evt, eventName) => {
+		let type = String(evt.type || eventName);
+		if ((!type || type === "response") && (evt.output || evt.output_text)) {
+			type = "response.completed";
+			evt = { response: evt };
 		}
-		const type = String(evt?.type || "");
 		if (type === "response.output_text.delta" && typeof evt.delta === "string") {
 			if (ttftMs === null) ttftMs = Date.now() - startMs;
 			content += evt.delta;
@@ -276,50 +280,33 @@ async function consumeResponsesStream(res, { startMs = Date.now(), signal, onTex
 				name: evt.item.name || "",
 				arguments: typeof evt.item.arguments === "string" ? evt.item.arguments : ""
 			});
-		} else if (type === "response.completed") {
+		} else if (type === "response.completed" || type === "response.incomplete") {
 			terminalReceived = true;
-			finalStatus = String(evt.response?.status || "completed");
+			finalStatus = type === "response.incomplete" ? "incomplete" : String(evt.response?.status || "completed");
+			incompleteReason = evt.response?.incomplete_details?.reason || null;
 			if (evt.response?.usage) usage = normalizeResponsesUsage(evt.response.usage);
 			const extracted = extractOutputFromCompletedResponse(evt.response);
-			if (!content && extracted.text) {
+			if (extracted.text.length > content.length && extracted.text.startsWith(content)) {
+				const suffix = extracted.text.slice(content.length);
 				if (ttftMs === null) ttftMs = Date.now() - startMs;
 				content = extracted.text;
-				if (typeof onTextDelta === "function") onTextDelta(extracted.text, ttftMs);
+				if (typeof onTextDelta === "function") onTextDelta(suffix, ttftMs);
 			}
-			if (fnOrder.length === 0 && extracted.toolCalls.length > 0) {
+			if (extracted.toolCalls.length > 0) {
+				fnMap.clear();
+				fnOrder.length = 0;
 				for (const tc of extracted.toolCalls) {
 					upsertFn(tc.id, { call_id: tc.id, name: tc.function.name, arguments: tc.function.arguments });
 				}
 			}
-		} else if (type === "response.incomplete") {
-			terminalReceived = true;
-			finalStatus = "incomplete";
-			incompleteReason = evt.response?.incomplete_details?.reason || "max_output_tokens";
-			if (evt.response?.usage) usage = normalizeResponsesUsage(evt.response.usage);
-		} else if (type === "response.failed" || type === "error") {
+		} else if (type === "response.failed" || type === "response.cancelled" || type === "error" || evt.error) {
 			terminalReceived = true;
 			finalStatus = "failed";
 			const errMsg = evt.response?.error?.message || evt.error?.message || evt.message || "Upstream Responses stream failed";
 			throw new Error(`RESPONSES_STREAM_ERROR: ${errMsg}`);
 		}
-	};
-
-	while (true) {
-		if (signal?.aborted) {
-			try { await reader.cancel(); } catch {}
-			break;
-		}
-		const { done, value } = await reader.read();
-		if (done) break;
-		buffer += decoder.decode(value, { stream: true });
-		const lines = buffer.split(/\r?\n/);
-		buffer = lines.pop() ?? "";
-		for (const rawLine of lines) processLine(rawLine);
-	}
-	buffer += decoder.decode();
-	if (buffer.trim()) {
-		for (const rawLine of buffer.split(/\r?\n/)) processLine(rawLine);
-	}
+		return terminalReceived;
+	}, idleMs);
 
 	const toolCalls = fnOrder
 		.map((k) => fnMap.get(k))
@@ -346,6 +333,7 @@ async function consumeResponsesStream(res, { startMs = Date.now(), signal, onTex
 }
 
 module.exports = {
+	normalizeChatUrl,
 	normalizeResponsesUrl,
 	buildResponsesPayload,
 	normalizeResponsesUsage,

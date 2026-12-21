@@ -88,6 +88,8 @@ export interface FleetWorkerSnapshot {
 
 export interface FleetSessionSnapshot {
   fleetId: string;
+  shareResults?: boolean;
+  retryOf?: string;
   goal: string;
   repoRoot: string;
   dispatchMode?: FleetDispatchMode;

@@ -57,7 +57,7 @@ export function resolveModelCapabilities(
 ): ModelCapabilityProfile {
   const m = modelId.trim().toLowerCase();
   const isOpenAiReasoning =
-    /(^|\/)(o1|o3|o4-mini|gpt-5)([-.]|$)/.test(m) && !m.includes("gpt-5-chat");
+    /(^|\/)(o1|o3|o4|gpt-[56]|astra|codex)([-.]|$)/.test(m) && !/gpt-[56]-chat/.test(m);
   const isClaude = m.includes("claude");
   const isDeepSeekReasoner = m.includes("deepseek-r1") || m.includes("deepseek-reasoner");
   const isReasoning = isOpenAiReasoning || isDeepSeekReasoner || (isClaude && thinkingEnabled);
@@ -113,6 +113,7 @@ export function healPayloadFrom400Error(
   const patch: Partial<ModelCapabilityProfile> = {};
   let strippedField: string | undefined;
 
+  // Never cache a rejected effort as permission to remove it from future requests.
   if (err.includes("temperature") && "temperature" in healed) {
     delete healed.temperature;
     delete healed.top_p;
@@ -123,10 +124,6 @@ export function healPayloadFrom400Error(
     delete healed.max_tokens;
     patch.maxTokensField = "max_completion_tokens";
     strippedField = "max_tokens->max_completion_tokens";
-  } else if (err.includes("reasoning_effort") && "reasoning_effort" in healed) {
-    delete healed.reasoning_effort;
-    patch.supportsReasoningEffort = false;
-    strippedField = "reasoning_effort";
   } else if (err.includes("response_format") && "response_format" in healed) {
     delete healed.response_format;
     patch.supportsJsonObjectFormat = false;

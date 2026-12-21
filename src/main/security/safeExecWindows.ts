@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const WIN_SHELL_META = /[&|<>^%!\r\n]/;
 
-function unwrapNpmCmdShim(cmdPath: string): { nodeBin: string; scriptPath: string } | null {
+export function unwrapNpmCmdShim(cmdPath: string): { nodeBin: string; scriptPath: string } | null {
   try {
     const content = readFileSync(cmdPath, "utf8");
     const m = content.match(/"%dp0%\\([^"]+\.(?:c?m?js))"/i);

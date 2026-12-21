@@ -16,8 +16,10 @@
 const node_child_process = require("node:child_process");
 const node_crypto = require("node:crypto");
 const node_path = require("node:path");
+const { relayError } = require("./relayResponse.js");
 const { consumeChatCompletionResponse } = require("./agent/sseStreamDecoder.js");
 const {
+	normalizeChatUrl,
 	normalizeResponsesUrl,
 	buildResponsesPayload,
 	consumeResponsesStream
@@ -79,19 +81,9 @@ function selectRelayCandidate({ db, costRouter, tier, requireTools, manualModelI
 		const excluded = excludeModelId.toLowerCase();
 		candidates = candidates.filter((c) => String(c.modelId || "").toLowerCase() !== excluded);
 	}
-	// If manualModelId had no exact hit in site_groups, retry with manualModelId
-	// unset (when heterogeneous fallback is allowed) or attach manualModelId to
-	// any enabled site credential.
-	if (candidates.length === 0 && manualModelId) {
-		const all = typeof costRouter?.listCandidates === "function"
-			? costRouter.listCandidates({ purpose: "agent", estimatedInputTokens: 2000, estimatedOutputTokens: 1200, requireTools: Boolean(requireTools) })
-			: [];
-		const filtered = excludeModelId
-			? all.filter((c) => String(c.modelId || "").toLowerCase() !== excludeModelId.toLowerCase())
-			: all;
-		const aliasMatch = filtered.find((c) => String(c.modelId || "").toLowerCase().includes(manualModelId.toLowerCase()));
-		if (aliasMatch) candidates = [aliasMatch];
-		else if (filtered.length > 0) candidates = filtered;
+	if (manualModelId) {
+		candidates = candidates.filter(c => String(c.modelId || "").toLowerCase() === manualModelId.toLowerCase());
+		if (!candidates.length) throw new Error("NO_MATCHING_MODEL: 当前没有匹配指定模型的可用通道，请核对模型与工具支持");
 	}
 	// Resolve credentials and drop candidates without a readable key.
 	const usable = [];
@@ -197,7 +189,7 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 			protocolCompat.resolveModelCapabilities(candidate.modelId, candidate.siteId, false)
 		);
 	}
-	const endpoint = `${String(candidate.openaiBase).replace(/\/+$/, "")}/chat/completions`;
+	const endpoint = normalizeChatUrl(candidate.openaiBase);
 	const headers = {
 		"Content-Type": "application/json",
 		Accept: "application/json, text/event-stream",
@@ -224,6 +216,7 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 		}
 	}
 	if (!res.ok && canUseResponses && [400, 404, 405, 422, 501].includes(res.status)) {
+		if (!res.bodyUsed) res.body?.cancel().catch(() => {});
 		const responsesEndpoint = normalizeResponsesUrl(candidate.openaiBase);
 		const responsesBody = buildResponsesPayload({
 			model: candidate.modelId,
@@ -245,74 +238,24 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 	if (!res.ok) {
 		const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
 		recordUsageBestEffort(db, candidate, null, Date.now() - startMs, false, sourceTag);
-		throw new Error(`UPSTREAM_HTTP_${res.status}: ${errSnippet || "上游模型返回错误"}`);
+		throw new Error("UPSTREAM_HTTP_" + res.status + ": " + relayError(res.status, errSnippet));
 	}
 
-	const ct = (res.headers.get("content-type") || "").toLowerCase();
-	let text = "";
-	let finishReason = "stop";
-	let rawToolCalls = [];
-	let usage = { promptTokens: null, completionTokens: null };
-
-	if (viaResponses && !ct.includes("application/json")) {
-		const parsed = await consumeResponsesStream(res, { startMs, signal });
-		if (parsed.status === "failed" || parsed.status === "interrupted") {
-			recordUsageBestEffort(db, candidate, parsed.usage, Date.now() - startMs, false, sourceTag);
-			throw new Error(`UPSTREAM_STREAM_${parsed.status.toUpperCase()}: ${parsed.incompleteReason || "响应流中断"}`);
+	let parsed;
+	try {
+		const consume = viaResponses ? consumeResponsesStream : consumeChatCompletionResponse;
+		parsed = await consume(res, { startMs, signal });
+		if (signal?.aborted) throw new Error("RUN_CANCELLED");
+		if (parsed.status !== "completed") {
+			throw new Error(`UPSTREAM_STREAM_${parsed.status.toUpperCase()}: ${parsed.incompleteReason || parsed.finishReason || "响应流中断"}`);
 		}
-		text = parsed.content || "";
-		rawToolCalls = Array.isArray(parsed.toolCalls) ? parsed.toolCalls : [];
-		finishReason = rawToolCalls.length > 0 ? "tool_calls" : (parsed.status === "incomplete" ? "length" : "stop");
-		usage = parsed.usage || usage;
-	} else if (ct.includes("application/json")) {
-		const json = await res.json();
-		if (viaResponses && !json?.choices && (typeof json?.output_text === "string" || Array.isArray(json?.output))) {
-			text = typeof json.output_text === "string" ? json.output_text : "";
-			for (const item of Array.isArray(json.output) ? json.output : []) {
-				if (item?.type === "message" && Array.isArray(item.content) && !text) {
-					text += item.content.map((p) => (typeof p?.text === "string" ? p.text : "")).join("");
-				} else if (item?.type === "function_call") {
-					rawToolCalls.push({
-						id: String(item.call_id || item.id || `call_${rawToolCalls.length}`),
-						type: "function",
-						function: {
-							name: String(item.name || ""),
-							arguments: typeof item.arguments === "string" ? item.arguments : JSON.stringify(item.arguments ?? {})
-						}
-					});
-				}
-			}
-			finishReason = rawToolCalls.length > 0 ? "tool_calls" : "stop";
-			usage = {
-				promptTokens: typeof json?.usage?.input_tokens === "number" ? json.usage.input_tokens : null,
-				completionTokens: typeof json?.usage?.output_tokens === "number" ? json.usage.output_tokens : null
-			};
-		} else {
-			const choice = json?.choices?.[0];
-			const msg = choice?.message ?? {};
-			text = typeof msg.content === "string"
-				? msg.content
-				: Array.isArray(msg.content)
-					? msg.content.map((p) => (typeof p?.text === "string" ? p.text : "")).join("")
-					: "";
-			finishReason = typeof choice?.finish_reason === "string" && choice.finish_reason
-				? choice.finish_reason
-				: "stop";
-			rawToolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-			usage = {
-				promptTokens: typeof json?.usage?.prompt_tokens === "number" ? json.usage.prompt_tokens : null,
-				completionTokens: typeof json?.usage?.completion_tokens === "number" ? json.usage.completion_tokens : null
-			};
-		}
-	} else {
-		const parsed = await consumeChatCompletionResponse(res, { startMs, signal });
-		text = parsed.content || "";
-		rawToolCalls = Array.isArray(parsed.toolCalls) ? parsed.toolCalls : [];
-		finishReason = rawToolCalls.length > 0 ? "tool_calls" : "stop";
-		usage = parsed.usage || usage;
+		if (!parsed.content.trim() && !parsed.toolCalls.length) throw new Error("MODEL_PROTOCOL: 模型未返回内容");
+	} catch (err) {
+		recordUsageBestEffort(db, candidate, parsed?.usage, Date.now() - startMs, false, sourceTag);
+		throw err;
 	}
-
-	recordUsageBestEffort(db, candidate, usage, Date.now() - startMs, true, sourceTag);
+	const { content: text, toolCalls: rawToolCalls, usage } = parsed;
+	let finishReason = parsed.finishReason || "stop";
 
 	const toolCalls = rawToolCalls.map((tc, idx) => {
 		const rawName = String(tc?.function?.name || "");
@@ -338,6 +281,7 @@ async function invokeRelayChat({ db, costRouter, fetchImpl, flags, tier, message
 		};
 	});
 
+	recordUsageBestEffort(db, candidate, usage, Date.now() - startMs, true, sourceTag);
 	if (toolCalls.length > 0 && finishReason === "stop") {
 		finishReason = "tool_calls";
 	}
@@ -1042,47 +986,73 @@ function createProductionImTransport({ db, vault, fetchImpl, dataDir, workflowSc
 // 5. Safe Non-Shell CLI Adapters for Fleet Workers (codex_cli / claude_cli)
 // ============================================================================
 function createProductionFleetCliAdapters({ externalAgentManager } = {}) {
+	const { unwrapNpmCmdShim } = require("../../stage12/main/security/safeExecWindows.js");
+	const executable = bin => {
+		if (!bin || process.platform !== "win32" || /\.(?:exe|cmd|bat|com)$/i.test(bin)) return bin;
+		return [".exe", ".cmd", ".bat"].map(ext => bin + ext).find(require("node:fs").existsSync);
+	};
 	const findCliCommand = async (agentId, fallbackNames) => {
 		try {
 			const list = await externalAgentManager?.list?.(false);
 			if (Array.isArray(list)) {
-				const found = list.find((a) => (a?.manifest?.id || a?.id) === agentId && a.installed);
-				const resolvedPath = found?.resolvedBinaryPath || found?.customBinaryPath || found?.binaryPath;
-				if (resolvedPath && typeof resolvedPath === "string") return resolvedPath;
+				const found = list.find(a => [agentId, "ext:" + agentId].includes(a?.manifest?.id || a?.id));
+				if (found?.enabled === false) return { disabled: true };
+				const resolvedPath = found?.customPath || found?.detectedPath || found?.resolvedBinaryPath || found?.customBinaryPath || found?.binaryPath;
+				if (found?.installed && typeof resolvedPath === "string" && executable(resolvedPath)) return executable(resolvedPath);
 			}
 		} catch {}
 		for (const bin of fallbackNames) {
 			try {
 				const cmd = process.platform === "win32" ? "where" : "which";
 				const out = node_child_process.execFileSync(cmd, [bin], { encoding: "utf8", timeout: 3000, windowsHide: true }).trim();
-				const first = out.split(/\r?\n/)[0]?.trim();
+				const first = out.split(/\r?\n/).map(value => executable(value.trim())).find(Boolean);
 				if (first) return first;
 			} catch {}
 		}
 		return null;
 	};
 
-	const runCli = (bin, args, { worktreePath, signal, onLog, onProgress, label }) =>
+	const runCli = (bin, args, { prompt, worktreePath, signal, onLog, onProgress, label }) =>
 		new Promise((resolve) => {
+			if (bin?.disabled) {
+				resolve({ ok: false, summary: label + " 已停用，请先到百工技能启用" });
+				return;
+			}
 			if (signal?.aborted) {
 				resolve({ ok: false, summary: `${label} 在启动前已中止` });
 				return;
 			}
 			onProgress?.(`正在启动 ${label}（隔离 Worktree）…`);
 			onLog?.("step", `执行 ${label}：${node_path.basename(bin)}（cwd=${worktreePath}）`);
+			if (!args.every(arg => /^[a-zA-Z0-9_.:/+-]+$/.test(arg))) {
+				resolve({ ok: false, summary: "不支持的 CLI 模型名称，请检查模型 ID" });
+				return;
+			}
 			const isWinCmd = process.platform === "win32" && /\.(cmd|bat)$/i.test(bin);
-			const spawnBin = isWinCmd ? (process.env.ComSpec || "cmd.exe") : bin;
-			const spawnArgs = isWinCmd ? ["/d", "/s", "/c", bin, ...args] : args;
+			const shim = isWinCmd ? unwrapNpmCmdShim(bin) : null;
+			const batch = isWinCmd && !shim;
+			if (batch && /[&|<>^%!"\r\n]/.test(bin)) {
+				resolve({ ok: false, summary: "不支持的 Windows CLI 路径，请改用可执行文件" });
+				return;
+			}
+			const spawnBin = shim ? shim.nodeBin : batch ? (process.env.ComSpec || "cmd.exe") : bin;
+			const spawnArgs = shim ? [shim.scriptPath, ...args] : batch ? ["/d", "/s", "/c", '""' + bin + '" ' + args.join(" ") + '"'] : args;
 			const child = node_child_process.spawn(spawnBin, spawnArgs, {
+				windowsVerbatimArguments: batch,
 				cwd: worktreePath,
 				shell: false,
 				windowsHide: true,
-				stdio: ["ignore", "pipe", "pipe"]
+				stdio: ["pipe", "pipe", "pipe"]
 			});
-			let outputTail = "";
+			let outputTail = "", errorTail = "", inputError;
+			child.stdin.on("error", err => { inputError = err; });
+			child.stdin.end(prompt, "utf8");
+			child.stdout?.setEncoding("utf8");
+			child.stderr?.setEncoding("utf8");
 			const pushChunk = (level, chunk) => {
 				const text = String(chunk || "");
-				outputTail = (outputTail + text).slice(-8000);
+				if (level === "warn") errorTail = (errorTail + text).slice(-8000);
+				else outputTail = (outputTail + text).slice(-8000);
 				for (const line of text.split(/\r?\n/)) {
 					const trimmed = line.trim();
 					if (trimmed) onLog?.(level, trimmed.slice(0, 320));
@@ -1102,10 +1072,12 @@ function createProductionFleetCliAdapters({ externalAgentManager } = {}) {
 				signal?.removeEventListener?.("abort", onAbort);
 				if (signal?.aborted) {
 					resolve({ ok: false, summary: `${label} 已被用户中止` });
+				} else if (code === 0 && inputError) {
+					resolve({ ok: false, summary: "CLI 输入失败：" + inputError.message });
 				} else if (code === 0) {
 					resolve({ ok: true, summary: outputTail.trim().slice(-1000) || `${label} 执行完成` });
 				} else {
-					resolve({ ok: false, summary: `${label} 退出码 ${code}：${outputTail.trim().slice(-600)}` });
+					resolve({ ok: false, summary: `${label} 退出码 ${code}：${(errorTail || outputTail).trim().slice(-600)}` });
 				}
 			});
 		});
@@ -1116,16 +1088,16 @@ function createProductionFleetCliAdapters({ externalAgentManager } = {}) {
 			if (!bin) {
 				return { ok: false, summary: "FLEET_CLI_NOT_INSTALLED: 本机未检测到 Codex CLI，请在「百工技能」安装或改用内置 Native 引擎" };
 			}
-			const args = ["exec", ...(modelId ? ["-m", modelId] : []), prompt];
-			return runCli(bin, args, { worktreePath, signal, onLog, onProgress, label: "Codex CLI" });
+			const args = ["exec", ...(modelId ? ["-m", modelId] : []), "-"];
+			return runCli(bin, args, { prompt, worktreePath, signal, onLog, onProgress, label: "Codex CLI" });
 		},
 		claude_cli: async ({ worktreePath, prompt, modelId, signal, onLog, onProgress }) => {
 			const bin = await findCliCommand("claude-code", ["claude", "claude.cmd"]);
 			if (!bin) {
 				return { ok: false, summary: "FLEET_CLI_NOT_INSTALLED: 本机未检测到 Claude Code CLI，请在「百工技能」安装或改用内置 Native 引擎" };
 			}
-			const args = ["-p", ...(modelId ? ["--model", modelId] : []), prompt];
-			return runCli(bin, args, { worktreePath, signal, onLog, onProgress, label: "Claude CLI" });
+			const args = ["-p", ...(modelId ? ["--model", modelId] : [])];
+			return runCli(bin, args, { prompt, worktreePath, signal, onLog, onProgress, label: "Claude CLI" });
 		}
 	};
 }

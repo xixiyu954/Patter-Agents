@@ -75,6 +75,8 @@ const electronGuard = require("../stage12/main/security/electronRuntimeGuard.js"
 var featureFlags = disabledFeatureFlags();
 var stage12Timers = [];
 // src/main/index.ts
+const isSmokeTest = process.argv.includes("--smoke-test");
+const isPreview = require("../../package.json").patterPreview === true;
 var mainWindow = null;
 var db;
 var vault;
@@ -318,7 +320,7 @@ async function buildBootstrap() {
 		vault: {
 			encryptionAvailable: vault.isEncryptionAvailable(),
 			backend: vault.getBackendName(),
-			dbPath: db.dbPath,
+			dbPath: (() => { try { return node_fs.realpathSync.native(db.dbPath); } catch { return db.dbPath; } })(),
 			dbSizeBytes: db.getDbSizeBytes(),
 			apiKeyCount: apiKeys.length,
 			siteCount: sites.length
@@ -681,6 +683,7 @@ function registerIpc() {
 	handleIpc(IPC_CHANNELS.UPDATE_CHECK, () => autoUpdateService.checkForUpdates());
 	handleIpc(IPC_CHANNELS.UPDATE_DOWNLOAD, () => autoUpdateService.downloadUpdate());
 	handleIpc(IPC_CHANNELS.UPDATE_QUIT_AND_INSTALL, async () => {
+		if (autoUpdateService.getState().phase !== "downloaded") return { ok: false, message: "暂无可安装的升级包" };
 		// Stage 5 update coordination: pause + drain automation before
 		// installing; on drain timeout refuse the install (no force-kill).
 		if (stage5Services) {
@@ -1089,11 +1092,12 @@ function createWindow() {
 	const isDark = initialTheme === "dark";
 	const windowIcon = resolveBrandIconPath("patter.ico") ?? resolveBrandIconPath("patter-256.png") ?? void 0;
 	mainWindow = new electron.BrowserWindow({
+		show: !isSmokeTest,
 		width: 1400,
 		height: 880,
 		minWidth: 1024,
 		minHeight: 660,
-		title: "Patter · 淅语",
+		title: isPreview ? "Patter · 淅语（独立预览版）" : "Patter · 淅语",
 		icon: windowIcon,
 		backgroundColor: isDark ? "#0E191B" : initialTheme === "paper" ? "#F6F1E7" : "#F5F8F7",
 		titleBarStyle: "hidden",
@@ -1698,7 +1702,7 @@ function createWindow() {
 		mainWindow.webContents.once("did-finish-load", p6OnRealLoad);
 		return mainWindow;
 	}
-	if (process.argv.includes("--smoke-test")) {
+	if (isSmokeTest) {
 		const captureDir = process.argv.find((a) => a.startsWith("--capture-dir="))?.slice(14);
 		const consoleErrors = [];
 		mainWindow.webContents.on("console-message", (event) => {
@@ -1713,9 +1717,11 @@ function createWindow() {
 				await new Promise((r) => setTimeout(r, 1200));
 				if (captureDir) (0, node_fs.writeFileSync)((0, node_path.join)(captureDir, "patter-smoke-home.png"), (await mainWindow.webContents.capturePage()).toPNG());
 				const gwStatus = gatewayServer.getStatus();
+				const rendered = await mainWindow.webContents.executeJavaScript("Boolean(document.querySelector('#root')?.innerText.trim())");
 				const vaultCheck = vault.selfTest("sk-patter-2.0-check");
+				const smokeOk = rendered && vaultCheck.ok && !gwStatus.running && consoleErrors.length === 0;
 				console.log(JSON.stringify({
-					smokeOk: vaultCheck.ok && gwStatus.running && consoleErrors.length === 0,
+					smokeOk, rendered, vaultOk: vaultCheck.ok, gatewayRunning: gwStatus.running,
 					gatewayPort: gwStatus.port,
 					schemaVersion: db.getSchemaVersion(),
 					skillsDiscovered: skillRegistry.listIndex().length,
@@ -1723,7 +1729,7 @@ function createWindow() {
 				}, null, 2));
 				await gatewayServer.stop();
 				db.close();
-				electron.app.exit(vaultCheck.ok && gwStatus.running && consoleErrors.length === 0 ? 0 : 1);
+				electron.app.exit(smokeOk ? 0 : 1);
 			} catch (err) {
 				console.error("SMOKE_ERROR:", err);
 				await gatewayServer.stop();
@@ -1754,6 +1760,7 @@ function p6MainLog(stage, message, err) {
 }
 process.on("uncaughtException", (err) => {
 	p6MainLog("uncaughtException", "主进程未捕获异常", err);
+	if (isSmokeTest) { console.error(err); electron.app.exit(1); return; }
 	try {
 		if (electron.app.isReady && electron.app.isReady() && electron.dialog && typeof electron.dialog.showErrorBox === "function") {
 			electron.dialog.showErrorBox("Patter 遇到未预期错误", `${err && err.message ? err.message : String(err)}\n\n日志：${p6LogFilePath || "userData/logs"}`);
@@ -1765,12 +1772,21 @@ process.on("unhandledRejection", (reason) => {
 });
 var p6IpcReady = false;
 var p6TrayNoticeShown = false;
-var p5AcceptanceUserData = process.argv.includes("--p5-accept") ? (0, node_path.join)(electron.app.getPath("temp"), `Patter-p5-accept-${process.pid}-${Date.now()}`) : null;
-if (p5AcceptanceUserData) {
-	(0, node_fs.mkdirSync)(p5AcceptanceUserData, { recursive: true });
-	electron.app.setPath("userData", p5AcceptanceUserData);
+// Test runs must never migrate or seed the desktop profile, even when
+// another instance is running. Preview packages keep their own profile.
+const acceptance = isSmokeTest || ["--p1-accept", "--p3-accept", "--p5-accept"].some(arg => process.argv.includes(arg));
+const p5AcceptanceUserData = acceptance ? node_fs.mkdtempSync(node_path.join(electron.app.getPath("temp"), "Patter-test-")) : null;
+if (acceptance || isPreview) {
+	const profile = p5AcceptanceUserData || node_path.join(node_path.dirname(electron.app.getPath("exe")), "Preview-Data");
+	node_fs.mkdirSync(profile, { recursive: true });
+	electron.app.setPath("userData", profile);
+	electron.app.setPath("sessionData", profile);
 }
-var gotSingleInstanceLock = process.argv.includes("--p5-accept") || process.argv.includes("--p3-accept") || process.argv.includes("--p1-accept") || process.argv.includes("--smoke-test") || process.argv.includes("--ask-astra") ? true : electron.app.requestSingleInstanceLock();
+if (isSmokeTest) setTimeout(() => {
+	console.error("SMOKE_ERROR: startup timeout");
+	electron.app.exit(1);
+}, 30000).unref();
+var gotSingleInstanceLock = acceptance || process.argv.includes("--ask-astra") || electron.app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) electron.app.quit();
 else electron.app.on("second-instance", () => {
 	p6MainLog("single-instance", "二次启动：唤起已有窗口（旧进程驻留托盘时走此路）");
@@ -1785,7 +1801,7 @@ electron.app.whenReady().then(async () => {
 	if (!gotSingleInstanceLock) { p6MainLog("startup", "未取得单实例锁，本进程退出，已有实例负责唤起窗口"); return; }
 	p6MainLog("startup", `whenReady，版本 ${electron.app.getVersion ? electron.app.getVersion() : "?"}，userData=${electron.app.getPath("userData")}`);
 	vault = new SecretVault();
-	db = new PatterDatabase((0, node_path.join)(electron.app.getPath("userData"), "data"), vault, { isPackaged: electron.app.isPackaged });
+	db = new PatterDatabase((0, node_path.join)(electron.app.getPath("userData"), "data"), vault, { isPackaged: electron.app.isPackaged, fleetPreview: isPreview });
 	// 6.2.0 one-time migration (trilogy default-on): flips stored
 	// "false" for exactly engineeringHarness/openUiCards/
 	// editorialDiagrams/unifiedApproval, with backup + applied
@@ -1864,7 +1880,8 @@ electron.app.whenReady().then(async () => {
 	providerTemplateService = new ProviderTemplateService(db, networkProxyService);
 	autoUpdateService = new AutoUpdateService(db, networkProxyService, {
 		currentVersion: electron.app.getVersion(),
-		isPackaged: electron.app.isPackaged,
+		isPreview,
+		isPackaged: electron.app.isPackaged && !isPreview,
 		onBeforeQuitAndInstall: () => {
 			desktopLifecycle.setQuitReason("update-install");
 			desktopLifecycle.dispose();
@@ -1873,7 +1890,7 @@ electron.app.whenReady().then(async () => {
 	autoUpdateService.onStateChange((state) => {
 		if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_CHANNELS.UPDATE_STATE_EVENT, state);
 	});
-	autoUpdateService.initialize();
+	if (!acceptance && !isPreview) autoUpdateService.initialize();
 	promptEnhancer = new PatterPromptEnhancerService(db, costRouter, settlementService, skillRegistry, (url, init) => networkProxyService.fetch(String(url), init));
 	artifactService = new PatterArtifactService(db);
 	runEventService = new RunEventService(db, (evt) => {
@@ -2075,7 +2092,6 @@ electron.app.whenReady().then(async () => {
 	db.setSetting("localGatewayEnabled", "false");
 	const shouldStartLocalGateway =
 		featureFlags.isEnabled("imRemoteBridge") ||
-		process.argv.includes("--smoke-test") ||
 		process.argv.includes("--p5-accept") ||
 		process.argv.includes("--p1-accept");
 	if (shouldStartLocalGateway) {
@@ -2088,8 +2104,10 @@ electron.app.whenReady().then(async () => {
 		if (!electron.app.isPackaged && process.env.ELECTRON_RENDERER_URL) mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
 		else mainWindow.loadFile(stage5RendererEntryPath());
 		if (mainWindow.isMinimized && mainWindow.isMinimized()) mainWindow.restore();
-		mainWindow.show();
-		mainWindow.focus();
+		if (!isSmokeTest) {
+			mainWindow.show();
+			mainWindow.focus();
+		}
 	} else createWindow();
 	desktopLifecycle.initialize();
 	p6MainLog("startup", "启动完成");
@@ -2120,6 +2138,7 @@ electron.app.whenReady().then(async () => {
 	});
 }).catch((err) => {
 	p6MainLog("startup-failed", "启动链失败", err);
+	if (isSmokeTest) { console.error(err); electron.app.exit(1); return; }
 	try {
 		if (electron.dialog && typeof electron.dialog.showErrorBox === "function") {
 			electron.dialog.showErrorBox(
@@ -2128,14 +2147,10 @@ electron.app.whenReady().then(async () => {
 			);
 		}
 	} catch {}
-	// 兜底：db 已就绪时至少把窗口建出来，避免无窗口静默驻留。
-	try {
-		p6IpcReady = true;
-		if (db && featureFlags && (!mainWindow || mainWindow.isDestroyed())) createWindow();
-		else if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
-	} catch (fallbackErr) {
-		p6MainLog("startup-failed", "兜底建窗也失败", fallbackErr);
-	}
+	// A partial bootstrap cannot serve the renderer. Close the loading
+	// window after the error dialog so a retry gets a fresh instance.
+	desktopLifecycle?.setQuitReason("system-shutdown");
+	electron.app.quit();
 });
 electron.app.on("before-quit", async (event) => {
 	// Stage 4 (P0-16/P0-11): Electron does not wait for async
@@ -2224,8 +2239,7 @@ electron.app.on("before-quit", async (event) => {
 electron.app.on("window-all-closed", async () => {
 	if (desktopLifecycle?.shouldInterceptCloseToTray()) return;
 	if (process.platform !== "darwin") {
-		await gatewayServer?.stop();
-		db?.close();
+		// Let before-quit drain active work before closing SQLite.
 		electron.app.quit();
 	}
 });

@@ -373,8 +373,9 @@ async function run() {
   // ---------- PR-5 codex ----------
   {
     const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'patter-codex-'));
-    const prevHome = process.env.HOME;
-    process.env.HOME = codexHome;
+    // Windows os.homedir() ignores HOME. Never use the real profile in this fixture.
+    const prevHome = os.homedir;
+    os.homedir = () => codexHome;
     try {
       const codexDir = path.join(codexHome, '.codex');
       fs.mkdirSync(codexDir, { recursive: true });
@@ -396,7 +397,7 @@ async function run() {
       try { tools.applyCodexConfig({ target: 'gateway', model: 'gpt-y', enableWebsocketV2: false, gatewayPort: 8787, apiKeyPlain: 'sk-2' }); } catch { threw = true; }
       check('codex corrupt auth.json aborts without overwrite', threw && fs.readFileSync(path.join(codexDir, 'auth.json'), 'utf8') === '{corrupt');
     } finally {
-      process.env.HOME = prevHome;
+      os.homedir = prevHome;
     }
   }
 

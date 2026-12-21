@@ -61,7 +61,7 @@ function facade(enabled, extra = {}) {
       setStage67Deps() {}, setStage67Gate() {}, setToolExecutedHook() {},
     },
     dialog: extra.dialog || {
-      showSaveDialog: async (opts) => ({ canceled: false, filePath: `/tmp/patter-620-test${path.extname(opts.defaultPath)}` }),
+      showSaveDialog: async (opts) => ({ canceled: false, filePath: extra.pngPath }),
     },
     capturePng: extra.capturePng,
     resourcesPath: null,
@@ -220,9 +220,12 @@ test("620-FEATURES switches + discipline + licenses facade", () => {
   assert.equal(licenses.entries.length, 4);
 });
 
-test("620-DIAGRAM editorial tool two-step + PNG export", async () => {
+test("620-DIAGRAM editorial tool two-step + PNG export", async (t) => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "patter-png-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pngPath = path.join(dir, "test.png");
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
-  const { svc } = facade(ALL, { capturePng: async () => png });
+  const { svc } = facade(ALL, { pngPath, capturePng: async () => png });
   const step1 = svc.editorialDiagramTool({ intent: "画一个时序图展示 API 调用链" });
   assert.equal(step1.data.typeId, "sequence");
   assert.ok(step1.data.reference.length > 100);
@@ -232,6 +235,7 @@ test("620-DIAGRAM editorial tool two-step + PNG export", async () => {
   const exported = await svc.diagramExport({ diagramId: step2.data.diagramId, format: "png" });
   assert.equal(exported.ok, true);
   assert.equal(exported.bytes, 4);
+  assert.deepEqual(fs.readFileSync(pngPath), png);
   assert.throws(() => svc.diagramEditorial({ html: html.replace("</body>", "<script>x</script></body>") }), /DIAGRAM_CHECK_FAILED/);
 });
 

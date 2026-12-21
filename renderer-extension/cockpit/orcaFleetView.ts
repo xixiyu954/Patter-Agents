@@ -40,6 +40,7 @@ interface P6FleetLaunchInput {
   goal: string;
   repoRoot: string;
   dispatchMode: "split" | "race";
+  shareResults: boolean;
   tasks: P6FleetTaskInput[];
 }
 
@@ -51,7 +52,7 @@ interface P6FleetDraft {
   engine: P6FleetEngine;
   modelId: string;
   channelId: string;
-  dependsOn: string;
+  dependsOn: string[];
   enabled: boolean;
 }
 
@@ -139,7 +140,10 @@ function p6FleetModelChoices(
   ].filter((model) => Boolean(model) && !/^antigravity/i.test(model))));
 
   if (engine !== "native") {
-    return models.map((model) => ({
+    return [{
+      id: engine + ":default", modelId: "", label: p6EngineName(engine) + " · 使用本机默认模型",
+      info: { source: p6EngineName(engine), siteName: "本机 CLI", groupName: "", model: "CLI 默认", local: true }
+    }, ...models.map((model) => ({
       id: `${engine}:${model}`,
       modelId: model,
       label: `[${p6EngineName(engine)} · 本地执行] ${model}`,
@@ -151,7 +155,7 @@ function p6FleetModelChoices(
         local: true,
         hint: "由本机 CLI 配置选路"
       }
-    }));
+    }))];
   }
 
   const choices: P6FleetModelChoice[] = channels.map((channel) => ({
@@ -186,6 +190,10 @@ function p6FleetModelChoices(
     });
   }
 
+  if (!channels.some(c => c.keyId && c.callable)) choices.unshift({
+    id: "native:auto", modelId: "", label: "自动选路 · 请先配置可用密钥或改选本机 CLI",
+    info: { source: "内置灵枢 Agent", siteName: "自动选路", groupName: "", model: "自动", local: false }
+  });
   return choices;
 }
 
@@ -211,15 +219,11 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
     onLaunch: (payload: P6FleetLaunchInput, hints: Record<string, P6SourceInfo>) => Promise<void>;
   }): HostElement67 {
     const nativeOptions = p6FleetModelChoices("native", props.channels, props.modelOptions);
-    const initialChoice = nativeOptions.find((o) => o.id === props.initialChannelId)
-      || nativeOptions.find((o) => o.modelId === "gpt-6.3-astra" && props.channels.some((c) => c.id === o.id && c.keyId && c.callable))
-      || nativeOptions.find((o) => props.channels.some((c) => c.id === o.id && c.keyId && c.callable))
-      || nativeOptions[0];
-
-    const secondChoice = nativeOptions.find((o) => o.modelId !== initialChoice?.modelId) || initialChoice;
-    const thirdChoice = nativeOptions.find((o) =>
-      o.modelId !== initialChoice?.modelId && o.modelId !== secondChoice?.modelId
-    ) || secondChoice;
+    const callable = nativeOptions.filter(o => props.channels.some(c => c.id === o.id && c.keyId && c.callable));
+    const initialChoice = callable.find(o => o.id === props.initialChannelId) || callable[0] || nativeOptions[0];
+    const secondChoice = callable.find(o => o.modelId !== initialChoice?.modelId) || initialChoice;
+    const thirdChoice = callable.find(o => o.modelId !== initialChoice?.modelId && o.modelId !== secondChoice?.modelId) || secondChoice;
+    const [shareResults, setShareResults] = React.useState(false);
 
     const makeDraft = (
       id: string,
@@ -233,9 +237,9 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
       title: rowTitle,
       prompt,
       engine: "native",
-      modelId: choice?.modelId || "gpt-6.3-astra",
+      modelId: choice?.modelId || "",
       channelId: choice?.id || "",
-      dependsOn: "",
+      dependsOn: [],
       enabled
     });
 
@@ -280,6 +284,18 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
 
     const activeRows = mode === "split" ? splitRows : raceRows.filter((r) => r.enabled);
     const workerCount = activeRows.length;
+    // A stage is the earliest possible start, not a barrier between unrelated tasks.
+    const completed = new Set<string>();
+    const stages: string[] = [];
+    while (completed.size < activeRows.length) {
+      const ready = activeRows.filter(row => !completed.has(row.uid)
+        && (mode === "race" || row.dependsOn.every(uid => completed.has(uid))));
+      if (!ready.length) break;
+      ready.forEach(row => completed.add(row.uid));
+      stages.push(ready.map(row => row.id.trim() || "未命名").join(" + "));
+    }
+    const dependencyError = completed.size < activeRows.length;
+    const missingNative = !callable.length && activeRows.some(row => row.engine === "native");
 
     const pickRepo = async () => {
       try {
@@ -295,8 +311,31 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
       const update = (prev: P6FleetDraft[]) => prev.map((row) =>
         row.uid === uid ? { ...row, ...patch } : row
       );
+      setErrText("");
       if (race) setRaceRows(update);
       else setSplitRows(update);
+    };
+
+    const [previousRows, setPreviousRows] = React.useState<P6FleetDraft[] | null>(null);
+    const applyTemplate = (kind: "dev" | "research" | "debug") => {
+      const task = (id: string, title: string, prompt: string, dependsOn: string[] = [], choice = initialChoice) =>
+        ({ ...makeDraft(id, title, prompt + " 在最终摘要中写明依据、结论与尚未验证的事项。", choice), dependsOn });
+      setPreviousRows(splitRows);
+      setErrText("");
+      setSplitRows(kind === "dev" ? [
+        task("design", "接口设计", "只读分析仓库。列出接口约定、边界条件和可验证的验收标准。"),
+        task("build", "功能实现", "按约定实现最小改动，说明改动文件与自检结果。", ["design"]),
+        task("tests", "测试设计", "在独立分支按约定编写测试，标出依赖实现的用例。不要修改业务代码。", ["design"], secondChoice),
+        task("review", "交付核对", "核对实现和测试的摘要，输出待合并顺序、缺口与复验命令。看不到其他工作树的代码，不宣称已审阅实际差异。", ["build","tests"], thirdChoice)
+      ] : kind === "research" ? [
+        task("evidence", "资料整理", "只读查找项目资料，按来源路径归纳论据与限制。"),
+        task("counter", "独立复核", "独立查找反例、证据缺口和替代解释。", [], secondChoice),
+        task("editor", "汇总成稿", "对照两份结论和原始资料，区分事实、推断与分歧，输出带出处的报告。", ["evidence","counter"], thirdChoice)
+      ] : [
+        task("repro", "复现定位", "寻找最小复现步骤，记录输入、预期与实际现象。"),
+        task("trace", "调用链排查", "只读跟踪可能出错的调用链，列出证据和待排除原因。", [], secondChoice),
+        task("fix", "修复验证", "结合证据修复根因并增加回归测试，报告实测结果。", ["repro","trace"])
+      ]);
     };
 
     const addSplitRow = () => {
@@ -311,18 +350,19 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
     };
 
     const removeRow = (uid: string) => {
+      setErrText("");
       setSplitRows((prev) => prev
         .filter((row) => row.uid !== uid)
-        .map((row) => row.dependsOn === uid ? { ...row, dependsOn: "" } : row));
+        .map((row) => ({ ...row, dependsOn: row.dependsOn.filter(d => d !== uid) })));
     };
 
     const changeEngine = (row: P6FleetDraft, engine: P6FleetEngine, race: boolean) => {
       const choices = p6FleetModelChoices(engine, props.channels, props.modelOptions);
-      const choice = choices.find((item) => item.modelId === row.modelId) || choices[0];
+      const choice = engine === "native" ? initialChoice : choices[0];
       patchRow(row.uid, {
         engine,
         channelId: choice?.id || "",
-        modelId: choice?.modelId || row.modelId
+        modelId: choice?.modelId || ""
       }, race);
     };
 
@@ -335,7 +375,7 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
       }
 
       const currentAgent = row.engine === "codex_cli" ? codex : row.engine === "claude_cli" ? claude : undefined;
-      const unavailable = row.engine !== "native" && Boolean(currentAgent && !currentAgent.installed);
+      const unavailable = row.engine !== "native" && Boolean(currentAgent && (!currentAgent.installed || currentAgent.enabled === false));
 
       return div("p6-fleet-source-controls", [
         div("p6-fleet-source-controls__inputs", [
@@ -348,7 +388,7 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
           }, { disabled: busy || options.length === 0, className: "p6-select p6-model-source-select" })
         ]),
         selected ? badges(selected.info, true) : el("span", "p6-channel-warning", "通道目录已更新，请重新选择模型。"),
-        unavailable ? el("span", "p6-channel-warning", "本机尚未安装此 CLI，请先前往百工技能安装。") : null
+        unavailable ? el("span", "p6-channel-warning", "请先前往百工技能安装或启用此 CLI。") : null
       ]);
     };
 
@@ -370,8 +410,8 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
 
       for (const row of activeRows) {
         const id = row.id.trim();
-        if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) {
-          setErrText("Worker ID 只能包含字母、数字、下划线或连字符，最长 32 位。");
+        if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(id)) {
+          setErrText("Worker ID 以字母或数字开头，只能包含字母、数字、下划线或连字符，最长 32 位。");
           return;
         }
         if (ids.has(id)) {
@@ -379,25 +419,10 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
           return;
         }
         ids.add(id);
-
-        if (mode === "split") {
-          const visited = new Set<string>();
-          let cursor: P6FleetDraft | undefined = row;
-          while (cursor) {
-            if (visited.has(cursor.uid)) {
-              setErrText(`检测到循环依赖：${row.title || row.id}`);
-              return;
-            }
-            visited.add(cursor.uid);
-            if (!cursor.dependsOn) break;
-            const next = rowsByUid.get(cursor.dependsOn);
-            if (!next) {
-              setErrText(`前置 Worker 已不存在：${cursor.title}`);
-              return;
-            }
-            cursor = next;
-          }
-        }
+      }
+      if (dependencyError) {
+        setErrText("检测到循环依赖或前置任务不存在，请检查任务顺序。");
+        return;
       }
 
       const tasks: P6FleetTaskInput[] = [];
@@ -413,35 +438,35 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
           setErrText(`请为「${row.title}」重新选择有效模型。`);
           return;
         }
-        if (agent && !agent.installed) {
-          setErrText(`「${row.title}」所选的 ${agent.name} 尚未安装。`);
+        if (agent && (!agent.installed || agent.enabled === false)) {
+          setErrText(`「${row.title}」所选的 ${agent.name} 未安装或已停用。`);
           return;
         }
 
         const id = row.id.trim();
-        const dependency = row.dependsOn ? rowsByUid.get(row.dependsOn) : undefined;
+        const dependencies = row.dependsOn.map(uid => rowsByUid.get(uid)!.id.trim());
         hints[id] = choice.info;
 
         tasks.push({
           id,
           title: mode === "race"
-            ? `${row.title} · ${choice.modelId}`
+            ? `${row.title} · ${choice.modelId || choice.info.model}`
             : row.title.trim() || id,
           prompt: mode === "race"
             ? racePrompt.trim() || cleanGoal
             : `${cleanGoal}\n\n[本 Worker 专属分工：${row.title.trim() || id}]\n${row.prompt.trim() || cleanGoal}`,
           engine: row.engine,
-          modelId: choice.modelId,
+          ...(choice.modelId ? { modelId: choice.modelId } : {}),
           dispatchMode: mode,
           ...(mode === "race" ? { raceGroupId } : {}),
-          ...(mode === "split" && dependency ? { dependsOn: [dependency.id.trim()] } : {})
+          ...(mode === "split" && dependencies.length ? { dependsOn: dependencies } : {})
         });
       }
 
       submitting.current = true;
       setBusy(true);
       try {
-        await props.onLaunch({ goal: cleanGoal, repoRoot: cleanRepo, dispatchMode: mode, tasks }, hints);
+        await props.onLaunch({ goal: cleanGoal, repoRoot: cleanRepo, dispatchMode: mode, shareResults: mode === "split" && shareResults, tasks }, hints);
         props.onClose();
       } catch (e) {
         setErrText(p6StatusText(e));
@@ -492,14 +517,33 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
         ]),
 
         div("p6-fleet-routing-notice", [
-          el("strong", "", "执行来源说明"),
-          el("span", "", "内置 Agent 的模型列表按真实站点与分组展示。舰队现有接口按引擎和模型调度，站点、倍率为目录候选，不代表已锁定实际结算通道。本机 CLI 使用各自的本地配置。")
+          el("strong", "", dependencyError ? "检测到循环依赖或前置任务不存在" : "预计执行顺序 · " + stages.join(" → ")),
+          el("span", "", "最多同时执行 3 项。内置 Agent 按模型选路，站点和倍率以实际调用为准。本机 CLI 使用自己的配置与权限。"),
+          missingNative ? el("span", "p6-channel-warning", "未检测到可调用的内置通道。请配置密钥，或在下方选择已启用的本机 CLI。") : null
         ]),
 
         mode === "split" ? div("p6-fleet-builder", [
           div("p6-card__head", [
             el("strong", "", `分工 Worker 编排 (${splitRows.length}/6)`),
             btn("+ 增加 Worker", addSplitRow, "p6-btn--xs", busy || splitRows.length >= 6)
+          ]),
+          div("p6-fleet-presets", [
+            el("strong", "", "套用分工"),
+            btn("研发交付", () => applyTemplate("dev"), "p6-btn--xs", busy),
+            btn("调研成稿", () => applyTemplate("research"), "p6-btn--xs", busy),
+            btn("故障排查", () => applyTemplate("debug"), "p6-btn--xs", busy),
+            codex?.installed && codex.enabled !== false
+              ? btn("全用 Codex", () => splitRows.forEach(row => changeEngine(row, "codex_cli", false)), "p6-btn--xs", busy) : null,
+            claude?.installed && claude.enabled !== false
+              ? btn("全用 Claude", () => splitRows.forEach(row => changeEngine(row, "claude_cli", false)), "p6-btn--xs", busy) : null,
+            previousRows ? btn("撤销套用", () => { setSplitRows(previousRows); setPreviousRows(null); }, "p6-btn--xs", busy) : null
+          ]),
+          el("label", "p6-handoff-option", [
+            jsx("input", { type: "checkbox", checked: shareResults, disabled: busy,
+              onChange: (e: { target: { checked: boolean } }) => setShareResults(e.target.checked) }),
+            el("span", "", shareResults
+              ? "已开启成果交接 · 直接后续模型或 CLI 会收到前置摘要与文件名，可能含项目内容。各分支仍需独立审阅。"
+              : "开启成果交接 · 当前仅按顺序执行。勾选后传递前置摘要与文件名，不合并代码。")
           ]),
           div("p6-fleet-builder__list p6-fleet-builder__list--sources", splitRows.map((row) =>
             div("p6-builder-row p6-builder-row--sources", [
@@ -510,15 +554,23 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
                   maxLength: 32
                 }),
                 input(row.title, (value) => patchRow(row.uid, { title: value }, false), "角色标题", { disabled: busy }),
-                pick("前置依赖", row.dependsOn, [
-                  ["", "无依赖（并行）"],
-                  ...splitRows.filter((r) => r.uid !== row.uid).map((other): P6Choice =>
-                    [other.uid, `依赖 ${other.id || other.title}`])
-                ], (value) => patchRow(row.uid, { dependsOn: value }, false), { disabled: busy }),
+                el("span", "p6-dep-label", row.dependsOn.length ? "等待 " + row.dependsOn.length + " 项" : "可并行"),
                 splitRows.length > 1
                   ? btn("删除", () => removeRow(row.uid), "p6-btn--xs p6-btn--ghost", busy)
                   : null
               ]),
+              splitRows.length > 1 ? div("p6-fleet-presets", [
+                el("span", "", "前置任务（多选）"),
+                ...splitRows.filter(other => other.uid !== row.uid).map(other => {
+                  const selected = row.dependsOn.includes(other.uid);
+                  return jsx("button", {
+                    type: "button", className: "p6-dependency", disabled: busy, "aria-pressed": selected,
+                    title: other.title, children: (selected ? "✓ " : "") + (other.id || other.title),
+                    onClick: () => patchRow(row.uid, { dependsOn: selected
+                      ? row.dependsOn.filter(uid => uid !== other.uid) : [...row.dependsOn, other.uid] }, false)
+                  }, other.uid);
+                })
+              ]) : null,
               renderSourceControls(row, false),
               input(row.prompt, (value) => patchRow(row.uid, { prompt: value }, false),
                 "该 Worker 专属分工说明…", { disabled: busy })
@@ -553,7 +605,7 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
         div("p6-modal__foot", [
           btn("取消", props.onClose, "p6-btn--sm", busy),
           btn(busy ? "等待审批放行中…" : `起航舰队 · ${workerCount} 个隔离 Worktree`,
-            submit, "p6-btn--primary", busy, { "data-testid": "p6-confirm-launch-fleet" })
+            submit, "p6-btn--primary", busy || dependencyError, { "data-testid": "p6-confirm-launch-fleet" })
         ])
       ], {
         role: "dialog",
@@ -591,6 +643,8 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
   }): HostElement67 {
     const [subTab, setSubTab] = React.useState<"orca" | "harness" | "ops">("orca");
     const [sessions, setSessions] = React.useState<P6FleetSession[]>([]);
+    const [reportId, setReportId] = React.useState("");
+    const [retrying, setRetrying] = React.useState(false);
     const [selectedFleetId, setSelectedFleetId] = React.useState("");
     const [focusedWorkerId, setFocusedWorkerId] = React.useState("");
     const [splitLayout, setSplitLayout] = React.useState<"1up" | "2up" | "2x2">("2up");
@@ -782,6 +836,22 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
 
       await syncFleetAndHarness();
       props.onToast(`舰队已起航（${payload.tasks.length} 个隔离 Worktree），请在审批门禁处理待审批操作`);
+    };
+
+    const handleRetry = async () => {
+      if (!activeSession?.canRetry || retrying) return;
+      setRetrying(true);
+      try {
+        const res: any = await withApprovalOp<any>(() => bridge.ecosystem.fleetLaunch({ retryOf: activeSession.fleetId }));
+        if (res?.fleetId) {
+          setSelectedFleetId(res.fleetId);
+          setFocusedWorkerId("");
+          setReportId("");
+        }
+        await syncFleetAndHarness();
+        props.onToast("已重新安排未成功的任务。原工作树仍保留，重试会使用新分支。");
+      } catch (err) { props.onToast(p6StatusText(err)); }
+      finally { setRetrying(false); }
     };
 
     const handleAbortFleet = async () => {
@@ -1091,7 +1161,7 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
             div("p6-flex-row p6-source-hint p6-num", [
               el("span", "", `分支：${worker.branchName || "未分配"}`),
               worker.revisionNumber ? el("span", "p6-channel-ready", `第 ${worker.revisionNumber} 轮修订`) : null,
-              worker.blockedBy?.length ? el("span", "", `等待：${worker.blockedBy.join("、")}`) : null
+              worker.blockedBy?.length ? el("span", "", `等待：${worker.blockedBy.join("、")}`) : worker.dependsOn?.length ? el("span", "", "前置 " + worker.dependsOn.join("、")) : null
             ])
           ]),
           div("p6-seg", ([
@@ -1173,6 +1243,54 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
       ])
     ]);
 
+    const renderReport = (session: P6FleetSession) => {
+      const owners = new Map<string, Set<string>>();
+      for (const worker of session.workers) {
+        if (worker.reviewStatus === "discarded") continue;
+        for (const name of worker.changedFiles || []) {
+          const file = name.replace(/\\/g, "/");
+          const ids = owners.get(file) || new Set<string>();
+          ids.add(worker.taskId);
+          owners.set(file, ids);
+        }
+      }
+      const overlaps = [...owners].filter(([, ids]) => ids.size > 1);
+      const report = [
+        "舰队交付报告 · " + session.goal,
+        session.fleetId + " · " + session.updatedAt,
+        session.retryOf ? "重试来源 " + session.retryOf : "",
+        session.shareResults ? "已开启前置成果交接，分支未自动合并。" : "未开启前置成果交接。",
+        overlaps.length ? "多分支涉及相同文件，合并前需复核" : "当前文件清单未发现重叠。请逐项审阅实际差异。",
+        ...overlaps.map(([file, ids]) => file + "  ·  " + [...ids].join("、")),
+        ...session.workers.map(worker => [
+          "",
+          worker.taskId + " · " + worker.title + " · " + p6WorkerStatusMeta(worker.status, worker.reviewStatus).label,
+          p6EngineName(worker.engine) + " · " + (worker.resolvedModelId || worker.modelId || "默认模型") + " · " + (worker.branchName || "尚未创建分支"),
+          "前置任务  " + (worker.dependsOn?.join("、") || "无"),
+          "涉及文件  " + (worker.changedFiles?.join("、") || "无记录"),
+          p6StatusText(worker.summary || "尚未返回摘要")
+        ].join("\n"))
+      ].join("\n").replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{16,}|Bearer\s+[A-Za-z0-9._-]{16,})\b/g, "[REDACTED]");
+      const saveReport = () => {
+        const a = document.createElement("a");
+        const href = URL.createObjectURL(new Blob(["\ufeff", report], { type: "text/plain;charset=utf-8" }));
+        a.href = href;
+        a.download = "Patter-" + session.fleetId.replace(/[^a-zA-Z0-9_-]/g, "_") + ".txt";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 30000);
+      };
+      return div("p6-fleet-report", [
+        div("p6-fleet-presets", [
+          el("strong", "", "共 " + session.workers.length + " 项 · " + owners.size + " 个文件 · " + overlaps.length + " 个重叠"),
+          btn("导出文本", saveReport, "p6-btn--xs"),
+          el("span", "", "包含项目摘要与文件名，分享前请检查内容。")
+        ]),
+        el("pre", "", report)
+      ]);
+    };
+
     const renderCenter = () => el("section", "p6-orca-center", [
       div("p6-orca-center__bar", [
         div("p6-flex-row", [
@@ -1194,11 +1312,14 @@ function createP6OrcaFleetView(host: P6HostRuntime) {
               children: label
             }, id)
           ), { style: { width: "auto" } }),
+          activeSession?.canRetry ? btn(retrying ? "重试中…" : "重试未成功项", handleRetry, "p6-btn--xs", retrying) : null,
+          activeSession ? btn(reportId === activeSession.fleetId ? "返回分屏" : "交付报告",
+            () => setReportId(reportId === activeSession.fleetId ? "" : activeSession.fleetId), "p6-btn--xs") : null,
           btn(inspectorOpen ? "收起审阅栏" : "展开 Diff/预览",
             () => setInspectorOpen((old) => !old), "p6-btn--xs")
         ])
       ]),
-      !activeSession ? renderWelcome()
+      !activeSession ? renderWelcome() : reportId === activeSession.fleetId ? renderReport(activeSession)
         : div(`p6-split-grid p6-split-grid--${splitLayout}`, visibleWorkers.length
             ? visibleWorkers.map(renderWorker)
             : div("p6-channel-empty", "舰队正在规划 Worker…"))

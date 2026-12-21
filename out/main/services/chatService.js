@@ -4,7 +4,9 @@
 let node_child_process = require("node:child_process");
 const { computeSiteUnitPrice } = require("../../shared/pricingMath.js");
 const { buildUpstreamReasoningPayload, clampPolicyToProfile, estimateTextTokens, resolveModelCapabilityProfile, trimHistoryToContextBudget } = require("../../shared/modelCapabilities.js");
-const { normalizeResponsesUrl, buildResponsesPayload, consumeResponsesStream } = require("./responsesProtocol.js");
+const { negotiateResponses, relayError } = require("./relayResponse.js");
+const { normalizeChatUrl, normalizeResponsesUrl, buildResponsesPayload, consumeResponsesStream } = require("./responsesProtocol.js");
+const { consumeChatCompletionResponse } = require("./agent/sseStreamDecoder.js");
 // Stage 1+2 (PR-4/PR-7): protocol compat + stream coalescing/snapshots from
 // the isolated stage12 tree, all behind default-off flags. The legacy
 // {kind:"delta"|"complete"|...} event shape is preserved exactly.
@@ -106,10 +108,14 @@ var ChatService = class {
 	}
 	abort(conversationId) {
 		const ctrl = this.controllers.get(conversationId);
-		if (ctrl) {
-			ctrl.abort();
-			this.controllers.delete(conversationId);
-		}
+		if (!ctrl) return;
+		ctrl.abort();
+		this.finishRequest(conversationId, ctrl);
+	}
+	finishRequest(conversationId, ctrl) {
+		// A stopped request can settle after a new send in the same chat.
+		if (this.controllers.get(conversationId) !== ctrl) return;
+		this.controllers.delete(conversationId);
 		try {
 			this.db.updateConversation(conversationId, { status: "idle" });
 		} catch {}
@@ -143,6 +149,10 @@ var ChatService = class {
 	async streamAntigravityCli(prompt, signal, onDelta) {
 		const start = Date.now();
 		const env = await this.tools.detectEnvironment();
+		if (signal.aborted) return {
+			ok: false, mode: "live", siteId: null, siteName: "反重力 CLI", text: "[已手动停止生成]",
+			promptTokens: 0, completionTokens: 0, costCny: 0, officialUsd: 0, ttftMs: null, durationMs: Date.now() - start
+		};
 		if (!env.antigravity.cliPath) return {
 			ok: false,
 			mode: "simulated",
@@ -175,6 +185,8 @@ var ChatService = class {
 			});
 			let full = "";
 			let errOut = "";
+			let timedOut = false;
+			let spawnFailed = false;
 			let ttftMs = null;
 			const onAbort = () => {
 				try {
@@ -183,31 +195,35 @@ var ChatService = class {
 			};
 			signal.addEventListener("abort", onAbort, { once: true });
 			const timer = setTimeout(() => {
+				timedOut = true;
 				try {
 					child.kill();
 				} catch {}
 			}, 9e4);
-			child.stdout.on("data", (buf) => {
-				const chunk = buf.toString("utf8");
-				if (!chunk) return;
+			child.on("error", () => { spawnFailed = true; });
+			child.stdout.setEncoding("utf8");
+			child.stderr.setEncoding("utf8");
+			child.stdout.on("data", (chunk) => {
+				if (!chunk || signal.aborted || timedOut) return;
 				if (ttftMs === null) ttftMs = Date.now() - start;
 				full += chunk;
 				onDelta(chunk, ttftMs);
 			});
 			child.stderr.on("data", (buf) => {
-				errOut += buf.toString("utf8");
+				if (errOut.length < 260) errOut += buf.slice(0, 260 - errOut.length);
 			});
 			child.on("close", (code) => {
 				clearTimeout(timer);
 				signal.removeEventListener("abort", onAbort);
 				const durationMs = Date.now() - start;
-				if (signal.aborted) {
+				if (signal.aborted || timedOut || spawnFailed || code !== 0) {
+					const note = signal.aborted ? "[已手动停止生成]" : timedOut ? "[本机 CLI 执行超时]" : spawnFailed ? "[本机 CLI 启动失败，请检查安装路径]" : `[本机 CLI 异常退出，退出码 ${code ?? "未知"}]`;
 					resolve({
 						ok: false,
 						mode: "live",
 						siteId: null,
 						siteName,
-						text: full ? `${full}\n\n[已手动停止生成]` : "[已手动停止生成]",
+						text: full ? `${full}\n\n${note}` : note,
 						promptTokens: Math.ceil(prompt.length / 3),
 						completionTokens: Math.ceil(full.length / 3),
 						costCny: 0,
@@ -278,21 +294,25 @@ var ChatService = class {
 				createdAt: a.createdAt
 			};
 		}).filter((a) => Boolean(a.plainKey));
-		const seenCredentials = /* @__PURE__ */ new Set();
-		const allCandidates = [...keyCandidates, ...accountCandidates].filter((c) => {
+		const available = [...keyCandidates, ...accountCandidates];
+		// A manual selection must not silently route to an unrelated site.
+		const primary = available.find(c =>
+			(!params.siteId || c.siteId === params.siteId) &&
+			(!params.keyId || c.keyId === params.keyId || c.accountId === params.keyId));
+		const seenCredentials = new Set();
+		const allCandidates = (primary ? [primary, ...available] : []).filter((c) => {
 			const fingerprint = `${c.siteId}\0${c.plainKey}`;
 			if (seenCredentials.has(fingerprint)) return false;
 			seenCredentials.add(fingerprint);
 			return true;
 		});
-		const primary = (params.keyId ? allCandidates.find((c) => c.keyId === params.keyId || c.accountId === params.keyId) : null) ?? (params.siteId ? allCandidates.find((c) => c.siteId === params.siteId) : null) ?? allCandidates[0];
 		if (!primary) return {
 			ok: false,
 			mode: "simulated",
 			siteId: params.siteId,
 			siteName: "未绑定密钥",
 			text: [
-				"当前还没有保存该中转站的 API 密钥（`sk-...`）。",
+				"当前所选通道没有可用的 API 密钥，请检查站点、密钥启用状态或账号冷却时间。",
 				"• 点底部状态栏 **「站点与 Key」** 贴一把 Key 即可开启真实流式对话；",
 				"• 或者直接把左下角切到 **「反重力（本机）」**，无需 Key 立刻就能聊！"
 			].join("\n"),
@@ -316,11 +336,13 @@ var ChatService = class {
 		};
 		const sameCredential = (a, b) => Boolean(a.keyId && a.keyId === b.keyId || a.accountId && a.accountId === b.accountId);
 		const supportsModel = (c) => {
+			const bound = groups.find(g => g.siteId === c.siteId && g.id === c.groupId);
+			if (bound?.models.length) return bound.models.some(m => m.toLowerCase() === params.model.toLowerCase());
 			const siteGroups = groups.filter((g) => g.siteId === c.siteId && g.billingMode === "token" && g.models.length > 0);
 			return siteGroups.length === 0 || siteGroups.some((g) => g.models.some((m) => m.toLowerCase() === params.model.toLowerCase()));
 		};
 		const candidates = [primary];
-		if (poolSettings.autoKeyFailover) candidates.push(...allCandidates.filter((c) => c.siteId === primary.siteId && !sameCredential(c, primary)).sort(compareCandidates));
+		if (poolSettings.autoKeyFailover) candidates.push(...allCandidates.filter((c) => c.siteId === primary.siteId && !sameCredential(c, primary) && supportsModel(c)).sort(compareCandidates));
 		if (poolSettings.autoRelayFailover) {
 			const maxRelayPrice = priceOf(primary) * (1 + poolSettings.maxPriceIncreasePercent / 100);
 			candidates.push(...allCandidates.filter((c) => c.siteId !== primary.siteId && supportsModel(c) && priceOf(c) <= maxRelayPrice + 1e-9 && !candidates.some((existing) => sameCredential(existing, c))).sort(compareCandidates));
@@ -346,6 +368,8 @@ var ChatService = class {
 		const reasoningPatch = buildUpstreamReasoningPayload(cap, clamped.reasoningEffort, "openai-chat");
 		let lastFailure = null;
 		for (let idx = 0; idx < maxTries; idx++) {
+			let full = "";
+			let ttftMs = null;
 			const pickedCredential = candidates[idx];
 			const plainKey = pickedCredential.plainKey;
 			const site = siteMap.get(pickedCredential.siteId);
@@ -366,7 +390,10 @@ var ChatService = class {
 				continue;
 			}
 			try {
-				const fetchFn = this.network ? (u, init) => this.network.fetch(u, init) : (u, init) => fetch(u, init);
+				const fetchFn = async (u, init) => {
+					params.signal.throwIfAborted();
+					return this.network ? this.network.fetch(u, init) : fetch(u, init);
+				};
 				let usedResponses = false;
 				let res = null;
 				if (useResponsesApi) {
@@ -388,10 +415,8 @@ var ChatService = class {
 						body: JSON.stringify(respBody),
 						signal: params.signal
 					});
-					if (respRes.status !== 404 && respRes.status !== 405 && respRes.status !== 501) {
-						res = respRes;
-						usedResponses = true;
-					}
+					res = await negotiateResponses(respRes);
+					usedResponses = Boolean(res);
 				}
 				if (!usedResponses) {
 					let bodyObj = {
@@ -405,7 +430,7 @@ var ChatService = class {
 					if (this.flags.isEnabled("protocolCompat")) {
 						bodyObj = protocolCompat.sanitizeChatPayload(bodyObj, protocolCompat.resolveModelCapabilities(params.model, site.id, Boolean(reasoningPatch.reasoning_effort)));
 					}
-					res = await fetchFn(`${site.openaiBase}/chat/completions`, {
+					res = await fetchFn(normalizeChatUrl(site.openaiBase), {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/json",
@@ -424,12 +449,12 @@ var ChatService = class {
 								retryBody = healed.healed;
 							}
 						}
-						if (!retryBody && bodyObj.stream_options) {
+						if (!retryBody && bodyObj.stream_options && /stream_options/i.test(errText)) {
 							const { stream_options: _s, ...withoutStreamOpts } = bodyObj;
 							retryBody = withoutStreamOpts;
 						}
 						if (retryBody) {
-							res = await fetchFn(`${site.openaiBase}/chat/completions`, {
+							res = await fetchFn(normalizeChatUrl(site.openaiBase), {
 								method: "POST",
 								headers: {
 									"Content-Type": "application/json",
@@ -445,12 +470,13 @@ var ChatService = class {
 				}
 				if (!res.ok) {
 					const errBody = await res.text().catch(() => "");
+					params.signal.throwIfAborted();
 					lastFailure = {
 						ok: false,
 						mode: "live",
 						siteId: site.id,
 						siteName: site.name,
-						text: `${site.name} 返回 HTTP ${res.status}：\n${errBody.slice(0, 350)}`,
+						text: site.name + " · " + relayError(res.status, errBody),
 						promptTokens: 0,
 						completionTokens: 0,
 						costCny: 0,
@@ -460,70 +486,31 @@ var ChatService = class {
 					};
 					if (pickedCredential.accountId) {
 						if (res.status === 401 || res.status === 403) this.db.v5.updateAccount(pickedCredential.accountId, { healthState: "auth_required" });
-						else if (res.status === 402 || res.status === 429 || res.status >= 500) this.db.v5.markAccountCooldown(pickedCredential.accountId, poolSettings.cooldownSeconds, `HTTP ${res.status}: ${errBody.slice(0, 180)}`);
+						else if (res.status === 402 || res.status === 429 || res.status >= 500) this.db.v5.markAccountCooldown(pickedCredential.accountId, poolSettings.cooldownSeconds, relayError(res.status, errBody));
 					}
 					if ((res.status === 401 || res.status === 402 || res.status === 403 || res.status === 429 || res.status >= 500) && idx + 1 < maxTries) continue;
 					return lastFailure;
 				}
-				let full = "";
-				let ttftMs = null;
-				let promptTokens = 0;
-				let completionTokens = 0;
-				if (usedResponses) {
-					const parsedResp = await consumeResponsesStream(res, {
-						startMs: start,
-						signal: params.signal,
-						onTextDelta: (delta, t) => {
-							if (ttftMs === null) ttftMs = t;
-							full += delta;
-							params.onDelta(delta, ttftMs);
-						}
-					});
-					promptTokens = parsedResp.usage.promptTokens;
-					completionTokens = parsedResp.usage.completionTokens;
-					if (parsedResp.status === "incomplete" && parsedResp.incompleteReason) {
-						const note = `\n\n> [提示：上游返回未完整状态（${parsedResp.incompleteReason}），已保留已生成正文]`;
-						full += note;
-						params.onDelta(note, ttftMs ?? Date.now() - start);
+				const consume = usedResponses ? consumeResponsesStream : consumeChatCompletionResponse;
+				const parsed = await consume(res, {
+					startMs: start,
+					signal: params.signal,
+					onTextDelta: (delta, t) => {
+						if (params.signal.aborted) return;
+						ttftMs ??= t;
+						full += delta;
+						params.onDelta(delta, ttftMs);
 					}
-				} else if ((res.headers.get("content-type") || "").includes("text/event-stream") && res.body) {
-					const reader = res.body.getReader();
-					const decoder = new TextDecoder();
-					let buffer = "";
-					while (true) {
-						const { done, value } = await reader.read();
-						if (done) break;
-						buffer += decoder.decode(value, { stream: true });
-						const lines = buffer.split(/\r?\n/);
-						buffer = lines.pop() ?? "";
-						for (const rawLine of lines) {
-							const line = rawLine.trim();
-							if (!line.startsWith("data:")) continue;
-							const payload = line.slice(5).trim();
-							if (!payload || payload === "[DONE]") continue;
-							try {
-								const json = JSON.parse(payload);
-								const delta = json.choices?.[0]?.delta?.content;
-								if (delta) {
-									if (ttftMs === null) ttftMs = Date.now() - start;
-									full += delta;
-									params.onDelta(delta, ttftMs);
-								}
-								if (json.usage) {
-									promptTokens = json.usage.prompt_tokens ?? promptTokens;
-									completionTokens = json.usage.completion_tokens ?? completionTokens;
-								}
-							} catch {}
-						}
-					}
-				} else {
-					const json = await res.json();
-					full = json.choices?.[0]?.message?.content?.trim() || "";
-					ttftMs = Date.now() - start;
-					if (full) params.onDelta(full, ttftMs);
-					promptTokens = json.usage?.prompt_tokens ?? 0;
-					completionTokens = json.usage?.completion_tokens ?? 0;
+				});
+				params.signal.throwIfAborted();
+				if (parsed.status === "incomplete") {
+					const reason = parsed.incompleteReason || parsed.finishReason || "上游提前结束";
+					throw new Error(`回复未完成（${reason}）`);
 				}
+				if (parsed.status !== "completed") throw new Error("响应流意外中断");
+				if (!full.trim()) throw new Error("模型未返回正文");
+				let promptTokens = parsed.usage.promptTokens ?? 0;
+				let completionTokens = parsed.usage.completionTokens ?? 0;
 				if (promptTokens === 0) promptTokens = Math.ceil(params.prompt.length / 3);
 				if (completionTokens === 0) completionTokens = Math.ceil(full.length / 3);
 				const { costCny, officialUsd } = this.estimatePricing(site.id, pickedCredential.groupId, params.model, promptTokens, completionTokens);
@@ -533,7 +520,7 @@ var ChatService = class {
 					mode: "live",
 					siteId: site.id,
 					siteName: site.name,
-					text: full || "（模型未返回内容）",
+					text: full,
 					promptTokens,
 					completionTokens,
 					costCny,
@@ -543,21 +530,23 @@ var ChatService = class {
 				};
 			} catch (err) {
 				const aborted = params.signal.aborted;
+				const reason = aborted ? "[已手动停止生成]" : `请求 ${site.name} 失败：${err instanceof Error ? err.message : String(err)}`;
 				lastFailure = {
 					ok: false,
 					mode: "live",
 					siteId: site.id,
 					siteName: site.name,
-					text: aborted ? "[已手动停止生成]" : `请求 ${site.name} 失败：${err instanceof Error ? err.message : String(err)}`,
+					text: full ? `${full}\n\n> ${reason}` : reason,
 					promptTokens: 0,
 					completionTokens: 0,
 					costCny: 0,
 					officialUsd: 0,
-					ttftMs: null,
+					ttftMs,
 					durationMs: Date.now() - start
 				};
-				if (!aborted && pickedCredential.accountId) this.db.v5.markAccountCooldown(pickedCredential.accountId, poolSettings.cooldownSeconds, err instanceof Error ? err.message : String(err));
-				if (aborted || idx + 1 >= maxTries) return lastFailure;
+				if (!aborted && !full && pickedCredential.accountId) this.db.v5.markAccountCooldown(pickedCredential.accountId, poolSettings.cooldownSeconds, err instanceof Error ? err.message : String(err));
+				// Never replay a request after visible output.
+				if (aborted || full || idx + 1 >= maxTries) return lastFailure;
 			}
 		}
 		return lastFailure ?? {
@@ -586,6 +575,13 @@ var ChatService = class {
 		this.abort(conv.id);
 		const ctrl = new AbortController();
 		this.controllers.set(conv.id, ctrl);
+		try {
+			return await this.sendInConversation(conv, input, cleanContent, ctrl);
+		} finally {
+			this.finishRequest(conv.id, ctrl);
+		}
+	}
+	async sendInConversation(conv, input, cleanContent, ctrl) {
 		const existing = this.db.listMessages(conv.id);
 		const nextTitle = !existing.some((m) => m.sender === "user") && conv.title.startsWith("新会话") ? cleanContent.replace(/^@\S+\s*/, "").slice(0, 22) || conv.title : conv.title;
 		this.db.updateConversation(conv.id, {
@@ -608,127 +604,120 @@ var ChatService = class {
 			attachedFiles: input.attachedFiles?.map((f) => f.relPath)
 		});
 		const promptWithFiles = this.buildFullPrompt(cleanContent, input.attachedFiles);
-		try {
-			if (input.mode === "ensemble") return {
-				userMessage,
-				assistantMessage: await this.executeEnsemble({
-					conversationId: conv.id,
-					promptWithFiles,
-					rawGoal: cleanContent,
-					teamId: input.teamId ?? conv.teamId ?? "team-patter-core",
-					siteId: input.siteId,
-					keyId: input.keyId,
-					requirePlanApproval: Boolean(input.requirePlanApproval),
-					signal: ctrl.signal
-				})
-			};
-			if (input.mode === "arena") return {
-				userMessage,
-				assistantMessage: await this.executeArena({
-					conversationId: conv.id,
-					promptWithFiles,
-					rawPrompt: cleanContent,
-					left: input.arenaLeft ?? {
-						workerKind: "antigravity",
-						siteId: null,
-						model: "gemini-4-neon"
-					},
-					right: input.arenaRight ?? {
-						workerKind: "api",
-						siteId: input.siteId ?? "site-digitalcats",
-						model: input.model
-					},
-					keyId: input.keyId,
-					signal: ctrl.signal
-				})
-			};
-			const roles = this.db.listRoles();
-			let delegatedRole;
-			if (input.delegatedRoleId) delegatedRole = roles.find((r) => r.id === input.delegatedRoleId);
-			else {
-				const m = cleanContent.match(/@([^\s]+)/);
-				if (m) delegatedRole = roles.find((r) => r.name === m[1] || r.name.includes(m[1]));
-			}
-			const effectiveWorker = delegatedRole ? delegatedRole.workerKind : input.workerKind;
-			const effectiveModel = delegatedRole ? delegatedRole.preferredModel : input.model;
-			const effectivePrompt = delegatedRole ? `你现在的角色是「${delegatedRole.name}」。职责：${delegatedRole.systemPrompt}\n\n用户请求：${promptWithFiles}` : promptWithFiles;
-			const placeholder = this.db.addMessage({
+		if (input.mode === "ensemble") return {
+			userMessage,
+			assistantMessage: await this.executeEnsemble({
 				conversationId: conv.id,
-				sender: "assistant",
-				authorName: delegatedRole ? delegatedRole.name : effectiveWorker === "antigravity" ? "本机反重力" : "中转站助手",
-				authorWorker: effectiveWorker,
-				model: effectiveModel,
-				siteName: effectiveWorker === "antigravity" ? "本机反重力" : "连接中…",
-				content: ""
-			});
-			const outcome = await this.runSingleWorker({
-				workerKind: effectiveWorker,
+				promptWithFiles,
+				rawGoal: cleanContent,
+				teamId: input.teamId ?? conv.teamId ?? "team-patter-core",
 				siteId: input.siteId,
 				keyId: input.keyId,
-				model: effectiveModel,
-				prompt: effectivePrompt,
-				reasoningEffort: input.reasoningEffort ?? conv.reasoningEffort,
-				contextBudgetK: input.contextBudgetK ?? conv.contextBudgetK,
-				history: existing,
-				signal: ctrl.signal,
-				onDelta: (delta, ttftMs) => {
-					this.emitStream({
-						conversationId: conv.id,
-						messageId: placeholder.id,
-						kind: "delta",
-						textDelta: delta,
-						ttftMs
-					});
-				}
-			});
-			let delegation = null;
-			if (delegatedRole) delegation = {
-				targetRoleName: delegatedRole.name,
-				targetRoleAvatar: delegatedRole.avatar,
-				targetWorker: delegatedRole.workerKind,
-				targetModel: effectiveModel,
-				taskPrompt: cleanContent.replace(/^@\S+\s*/, "").trim() || cleanContent,
-				summary: outcome.text.replace(/\s+/g, " ").slice(0, 140),
-				status: outcome.ok ? "done" : "error",
-				durationMs: outcome.durationMs,
-				costCny: outcome.costCny
-			};
-			const finalMessage = this.db.updateMessage(placeholder.id, {
-				content: outcome.text,
-				siteName: outcome.siteName,
-				delegation,
-				ttftMs: outcome.ttftMs,
-				durationMs: outcome.durationMs,
-				costCny: outcome.costCny
-			});
-			if (outcome.mode === "live") this.db.recordUsage({
-				source: "chat",
-				siteId: outcome.siteId,
-				siteName: outcome.siteName,
-				model: effectiveModel,
-				promptTokens: outcome.promptTokens,
-				completionTokens: outcome.completionTokens,
-				costCny: outcome.costCny,
-				officialUsd: outcome.officialUsd,
-				latencyMs: outcome.durationMs,
-				ok: outcome.ok
-			});
-			this.emitStream({
+				requirePlanApproval: Boolean(input.requirePlanApproval),
+				signal: ctrl.signal
+			})
+		};
+		if (input.mode === "arena") return {
+			userMessage,
+			assistantMessage: await this.executeArena({
 				conversationId: conv.id,
-				messageId: finalMessage.id,
-				kind: ctrl.signal.aborted ? "aborted" : "complete",
-				finalMessage
-			});
-			return {
-				userMessage,
-				assistantMessage: finalMessage
-			};
-		} finally {
-			this.controllers.delete(conv.id);
-			try {
-				this.db.updateConversation(conv.id, { status: "idle" });
-			} catch {}
+				promptWithFiles,
+				rawPrompt: cleanContent,
+				left: input.arenaLeft ?? {
+					workerKind: "antigravity",
+					siteId: null,
+					model: "gemini-4-neon"
+				},
+				right: input.arenaRight ?? {
+					workerKind: "api",
+					siteId: input.siteId ?? "site-digitalcats",
+					model: input.model
+				},
+				keyId: input.keyId,
+				signal: ctrl.signal
+			})
+		};
+		const roles = this.db.listRoles();
+		let delegatedRole;
+		if (input.delegatedRoleId) delegatedRole = roles.find((r) => r.id === input.delegatedRoleId);
+		else {
+			const m = cleanContent.match(/@([^\s]+)/);
+			if (m) delegatedRole = roles.find((r) => r.name === m[1] || r.name.includes(m[1]));
 		}
+		const effectiveWorker = delegatedRole ? delegatedRole.workerKind : input.workerKind;
+		const effectiveModel = delegatedRole ? delegatedRole.preferredModel : input.model;
+		const effectivePrompt = delegatedRole ? `你现在的角色是「${delegatedRole.name}」。职责：${delegatedRole.systemPrompt}\n\n用户请求：${promptWithFiles}` : promptWithFiles;
+		const placeholder = this.db.addMessage({
+			conversationId: conv.id,
+			sender: "assistant",
+			authorName: delegatedRole ? delegatedRole.name : effectiveWorker === "antigravity" ? "本机反重力" : "中转站助手",
+			authorWorker: effectiveWorker,
+			model: effectiveModel,
+			siteName: effectiveWorker === "antigravity" ? "本机反重力" : "连接中…",
+			content: ""
+		});
+		const outcome = await this.runSingleWorker({
+			workerKind: effectiveWorker,
+			siteId: input.siteId,
+			keyId: input.keyId,
+			model: effectiveModel,
+			prompt: effectivePrompt,
+			reasoningEffort: input.reasoningEffort ?? conv.reasoningEffort,
+			contextBudgetK: input.contextBudgetK ?? conv.contextBudgetK,
+			history: existing,
+			signal: ctrl.signal,
+			onDelta: (delta, ttftMs) => {
+				this.emitStream({
+					conversationId: conv.id,
+					messageId: placeholder.id,
+					kind: "delta",
+					textDelta: delta,
+					ttftMs
+				});
+			}
+		});
+		let delegation = null;
+		if (delegatedRole) delegation = {
+			targetRoleName: delegatedRole.name,
+			targetRoleAvatar: delegatedRole.avatar,
+			targetWorker: delegatedRole.workerKind,
+			targetModel: effectiveModel,
+			taskPrompt: cleanContent.replace(/^@\S+\s*/, "").trim() || cleanContent,
+			summary: outcome.text.replace(/\s+/g, " ").slice(0, 140),
+			status: outcome.ok ? "done" : "error",
+			durationMs: outcome.durationMs,
+			costCny: outcome.costCny
+		};
+		const finalMessage = this.db.updateMessage(placeholder.id, {
+			content: outcome.text,
+			siteName: outcome.siteName,
+			delegation,
+			ttftMs: outcome.ttftMs,
+			durationMs: outcome.durationMs,
+			costCny: outcome.costCny
+		});
+		if (outcome.mode === "live") this.db.recordUsage({
+			source: "chat",
+			siteId: outcome.siteId,
+			siteName: outcome.siteName,
+			model: effectiveModel,
+			promptTokens: outcome.promptTokens,
+			completionTokens: outcome.completionTokens,
+			costCny: outcome.costCny,
+			officialUsd: outcome.officialUsd,
+			latencyMs: outcome.durationMs,
+			ok: outcome.ok
+		});
+		this.emitStream({
+			conversationId: conv.id,
+			messageId: finalMessage.id,
+			kind: ctrl.signal.aborted ? "aborted" : "complete",
+			finalMessage
+		});
+		return {
+			userMessage,
+			assistantMessage: finalMessage
+		};
 	}
 	async executeEnsemble(params) {
 		const team = this.db.listTeams().find((t) => t.id === params.teamId) ?? this.db.listTeams()[0];
@@ -738,6 +727,7 @@ var ChatService = class {
 			"role-coder",
 			"role-reviewer"
 		]).map((id) => allRoles.find((r) => r.id === id)).filter((r) => Boolean(r)).slice(0, 3);
+		if (!teamRoles.length) throw new Error("团队中没有可用角色，请检查团队配置");
 		const initialSteps = teamRoles.map((r, idx) => ({
 			stepId: `step-${idx + 1}`,
 			roleId: r.id,
@@ -783,7 +773,7 @@ var ChatService = class {
 			});
 			return saved;
 		}
-		if (params.requirePlanApproval && teamRoles.length > 1) {
+		if (params.requirePlanApproval && teamRoles.length > 1 && ensemble.steps[0].status === "done") {
 			ensemble.status = "awaiting_approval";
 			this.pendingEnsembles.set(msg.id, {
 				conversationId: params.conversationId,
@@ -811,33 +801,32 @@ var ChatService = class {
 	async approveEnsemble(conversationId, messageId) {
 		const pending = this.pendingEnsembles.get(messageId);
 		const msg = this.db.getMessage(messageId);
-		if (!pending || !msg?.ensemble) throw new Error("未找到待批准的合奏任务");
-		this.pendingEnsembles.delete(messageId);
+		if (!pending || pending.conversationId !== conversationId || msg?.conversationId !== conversationId || msg.ensemble?.status !== "awaiting_approval") throw new Error("未找到待批准的合奏任务");
+		if (this.controllers.has(conversationId)) throw new Error("当前会话正在生成，请稍后批准");
 		const ctrl = new AbortController();
 		this.controllers.set(conversationId, ctrl);
-		this.db.updateConversation(conversationId, { status: "running" });
 		try {
+			this.db.updateConversation(conversationId, { status: "running" });
+			this.pendingEnsembles.delete(messageId);
 			const ensemble = msg.ensemble;
 			ensemble.status = "running";
 			return await this.finishRemainingEnsembleSteps(conversationId, messageId, ensemble, pending.teamRoles, pending.promptWithFiles, pending.siteId, pending.keyId, ctrl.signal);
 		} finally {
-			this.controllers.delete(conversationId);
-			try {
-				this.db.updateConversation(conversationId, { status: "idle" });
-			} catch {}
+			this.finishRequest(conversationId, ctrl);
 		}
 	}
 	async finishRemainingEnsembleSteps(conversationId, messageId, ensemble, teamRoles, promptWithFiles, siteId, keyId, signal) {
 		let accumulatedContext = ensemble.steps[0]?.output ?? "";
 		for (let i = 1; i < teamRoles.length; i++) {
-			if (signal.aborted) break;
+			if (signal.aborted || ensemble.steps[i - 1].status !== "done") break;
 			await this.runEnsembleStep(conversationId, messageId, ensemble, i, teamRoles[i], promptWithFiles, accumulatedContext, siteId, keyId, signal);
 			accumulatedContext += `\n\n【${teamRoles[i].name}产出】\n${ensemble.steps[i].output}`;
 		}
-		ensemble.status = signal.aborted ? "aborted" : "done";
+		const failed = ensemble.steps.find(step => step.status === "error");
+		ensemble.status = signal.aborted || failed ? "aborted" : "done";
 		const totalDuration = ensemble.steps.reduce((acc, s) => acc + s.durationMs, 0);
 		const hasSimulated = ensemble.steps.some((s) => s.mode === "simulated");
-		const summaryText = signal.aborted ? "团队合奏已中止。" : `已完成 **${ensemble.steps.length} 个角色合奏**（总耗时 ${(totalDuration / 1e3).toFixed(1)} 秒，实付 ¥${ensemble.totalCostCny.toFixed(4)}）。点击上方任意角色标签可查看其完整产出。${hasSimulated ? "\n提示：部分角色因尚未绑定中转站 Key 以「演练模式」呈现，在底栏「站点与 Key」贴一把 Key 即可全员真调。" : ""}`;
+		const summaryText = signal.aborted ? "团队合奏已中止。" : failed ? `「${failed.roleName}」执行失败，合奏已停止。请查看该步骤的错误信息。` : `已完成 **${ensemble.steps.length} 个角色合奏**（总耗时 ${(totalDuration / 1e3).toFixed(1)} 秒，实付 ¥${ensemble.totalCostCny.toFixed(4)}）。点击上方任意角色标签可查看其完整产出。${hasSimulated ? "\n提示：部分角色因尚未绑定中转站 Key 以「演练模式」呈现，在底栏「站点与 Key」贴一把 Key 即可全员真调。" : ""}`;
 		const saved = this.db.updateMessage(messageId, {
 			content: summaryText,
 			ensemble,
@@ -847,7 +836,7 @@ var ChatService = class {
 		this.emitStream({
 			conversationId,
 			messageId,
-			kind: signal.aborted ? "aborted" : "complete",
+			kind: ensemble.status === "aborted" ? "aborted" : "complete",
 			finalMessage: saved
 		});
 		return saved;
@@ -999,7 +988,7 @@ var ChatService = class {
 		const totalCost = arena.left.costCny + arena.right.costCny;
 		const totalDuration = Math.max(arena.left.durationMs, arena.right.durationMs);
 		const saved = this.db.updateMessage(msg.id, {
-			content: `PK 完成！你可以直观对比两边首字速度、回答质量与真实人民币花费，点击下方 **「🏆 选这家更强」** 留作通道参考。`,
+			content: params.signal.aborted ? "双通道对比已停止。" : [arena.left, arena.right].some(side => side.status === "error") ? "有通道请求失败，请查看各通道的结果。" : `PK 完成！你可以直观对比两边首字速度、回答质量与真实人民币花费，点击下方 **「🏆 选这家更强」** 留作通道参考。`,
 			arena,
 			durationMs: totalDuration,
 			costCny: totalCost
@@ -1007,7 +996,7 @@ var ChatService = class {
 		this.emitStream({
 			conversationId: params.conversationId,
 			messageId: msg.id,
-			kind: "complete",
+			kind: params.signal.aborted ? "aborted" : "complete",
 			finalMessage: saved
 		});
 		return saved;

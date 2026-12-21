@@ -245,6 +245,9 @@ interface P6FleetWorker {
 }
 
 interface P6FleetSession {
+  canRetry?: boolean;
+  shareResults?: boolean;
+  retryOf?: string;
   fleetId: string;
   goal: string;
   repoRoot: string;
