@@ -12,13 +12,18 @@ assert.ok(!files.some(f=>/(^|[\\/])(Preview-Data|app-update.yml|patter.db|auto-c
 const extract=(archive,f)=>asar.extractFile(archive,path.normalize(f))
 const meta=JSON.parse(extract(pack,'package.json'))
 assert.equal(meta.patterPreview,true)
-assert.equal(meta.version,'6.3.0-beta.1')
+assert.equal(meta.version,'8.6.0-local.1')
 assert.ok(!fs.existsSync(root+'/resources/app'))
 const getFiles=archive=>asar.listPackage(archive).map(f=>f.slice(1)).filter(f=>!asar.statFile(archive,f).files)
+// Real workstation migrations must remain operational alongside new plans.
 const input=getFiles('base/app.asar')
 const output=getFiles(pack)
 const css=path.normalize('out/renderer-v55/assets/home.css')
 const added=[css]
+for(const [name,file] of Object.entries(require('../src/install.cjs').additions())){
+ assert.ok(extract(pack,name).equals(fs.readFileSync(file)),name)
+ added.push(path.normalize(name))
+}
 const fonts='node_modules/@fontsource-variable/noto-sans-sc'
 const asset=(file,src)=>{
  const name=path.normalize('out/renderer-v55/assets/'+file)
@@ -40,8 +45,9 @@ assert.equal(vi.OriginalFilename,'Patter-Studio.exe')
 
 const changed=input.filter(f=>!extract(pack,f).equals(extract('base/app.asar',f))).sort()
 const readiness='out/main/services/agents/agentReadiness.js'
-assert.deepEqual(changed,['package.json','out/renderer-v55/index.html','out/renderer-v55/assets/extension-v55.js',readiness].map(f=>path.normalize(f)).sort())
-const aliases='\n  "ext:codex": "codex_cli",\n  "ext:claude-code": "claude_cli",'
-assert.equal(extract(pack,readiness).toString().replace(aliases,''),extract('base/app.asar',readiness).toString())
+assert.deepEqual(changed,['out/main/index.js','out/preload/index.js','package.json','out/renderer-v55/index.html','out/renderer-v55/assets/extension-v55.js',readiness].map(f=>path.normalize(f)).sort())
+const once=(s,a,b)=>{assert.equal(s.split(a).length,2);return s.replace(a,()=>b)}
+assert.equal(extract(pack,readiness).toString(),require('../src/readiness-patch.cjs').patchReadiness(extract('base/app.asar',readiness).toString(),once))
+assert.match(extract(pack,'out/main/index.js').toString(),/assertTrustedSender\(event,p621SenderDeps,"patter:studio:desk"\)/)
 assert.ok(extract(pack,css).length>1000)
 console.log('PASS portable, compared',input.length,'original files. Changed:',changed,'added resources:',added.length)

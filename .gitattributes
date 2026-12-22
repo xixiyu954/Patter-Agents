@@ -11,3 +11,4 @@ out/renderer/** -text
 # Preserve shipped runtime bytes and the exact, locally verified workspace resources.
 studio/runtime/** -text
 studio/src/** -text
+studio/extensions/out/** -text

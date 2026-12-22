@@ -111,6 +111,7 @@ exports.check=async(app,page,input,dir)=>{
    assert.equal(git(folder,'rev-parse','HEAD'),start)
    assert.equal(git(folder,'status','--porcelain'),'')
    assert.equal(git(folder,'branch','--show-current'),'main')
+   assert.equal(await page.evaluate(async()=>(await window.patter.studioDesk({domain:'review',action:'peek'})).data.pending),false)
    await page.screenshot({path:'build/approval-fixture.png'})
    console.log('PASS approval + four worktree approvals, 4 real isolated Git diffs awaiting review, main clean, simulated workers only')
  }catch(e){console.log(JSON.stringify(await read()).slice(0,1150));throw e}

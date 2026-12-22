@@ -1,13 +1,15 @@
 {
  "name": "patter-studio",
  "private": true,
- "version": "6.3.0-beta.1",
+ "version": "8.6.0-local.1",
  "scripts": {
   "build": "node build.cjs",
-  "test": "node --test tests/plan.test.cjs tests/workflow.test.cjs",
+  "test": "node --test tests/*.test.cjs",
   "pack": "node build.cjs --portable",
   "runtime": "npm ci --prefix runtime --ignore-scripts --no-audit --no-fund",
-  "verify": "node tests/portable.cjs"
+  "verify": "node tests/portable.cjs",
+  "gates": "node tests/extension-gates.cjs",
+  "accept": "node --test tests/upgrade.test.cjs && node tests/portable.cjs && node tests/extension-gates.cjs --portable"
  },
  "devDependencies": {
   "@electron/asar": "3.4.1",

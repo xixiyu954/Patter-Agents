@@ -34,8 +34,15 @@ exports.createStudio=function(React){
   useLayoutEffect(()=>{
    const el=ref.current,before=document.activeElement
    el.showModal()
+   // Saving temporarily disables the focused action. Handle Escape even when
+   // Chromium moves focus outside the dialog during that time.
+   const escape=e=>{
+    if(e.key!=='Escape'||composing(e)||!el.open||document.querySelector('.p6-approval-drawer'))return
+    e.preventDefault();e.stopPropagation();close()
+   }
+   window.addEventListener('keydown',escape,true)
    el.querySelector('input[type=search],button[aria-pressed=true],.ps-option')?.focus()
-   return ()=>{el.close();if(before?.isConnected)before.focus({preventScroll:true})}
+   return ()=>{window.removeEventListener('keydown',escape,true);el.close();if(before?.isConnected)before.focus({preventScroll:true})}
   },[name])
   return <dialog ref={ref} className="ps-sheet" id="panel" {...tid('sheet-'+name)} aria-labelledby="ps-sheet-title" onKeyDown={e=>{if(e.key==="Escape"&&!composing(e)){e.preventDefault();e.stopPropagation();close()}}} onCancel={e=>{e.preventDefault();close()}}
    onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}}>
@@ -50,6 +57,7 @@ exports.createStudio=function(React){
    <main id="ps-main" tabIndex="-1"><Rail step={step} back={back}/>{children}</main>
   </div>
  }
+ const DeskView=require('./Desk.jsx').createDeskView(React,Icon)
  function Studio(p){
   const {draft,setDraft,repo,session,channel,disabled,plan,setPlan,stage,setStage,night,toggleTheme}=p
   const [sheet,setSheet]=useState('')
@@ -61,8 +69,30 @@ exports.createStudio=function(React){
   const current=editing?1:0
   const close=()=>setSheet('')
   const show=which=>{setQuery('');setIndex(0);setSheet(which)}
-  const newTask=()=>{close();p.newTask();setDraft('');setPlan(null);setInsert(null);setStage('compose')}
+  const newTask=()=>{close();p.newTask();setNotes({});setDraft('');setPlan(null);setInsert(null);setStage('compose')}
   const goBack=()=>{focusNext.current=true;setStage('compose')}
+  const [tab,setTab]=useState('library')
+  // Unsubmitted notes stay in this window, separately per scope.
+  const [receipt,receiptState]=useState(null)
+  useEffect(()=>{
+   if(!p.ready||editing)return
+   let disposed=false
+   window.patter.studioDesk({domain:'review',action:'peek'}).then(r=>{
+    if(!disposed&&r.ok)receiptState(r.data.pending?r.data.id:null)
+   }).catch(()=>{})
+   return ()=>{disposed=true}
+  },[p.ready,editing])
+  const acknowledge=async()=>{
+   const r=await window.patter.studioDesk({domain:'review',action:'finish',id:receipt}).catch(()=>null)
+   if(r?.ok)receiptState(null)
+  }
+  const [notes,setNotes]=useState({})
+  const showDesk=(initial=editing?'flows':'library')=>{setTab(initial);show('desk')}
+  const restore=r=>{
+   const next=workflow.changeKind(workflow.start(r.goal,repo,session),r.kind)
+   setStage('plan');setPlan({...next,rows:r.rows,selected:r.rows.find(item=>item.enabled)?.id||r.rows[0].id})
+   setDraft(r.goal);setInsert(null);close()
+  }
   const openPlan=()=>{
    if(!goal||disabled)return
    if(!plan||plan.goal!==goal||plan.repo!==repo||plan.session!==session)setPlan(workflow.start(goal,repo,session))
@@ -81,30 +111,32 @@ exports.createStudio=function(React){
    return ()=>window.removeEventListener('keydown',keys,true)
   },[editing])
   const change=value=>{setDraft(value);setInsert(null);if(plan&&value.trim()!==plan.goal)setPlan(null)}
-  function add(text){
+  function add(text,source=''){
    if(disabled)return
    const el=field.current
    const [a,b]=selection.current||[el.selectionStart,el.selectionEnd]
    const next=draft.slice(0,a)+text+draft.slice(b)
-   setInsert({original:draft,next,a,b});setDraft(next);setPlan(null);setSample('');close()
+   setInsert({original:draft,next,a,b,source,prior:plan});setDraft(next);setPlan(null);setSample('');close()
    requestAnimationFrame(()=>{el.focus();el.setSelectionRange(a+text.length,a+text.length);selection.current=null})
   }
   function undoSeed(){
    if(!insert||draft!==insert.next)return
    const {original,a,b}=insert
    change(original)
+   if(insert.prior?.session===session&&insert.prior?.repo===repo)setPlan(insert.prior)
    requestAnimationFrame(()=>{field.current.focus();field.current.setSelectionRange(a,b)})
   }
   const action=(n,label,fn,keys)=>({n,label,fn,keys})
   const commands=[
    action('shelf','从模板起稿',()=>show('templates')),action('tune','推理与上下文',()=>show('settings')),
+   action('shelf','资料库 · 搜索记忆',()=>showDesk('library')),action('split','打开工作流',()=>showDesk('flows')),action('pulse','本地验证室',()=>showDesk('lab')),
    action('folder','选择工作区',p.pick),action('inbox','会话记录',p.history),action('ship','舰队与工作树',()=>p.navigate('ops')),
    action('grid','项目看板',()=>p.navigate('kanban')),action('coins','司库与额度',()=>p.navigate('treasury')),
    action('group','智能体与技能',()=>p.navigate('skills')),action('gear','应用设置',()=>p.navigate('ops',true)),
    action('rain','切回驾驶舱',p.legacy),action('help','键盘与帮助',()=>show('help'))
   ].filter(c=>c.label.toLowerCase().includes(query.trim().toLowerCase()))
   const run=c=>{if(c){close();c.fn()}}
-  const titles={command:'快速操作',templates:'从模板起稿',settings:'运行参数',help:'使用工作室',new:'新建会话'}
+  const titles={desk:'资料与工具',command:'快速操作',templates:'从模板起稿',settings:'运行参数',help:'使用工作室',new:'新建会话'}
   const quick=(k,n,title,fn,attrs={})=><button key={k} {...tid('studio-'+k)} {...attrs} onClick={fn}><Icon n={n}/>{title}</button>
   const topicButtons=seeds.map(([k,n,t,s,text])=><button key={k} data-seed={k==='research'?'compare':k==='video'?'script':k} {...tid('seed-'+k)}
     disabled={disabled} title={text} onClick={()=>add(text)} onMouseEnter={()=>setSample(text)} onMouseLeave={()=>setSample('')}
@@ -125,6 +157,7 @@ exports.createStudio=function(React){
     {quick('new','plus','新建',()=>draft?show('new'):newTask(),{id:'blank',disabled})}
     {quick('history','inbox','会话',p.history)}
     {!editing&&quick('templates','shelf','模板',()=>show('templates'),{id:'library'})}
+    {quick('desk','shelf','资料库',()=>showDesk(),{title:'记忆、已保存的工作流与验证室'})}
     {quick('fleet','ship','舰队',()=>p.navigate('ops'))}
     {quick('board','grid','看板',()=>p.navigate('kanban'))}
     <div className="spacer"/>
@@ -132,7 +165,13 @@ exports.createStudio=function(React){
     {quick('config','gear','设置',()=>p.navigate('ops',true))}
     {quick('help','help','帮助',()=>show('help'))}
    </>}>
-   {editing?<Planner {...{plan,setPlan,goBack,disabled,show}} transfer={p.transfer}/>:<section id="compose">
+   {editing?<Planner {...{plan,setPlan,goBack,disabled,showDesk}} transfer={p.transfer}/>:<section id="compose">
+    {receipt&&<div className="ds-recovery" {...tid('review-recovery')} role="alert">
+     <Icon n="shield"/><div><strong>上次舰队任务中断，请核对进度</strong>
+      <p>工作室没有自动重新派发。请先查看舰队进度，避免重复提交。</p></div>
+     <div className="spacer"/><button onClick={()=>p.navigate('ops')}>查看舰队<Icon n="arrow"/></button>
+     <button {...tid('ack-recovery')} onClick={acknowledge}>已核对</button>
+    </div>}
     <div className="hero"><div><h1>今天想完成什么？</h1><p>先看看分工，再决定是否交给舰队。</p></div><Landscape/></div>
     <section className="paper">
      <textarea id="goal" ref={field} className="p6-composer-textarea" aria-label="任务目标" rows={3} spellCheck={false}
@@ -153,15 +192,15 @@ exports.createStudio=function(React){
      </div>
     </section>
     <div className="meta"><span>{goal?'本地推荐 · '+kinds[recommend(goal)]+'　'+Array.from(draft).length+' 字':'本地规划不调用模型'}</span>
-     {insert&&<button className="ps-revert" onClick={undoSeed}><Icon n="undo"/>撤销插入</button>}
+     {insert&&<button className="ps-revert" onClick={undoSeed}><Icon n="undo"/>{insert.source?'已插入'+insert.source+' · 撤销':'撤销插入'}</button>}
      <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 规划</span></div>
     {p.error&&<div role="alert" className="ps-error">{p.error}</div>}
     <div id="ideas">{topicButtons}</div><div id="sample">{sample}</div>
     </section>}
    {sheet&&<Sheet key={sheet} name={sheet} title={titles[sheet]} close={close}>
-    {sheet==='settings'?settings:sheet==='templates'?<div className="ps-picks">{topicButtons}<p>{sample||'插入到光标所在位置，按 Ctrl + Z 可以撤销。'}</p></div>:
+    {sheet==='desk'?<DeskView {...{repo,draft,plan,editing,disabled,restore,notes,setNotes}} initial={tab} insert={add}/>:sheet==='settings'?settings:sheet==='templates'?<div className="ps-picks">{topicButtons}<p>{sample||'插入到光标所在位置，按 Ctrl + Z 可以撤销。'}</p></div>:
     sheet==='new'?<><p>将清空当前草稿和临时分工，已经保存的会话会保留。</p><div className="ps-confirm"><button onClick={close}>继续编辑</button><button className="primary" onClick={newTask}>确认新建</button></div></>:
-    sheet==='help'?<><p>Enter 换行，Ctrl + Enter 先规划，Ctrl + K 搜索操作。用 Tab 切换控件，Esc 返回上一层。</p><p>直接派发会使用当前通道。舰队需要已初始化的 Git 仓库，启动及工作树创建分别审批。</p><p>版本 6.3.0-beta.1 · 便携版<br/>数据保存在程序旁的 Preview-Data 文件夹。</p></>:
+    sheet==='help'?<><p>Enter 换行，Ctrl + Enter 先规划，Ctrl + K 搜索操作。用 Tab 切换控件，Esc 返回上一层。</p><p>直接派发会使用当前通道。舰队需要已初始化的 Git 仓库，启动及工作树创建分别审批。</p><p>资料库可保留记忆与分工，验证室只能做本地检查。<br/>版本 8.6.0-local.1 · 本机验收版<br/>数据保存在程序旁的 Preview-Data 文件夹。</p></>:
     <div className="ps-command"><input type="search" autoComplete="off" placeholder="搜索操作…" aria-label="搜索操作" {...tid('command-search')} value={query} onChange={e=>{setQuery(e.target.value);setIndex(0)}}
      onKeyDown={e=>{if(composing(e))return
       if(e.key==='Enter'){e.preventDefault();run(commands[index])}
@@ -219,7 +258,7 @@ exports.createStudio=function(React){
   return <label>执行端<select {...tid('pt-plan-engine')} disabled={locked} value={row.engine} onChange={e=>update(e.target.value)}>
    {Object.entries(engines).map(([key,value])=><option value={key} key={key}>{value}</option>)}</select></label>
  }
- function Planner({plan,setPlan,goBack,disabled,transfer}){
+ function Planner({plan,setPlan,goBack,disabled,transfer,showDesk}){
   const {rows,kind,goal,selected,stack}=plan
   const {error,count,batches}=analyze(rows,goal)
   const row=rows.find(r=>r.id===selected)
@@ -234,6 +273,7 @@ exports.createStudio=function(React){
    </div>
    <div className="work">
     <section className="graph"><div className="heading"><strong>依赖关系</strong><div className="spacer"/>
+     <button className="ds-open" {...tid('open-flows')} onClick={()=>showDesk('flows')}><Icon n="split"/>工作流</button>
      <button id="undo" {...tid('pt-plan-undo')} disabled={!stack.length} onClick={()=>setPlan(workflow.undo)}><Icon n="undo"/>撤销</button>
     </div>
      <Flow {...{rows,batches,error,selected}} select={id=>setPlan(s=>({...s,selected:id,last:null}))}/>

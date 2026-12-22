@@ -35,5 +35,6 @@ module.exports=async function verifyRejection(app,page,input){
  await page.waitForTimeout(400)
  assert.ok(await launch.isEnabled())
  assert.deepEqual(fs.readdirSync(folder),[])
+ assert.equal(await page.evaluate(async()=>(await window.patter.studioDesk({domain:'review',action:'peek'})).data.pending),false)
  console.log('PASS approval opened, rejected by UI, no worktree')
 }

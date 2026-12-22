@@ -29,7 +29,7 @@ module.exports=hook=>{
         }):null;
         const dockTabs = [`)
  hook('"data-tab": activeTab,','"data-tab": activeTab, "data-studio": studioSurface?"active":"off", "data-studio-skin":studioEnabled?(studioNight?"night":"day"):"classic",')
- hook('div("p6-titlebar-drag", el("span", "", `Patter · 淅语   /   规划预览版   ·   独立数据`)),','studioSurface?studioPanel:div("p6-titlebar-drag",el("span","","Patter · 淅语 6.3.0-beta.1   /   便携版")),')
+ hook('div("p6-titlebar-drag", el("span", "", `Patter · 淅语   /   规划预览版   ·   独立数据`)),','studioSurface?studioPanel:div("p6-titlebar-drag",el("span","","Patter · 淅语 8.6.0-local.1   /   便携版")),')
  hook('jsx(P621Rain, {','studioSurface?null:jsx(P621Rain, {')
  hook('jsx(P621Sky, { sky: skyState, nebula: nebulaOn })','studioSurface?null:jsx(P621Sky, { sky: skyState, nebula: nebulaOn })')
  hook('jsx(P6ConduitCanvas, {','studioSurface?null:jsx(P6ConduitCanvas, {')
@@ -61,4 +61,18 @@ module.exports=hook=>{
             back:step=>{if(!busy){props.onClose();props.onStudioReturn(repoRoot.trim(),activeRows,step)}}
         });
         `+backdrop)
+ // Persist only a pending marker. If the process exits before the result,
+ // startup warns the operator and has no code path to repeat the request.
+ hook('submitting.current = true;',`let receipt=null;
+            submitting.current = true;`)
+ hook('await props.onLaunch({ goal: cleanGoal,',`if(props.studio && props.initialRows){
+                    const state=await window.patter.studioDesk({domain:'review',action:'begin'});
+                    if(!state?.ok)throw Error(state?.error||'无法记录审批状态，请检查本机资料');
+                    receipt=state.data.id;
+                }
+                await props.onLaunch({ goal: cleanGoal,`)
+ hook('submitting.current = false;',`if(receipt){
+                    await window.patter.studioDesk({domain:'review',action:'finish',id:receipt}).catch(()=>{});
+                }
+                submitting.current = false;`)
 }
