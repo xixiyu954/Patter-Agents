@@ -1,0 +1,101 @@
+/* The desktop chrome belongs to the OS above the top right controls. */
+.p6-shell[data-studio=active] {display:block!important;background:#f6f6f0!important;padding:0!important;overflow:hidden;isolation:isolate}
+.p6-shell[data-studio=active]>.p6-bg-geometry{display:none}
+.p6-shell .ps {--sans:'Noto Sans SC Variable','Source Han Sans CN','Microsoft YaHei UI',sans-serif;
+ --serif:'Noto Serif SC','Source Han Serif CN',serif;font:400 15px/1.6 var(--sans);position:fixed;inset:0;z-index:4;
+ box-sizing:border-box;user-select:none;overflow:auto;letter-spacing:normal;text-shadow:none;font-synthesis:none;
+ scrollbar-width:thin;scrollbar-color:var(--line) transparent;isolation:isolate}
+.p6-shell .ps * {scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+.ps header {padding-right:max(164px,calc(100vw - env(titlebar-area-width,100vw) + 12px));-webkit-app-region:drag}
+.ps header button,.ps aside,.ps main,.ps dialog {-webkit-app-region:no-drag}
+.ps .brand i {color:var(--accent)}
+.ps main{display:block;background:none;position:static;overflow:visible}
+.ps label,.ps button,.ps [role=button] {letter-spacing:normal;text-transform:none;box-shadow:none}
+.ps button:active:not(:disabled){translate:0 1px}
+.ps input,.ps textarea,.ps select,.ps #summary,.ps #impact,.ps #sample{user-select:text}
+.ps h1,.ps h2,.ps p,.ps label{color:inherit}
+.ps p{color:var(--muted)}
+.ps :is(button,input,textarea,select){font-family:var(--sans)}
+.p6-shell .ps #goal.p6-composer-textarea {display:block;box-sizing:border-box;max-height:none;min-height:0;height:clamp(108px,14.3vh,174px);padding:1px 6px;
+ border:0;background:none;outline:0;box-shadow:none;resize:none;color:var(--ink);caret-color:var(--accent);text-shadow:none;cursor:text;
+ font:400 clamp(19px,1.53vw,23px)/1.6 var(--sans);border-radius:0;margin:0;overflow:auto;transition:none}
+.ps #goal.p6-composer-textarea::placeholder{color:var(--muted);opacity:.92}
+.ps .paper:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent),0 12px 30px var(--shadow)}
+.ps #channel span{max-width:clamp(122px,16vw,244px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps :is(#channel,#context){max-width:35%}
+.ps #folderName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:18vw}
+.ps .ps-search {padding-inline:10px;gap:6px}
+.ps kbd{font:500 12px/1.5 var(--sans);letter-spacing:.02em;padding:1px 5px;white-space:nowrap}
+.ps .ps-icon{padding:0;width:38px}
+.ps .ps-command{display:flex;flex-direction:column;gap:3px;max-height:53vh;overflow:auto}
+.ps .ps-command input{background:var(--base);border:1px solid var(--line);padding:11px 14px;border-radius:10px;width:100%;position:sticky;top:0;outline-offset:-2px;margin-bottom:6px;min-height:46px}
+.ps .ps-command button{justify-content:flex-start}
+.ps .ps-command [data-active=true],.ps :is(#depth,#capacity) [aria-pressed=true]{background:var(--accent);color:var(--on)}
+.ps .ps-confirm{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.ps .ps-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ps .ps-picks p{grid-column:1/-1;line-height:1.8}
+.ps .ps-revert{color:var(--accent);min-height:26px;font-size:13px}
+.ps #sample{text-align:center;font-size:13px}
+.ps .ps-error,.ps .ps-danger{color:var(--error);max-height:100px;overflow:auto}
+.ps .ps-sheet{max-height:80vh;overflow:auto;margin:auto;position:fixed;inset:0}
+.ps .ps-sheet::backdrop{background:rgb(12 27 23/.38);backdrop-filter:none}
+.ps .ps-sheet label{display:block;color:var(--muted);margin-top:14px;font-size:14px}
+.ps .ps-sheet #depth,.ps .ps-sheet #capacity{margin-top:7px}
+.ps .ps-sheet p{font-size:14px;line-height:1.8}
+.ps .ps-ready{font-size:14px}
+.p6-shell[data-studio=active] .p6-cockpit-toast{z-index:1600;pointer-events:none}
+.p6-shell[data-studio=active] .p6-modal-backdrop,.p6-shell[data-studio=active] .p6-history-backdrop {z-index:1140}
+.p6-shell[data-studio=active] .p6-approval-drawer{z-index:1400}
+@media(max-width:1199px){
+ .ps header{padding-left:15px;gap:3px}
+ .ps header button{padding-inline:8px}
+ .ps header .ps-search kbd{display:none}
+ .ps #folderName{max-width:115px}
+ .ps .brand{margin-right:0}
+}
+@media(max-height:760px){
+ .ps aside button{min-height:44px;padding:7px 3px}
+ .ps aside{gap:7px;padding:12px 0}
+ .ps .hero{min-height:130px}
+ .ps .paper{padding:16px}
+ .ps #ideas{margin-top:14px}
+ .ps #ideas button{padding-block:10px}
+ .ps #sample{margin-block:7px}
+ .ps main{padding-bottom:12px}
+}
+@media(max-width:920px){
+ .ps .ps-search,.ps #agents,.ps .brand span{display:none}
+ .ps header{padding-right:148px}
+ .ps .rail li+li:before{margin-inline:6px}
+}
+@media (prefers-reduced-motion:reduce){
+ .ps *,.ps *:before,.ps *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+.p6-shell .ps #direct {color:var(--ink);background:transparent;box-shadow:none;border:0;border-radius:9px;font-weight:500}
+.p6-shell .ps #direct:disabled{color:var(--muted)}
+.p6-shell .ps #direct:enabled:hover {background:var(--hover)}
+.ps.day .scene .sunlit,.ps.night .scene .moonlit{opacity:1}
+.ps .ps-sheet :is(#capacity,#depth) button[aria-pressed=false]{color:var(--ink)}
+.p6-shell:has(.ps-review) .p6-main{z-index:880!important;transform:none!important;animation:none!important;filter:none!important;contain:none!important}
+.p6-shell .ps:has(.ps-review){z-index:890}
+.ps .ps-cli{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.ps .ps-cli:empty{display:none}
+.ps .ps-cli button,.ps .scope .heading button{background:var(--hover);color:var(--accent)}
+.ps .ps-terms{margin-top:22px;border-top:1px solid var(--line);display:flex;align-items:flex-start;gap:9px;padding-top:16px}
+.ps .ps-terms i{color:var(--accent);margin-top:3px}
+.ps .ps-terms p{margin:0}
+.ps #receipt .pair label{min-width:0;font-size:14px}
+.ps #objective,.ps #receipt p,.ps #review span{user-select:text;margin-block:0}
+.ps #receipt details{min-width:0}
+.ps #planning #summary{min-width:0;white-space:nowrap;display:inline-block;max-width:42vw}
+.ps #planning .fields>*{flex-shrink:0}
+.ps #impact,.ps .scope p{overflow-wrap:anywhere}
+.ps #flow{min-height:min-content}
+.ps #map{overflow:visible}
+.ps .batch>div{padding-right:10px}
+.ps .node strong{font-size:15px;font-weight:500}
+@media(max-height:740px){.ps .ps-terms{margin-top:12px;padding-top:10px}.ps .ps-cli{margin-top:8px}}
+.p6-shell:has(.ps-review) :is(.p6-titlebar-drag,.p6-dock-wrap,.p6-header,.p6-bg-geometry){display:none!important}
+.p6-shell:has(.ps-review) :is(.p6-main,.p6-orca-root,.p6-orca-root>.ps[data-step]){animation:none!important;transform:none!important;opacity:1!important;filter:none!important;transition:none!important;contain:none!important}
+.p6-shell:has(.ps-review) .p6-orca-root > :not(.ps){visibility:hidden}
+.ps :is(.heading,#receipt,.rail) strong{font-weight:550}

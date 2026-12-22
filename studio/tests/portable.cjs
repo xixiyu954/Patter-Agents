@@ -1,0 +1,47 @@
+'use strict'
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const path=require('node:path')
+const asar=require('@electron/asar')
+const root='build/portable/Patter-Preview'
+const pack=root+'/resources/app.asar'
+assert.ok(fs.existsSync(pack),'portable archive required')
+const files=fs.readdirSync(root,{recursive:true})
+assert.ok(files.includes('Patter-Studio.exe'))
+assert.ok(!files.some(f=>/(^|[\\/])(Preview-Data|app-update.yml|patter.db|auto-code.xml|app.asar.unpacked|default_app.asar)([\\/]|$)/i.test(f)))
+const extract=(archive,f)=>asar.extractFile(archive,path.normalize(f))
+const meta=JSON.parse(extract(pack,'package.json'))
+assert.equal(meta.patterPreview,true)
+assert.equal(meta.version,'6.3.0-beta.1')
+assert.ok(!fs.existsSync(root+'/resources/app'))
+const getFiles=archive=>asar.listPackage(archive).map(f=>f.slice(1)).filter(f=>!asar.statFile(archive,f).files)
+const input=getFiles('base/app.asar')
+const output=getFiles(pack)
+const css=path.normalize('out/renderer-v55/assets/home.css')
+const added=[css]
+const fonts='node_modules/@fontsource-variable/noto-sans-sc'
+const asset=(file,src)=>{
+ const name=path.normalize('out/renderer-v55/assets/'+file)
+ assert.ok(extract(pack,name).equals(fs.readFileSync(src)),file+' missing or modified')
+ added.push(name)
+}
+for (const f of ['lake-day.svg','lake-night.svg'])asset(f,'src/art/'+f)
+asset('studio-font/OFL.txt',fonts+'/LICENSE')
+const fontNames=new Set(Array.from(fs.readFileSync(fonts+'/index.css','utf8').matchAll(/files\/([\w.-]+\.woff2)/g),m=>m[1]))
+assert.ok(fontNames.size>=100)
+for(const f of fontNames)asset('studio-font/'+f,fonts+'/files/'+f)
+assert.deepEqual(output.sort(),[...input,...added].sort())
+const R=require('resedit')
+const r=R.NtExecutableResource.from(R.NtExecutable.from(fs.readFileSync(root+'/Patter-Studio.exe')))
+const vi=R.Resource.VersionInfo.fromEntries(r.entries)[0].getStringValues({lang:1033,codepage:1200})
+assert.equal(vi.ProductVersion,meta.version)
+assert.equal(vi.ProductName,meta.productName)
+assert.equal(vi.OriginalFilename,'Patter-Studio.exe')
+
+const changed=input.filter(f=>!extract(pack,f).equals(extract('base/app.asar',f))).sort()
+const readiness='out/main/services/agents/agentReadiness.js'
+assert.deepEqual(changed,['package.json','out/renderer-v55/index.html','out/renderer-v55/assets/extension-v55.js',readiness].map(f=>path.normalize(f)).sort())
+const aliases='\n  "ext:codex": "codex_cli",\n  "ext:claude-code": "claude_cli",'
+assert.equal(extract(pack,readiness).toString().replace(aliases,''),extract('base/app.asar',readiness).toString())
+assert.ok(extract(pack,css).length>1000)
+console.log('PASS portable, compared',input.length,'original files. Changed:',changed,'added resources:',added.length)

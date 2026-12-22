@@ -1,0 +1,24 @@
+/* In the vertical channel stack the old row basis becomes a 370px height. */
+.p6-shell .p6-composer-card .pt-channel-box > .p6-channel-btn {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 32px minmax(0,1fr) 12px;
+  column-gap: 7px;
+  overflow: hidden;
+}
+.p6-shell .pt-channel-box .p6-channel-emblem {width:32px;height:32px;font-size:17px}
+.p6-shell .pt-channel-box .p6-channel-btn__body {gap:3px;overflow:hidden}
+.p6-shell .pt-channel-box .p6-channel-btn__top,
+.p6-shell .pt-channel-box .p6-channel-btn__bottom {display:flex; flex-flow:row nowrap;gap:5px;overflow:hidden}
+.p6-shell .pt-channel-box .p6-source-badge {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p6-shell .pt-channel-box .p6-channel-btn__model {flex:1 1 auto;text-align:left}
+.p6-shell .p6-composer-card .p6-composer-actions {flex-direction:column;gap:5px;align-items:stretch}
+.p6-shell .p6-composer-card .p6-composer-actions button {white-space:nowrap}
+/* Fleet belongs above shell chrome (20), below separate approval drawer (1260). */
+.p6-shell[data-dock-state] > .p6-main:has(.p6-fleet-launch-modal) {
+  z-index: 900;
+  animation: none;
+  transform: none;
+}
+.p6-shell:has(.p6-fleet-launch-modal) > .p6-titlebar-drag {pointer-events:none;-webkit-app-region:no-drag}
+.p6-shell .p6-fleet-launch-modal {max-height:calc(100dvh - 92px);width:min(946px, calc(100vw - 60px))}
