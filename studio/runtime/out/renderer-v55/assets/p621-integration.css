@@ -1,0 +1,10 @@
+/* 6.2.1 integration: settings switches, archive, external-agent boundary.
+   External agents use dashed outline to distinguish from native agents (BP10). */
+.pt-integration-settings { display: grid; gap: 10px; padding: 12px 0; }
+.pt-integration-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.pt-integration-boundary { display: flex; align-items: center; gap: 8px; }
+.pt-archive-box ul { margin: 6px 0; padding-left: 18px; display: grid; gap: 6px; }
+.pt-archive-box li { display: flex; justify-content: space-between; gap: 12px; }
+[data-external-agent="true"], .pt-agent-node[data-kind="external"] {
+  outline: 1px dashed currentColor; outline-offset: 2px;
+}

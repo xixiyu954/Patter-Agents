@@ -1,0 +1,1009 @@
+/* Patter 6.2.1 · runtime styles.
+ * Source of truth: renderer-extension/p621-shell.css.
+ * Published as out/renderer-v55/assets/p621-shell.css by the renderer build.
+ */
+
+.pt-slot {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pt-slot:empty,
+.pt-slot[data-state="empty"] {
+  display: none;
+}
+
+.pt-slot-entry {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pt-workbench-heading {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 2px 0 8px;
+}
+
+.pt-settings-stack {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 3px 22px;
+}
+
+.pt-settings-stack > * {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.pt-settings-stack > .p6-page {
+  height: auto;
+  min-height: min-content;
+  overflow: visible;
+}
+
+.pt-settings-sections,
+.pt-about-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* Right dock */
+
+.pt-dock {
+  --pt-ink: var(--p6-ink, #182e2c);
+  --pt-primary: var(--p6-primary, #2c7a74);
+  --pt-line: var(--p6-border, rgba(44,122,116,.18));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  color: var(--pt-ink);
+  border: 1px solid var(--pt-line);
+  border-right: none;
+  border-radius: 18px 0 0 18px;
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.88), rgba(234,244,240,.97)),
+    #edf5f2;
+  box-shadow: -3px 3px 16px rgba(24,62,50,.045);
+  font-family: "Noto Serif SC", "Noto Serif SC Fallback",
+    "Microsoft YaHei UI", sans-serif;
+  line-height: 1.5;
+  -webkit-app-region: no-drag;
+}
+
+.pt-dock *,
+.pt-dock *::before,
+.pt-dock *::after {
+  box-sizing: border-box;
+}
+
+.pt-dock-heading {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--pt-line);
+}
+
+.pt-dock-toggle,
+.pt-dock-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 1px solid var(--pt-line);
+  border-radius: 12px;
+  background: rgba(255,255,255,.8);
+  color: var(--pt-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.pt-dock-toggle:hover:not(:disabled),
+.pt-dock-return:hover {
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.pt-dock-toggle:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.pt-dock-toggle:focus-visible,
+.pt-dock-return:focus-visible,
+.pt-home-brand:focus-visible,
+.pt-statusbar-treasury:focus-visible,
+.pt-vein-node:focus-visible {
+  outline: 2px solid #277970;
+  outline-offset: 2px;
+}
+
+.pt-dock-title {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pt-dock[data-state="collapsed"] .pt-dock-heading {
+  flex-direction: column;
+  align-items: center;
+  padding-inline: 4px;
+}
+
+.pt-dock-content {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.pt-dock-content > .pt-eco-body {
+  position: relative;
+  margin: 0;
+  max-width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+
+.pt-eco-body :is(section, article, div, label, fieldset) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pt-eco-body :is(input, select, textarea, pre, svg, canvas) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pt-eco-body pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pt-eco-body button {
+  max-width: 100%;
+  min-height: 28px;
+  height: auto;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pt-dock-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  min-height: 0;
+  padding: 15px 4px;
+  color: var(--pt-primary);
+  overflow: auto;
+}
+
+.pt-dock-lattice {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.pt-dock-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: .22em;
+  font-size: 13px;
+}
+
+.pt-dock-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 2px;
+  border-radius: 100px;
+  color: #fff;
+  background: #a43b30;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-dock-empty {
+  display: grid;
+  place-items: center;
+  padding: 28px 12px;
+  min-height: 150px;
+  color: #4a6461;
+}
+
+@keyframes pt621DockExpand {
+  0% {
+    clip-path: inset(0 0 0 72% round 20px);
+    opacity: .78;
+  }
+  70% {
+    clip-path: inset(0 0 0 2% round 18px);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 round 18px 0 0 18px);
+    opacity: 1;
+  }
+}
+
+@keyframes pt621DockCollapse {
+  0% {
+    transform: translateX(0);
+    opacity: .86;
+  }
+  55% {
+    transform: translateX(3px);
+    opacity: .96;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.pt-dock[data-state="collapsed"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 50px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(44,122,116,.4);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: pt621DockRipple 420ms ease-out both;
+}
+
+@keyframes pt621DockRipple {
+  from { transform: scale(.3); opacity: .8; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+
+/* Four status items */
+
+.pt-statusbar-channel[data-state="ready"] {
+  color: #205f59;
+}
+
+.pt-statusbar-channel[data-state="down"],
+.pt-statusbar-channel[data-state="unconfigured"],
+.pt-statusbar-channel[data-state="degraded"] {
+  color: #983d30;
+}
+
+.pt-statusbar-running[data-state="running"] {
+  color: #205f59;
+  background: rgba(44,122,116,.12);
+}
+
+.pt-water-icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 1.5px solid currentColor;
+  border-radius: 4px 4px 7px 7px;
+  color: #286e68;
+  background: linear-gradient(
+    to top,
+    currentColor 0 var(--pt-water-fill, 0%),
+    transparent var(--pt-water-fill, 0%) 100%
+  );
+}
+
+.pt-statusbar-treasury[data-state="full"] .pt-water-icon {
+  --pt-water-fill: 73%;
+}
+
+.pt-statusbar-treasury[data-state="low"] .pt-water-icon {
+  --pt-water-fill: 24%;
+  color: #94622a;
+}
+
+.pt-statusbar-treasury[data-state="empty"] .pt-water-icon {
+  --pt-water-fill: 0%;
+  color: #aa3f30;
+}
+
+.pt-statusbar-treasury[data-state="unknown"] .pt-water-icon {
+  border-style: dashed;
+  color: #627875;
+}
+
+.pt-statusbar > .pt-slot {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* Home: take the available main-column width, not the viewport width. */
+
+.p6-shell .p6-main > .p6-cockpit {
+  display: grid;
+  grid-template-areas: "composer gate veins";
+  grid-template-columns:
+    minmax(0, 34fr)
+    minmax(0, 38fr)
+    minmax(0, 28fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.p6-shell .p6-cockpit > .p6-col-left {
+  grid-area: composer;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 40fr) minmax(0, 60fr);
+  min-height: 0;
+  gap: 10px;
+}
+
+.p6-shell .p6-cockpit > .p6-col-center {
+  grid-area: gate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.p6-shell .p6-cockpit > .p6-col-right {
+  grid-area: veins;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+}
+
+.p6-shell .p6-cockpit > .p6-col-left > .p6-card:first-child {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.p6-shell .p6-cockpit > .p6-col-left > .p6-card:first-child > * {
+  flex-shrink: 0;
+}
+
+.p6-shell .p6-cockpit > .p6-col-right > .p6-card {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+.p6-shell .p6-col-right .p6-scroll-list > * {
+  flex-shrink: 0;
+}
+
+.p6-shell .p6-main > .p6-cockpit--reading {
+  grid-template-areas: "composer gate";
+  grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.p6-shell .p6-composer-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pt-compose-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.pt-compose-scroll > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.p6-shell .pt-compose-scroll .p6-composer-textarea {
+  flex: 1 0 76px;
+  min-width: 0;
+  min-height: 76px;
+  width: 100%;
+  height: auto;
+  line-height: 1.6;
+  padding: 9px 10px;
+}
+
+.p6-shell .p6-composer-card .p6-composer-foot--channels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 7px;
+  min-width: 0;
+  margin-top: 0;
+  flex-shrink: 0;
+}
+
+.pt-channel-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.p6-shell .pt-channel-box > .p6-channel-btn {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 48px;
+  height: auto;
+  margin: 0;
+  padding: 6px 8px;
+  line-height: 1.5;
+}
+
+.pt-channel-box .p6-channel-btn__body,
+.pt-channel-box .p6-channel-btn__top,
+.pt-channel-box .p6-channel-btn__bottom {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pt-channel-box .p6-channel-btn__station,
+.pt-channel-box .p6-channel-btn__group,
+.pt-channel-box .p6-channel-btn__model {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.p6-shell .p6-composer-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.p6-shell .p6-composer-actions > button {
+  padding-inline: 10px;
+  min-height: 40px;
+}
+
+.p6-shell .p6-stage-top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  height: auto;
+  min-width: 0;
+}
+
+.p6-shell .p6-stage-top > .p6-flex-row {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.p6-shell .p6-col-center .p6-moongate-arena {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.p6-shell .p6-col-center .p6-moongate-svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.p6-shell .p6-reader,
+.p6-shell .p6-reader__scroll {
+  min-width: 0;
+  min-height: 0;
+}
+
+.pt-home-guide {
+  position: relative;
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 7px;
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(44,122,116,.25);
+  border-radius: 16px;
+  background: rgba(255,255,255,.9);
+  color: #253f3c;
+  font-size: 13px;
+  line-height: 1.6;
+  animation: pt621InkReveal 600ms ease-out both;
+}
+
+.pt-home-guide .p6-flex-row {
+  flex-wrap: wrap;
+}
+
+/* 1000..1280 with expanded dock generally lands in these two rules. */
+
+@container pt-main (max-width: 1130px) {
+  .p6-shell .p6-main > .p6-cockpit:not(.p6-cockpit--reading) {
+    grid-template-areas:
+      "composer gate"
+      "composer veins";
+    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+    grid-template-rows: minmax(0, 60fr) minmax(0, 40fr);
+  }
+
+  .p6-shell .p6-cockpit > .p6-col-right {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .p6-shell .p6-col-right > .p6-card {
+    padding: 10px;
+  }
+
+  .p6-shell .p6-main > .p6-cockpit--reading {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  }
+
+  .p6-shell .p6-cockpit .p6-card__head {
+    gap: 5px;
+  }
+}
+
+@container pt-main (max-width: 800px) {
+  .p6-shell .p6-main > .p6-cockpit:not(.p6-cockpit--reading) {
+    grid-template-areas:
+      "gate veins"
+      "composer composer";
+    grid-template-columns: minmax(0, 57fr) minmax(0, 43fr);
+    grid-template-rows: minmax(0, 54fr) minmax(0, 46fr);
+  }
+
+  .p6-shell .p6-main > .p6-cockpit--reading {
+    grid-template-areas:
+      "gate"
+      "composer";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 55fr) minmax(0, 45fr);
+  }
+
+  .p6-shell .p6-cockpit > .p6-col-left {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .p6-shell .p6-cockpit > .p6-col-right {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .p6-shell .p6-cockpit .p6-card {
+    padding: 8px 10px;
+  }
+
+  .p6-shell .p6-composer-card {
+    gap: 5px;
+  }
+
+  .p6-shell .p6-cockpit .p6-tier-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .p6-shell .p6-cockpit .p6-hero-h1 {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .p6-shell .p6-cockpit .p6-hero-banner {
+    min-height: 0;
+    height: auto;
+  }
+
+  .p6-shell .p6-composer-actions > button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
+
+@container pt-main (max-width: 570px) {
+  .p6-shell .p6-cockpit > .p6-col-left {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .p6-shell .p6-cockpit > .p6-col-left > .p6-composer-card {
+    order: -1;
+    flex: 0 0 100%;
+  }
+
+  .p6-shell .p6-cockpit > .p6-col-left > .p6-card:first-child {
+    flex: 0 0 auto;
+  }
+}
+
+/* Existing ambient layer is retained. Its 18 deterministic particle nodes
+ * are the upper bound; no additional canvas or animation loop is created. */
+
+.pt-rain {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pt-rain .p6-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pt-rain[data-level="0"] .p6-ambient__rain,
+.pt-rain[data-level="0"] .p6-rain-drop,
+.pt-rain[data-level="0"] .p6-ambient-ripple {
+  display: none;
+}
+
+.pt-rain[data-level="0"] .p6-ambient__mist {
+  opacity: .42;
+}
+
+.pt-rain[data-level="1"] .p6-rain-drop:nth-of-type(n+7),
+.pt-rain[data-level="2"] .p6-rain-drop:nth-of-type(n+13) {
+  display: none;
+}
+
+.pt-rain[data-level="1"] .p6-ambient__rain--near {
+  opacity: .19;
+}
+
+.pt-rain[data-level="2"] .p6-ambient__rain--near {
+  opacity: .38;
+}
+
+.pt-rain[data-level="3"] .p6-ambient__rain--near {
+  opacity: .58;
+}
+
+.pt-rain[data-level="3"] .p6-ambient__rain--far {
+  opacity: .42;
+}
+
+.pt-rain .p6-ambient__rain {
+  transition: opacity 420ms ease;
+}
+
+html.p6-motion-paused .pt-rain *,
+.p6-shell[data-motion="suspended"] .pt-rain *,
+html.p6-motion-paused .pt-vein-line,
+.p6-shell[data-motion="suspended"] .pt-vein-line {
+  animation-play-state: paused !important;
+}
+
+/* Veins and agent health */
+
+.pt-veins {
+  min-width: 0;
+  min-height: 0;
+}
+
+.pt-vein-assembled {
+  min-width: 0;
+  color: #496e69;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.pt-vein-list {
+  min-height: 0;
+  min-width: 0;
+}
+
+.pt-vein-node {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 8px;
+  border: 1px solid rgba(44,122,116,.16);
+  border-radius: 12px;
+  background: rgba(255,255,255,.72);
+  color: #284c48;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.pt-vein-node:hover:not(:disabled) {
+  background: #fff;
+  border-color: rgba(44,122,116,.38);
+}
+
+.pt-vein-node[data-selected="true"] {
+  background: rgba(213,237,231,.75);
+  border-color: rgba(44,122,116,.32);
+}
+
+.pt-vein-line {
+  display: block;
+  height: 3px;
+  min-width: 0;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg, #407f79 0%, #407f79 34%, #e0fffa 50%,
+    #407f79 66%, #407f79 100%
+  );
+  background-size: 200% 100%;
+}
+
+.pt-vein-node[data-state="unconfigured"] .pt-vein-line {
+  height: 0;
+  border-top: 2px dashed #849794;
+  background: transparent;
+}
+
+.pt-vein-node[data-state="degraded"] .pt-vein-line {
+  background: #a67c44;
+}
+
+.pt-vein-node[data-state="down"] .pt-vein-line {
+  background: #aa5146;
+}
+
+.pt-vein-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pt-vein-state {
+  font-size: 11px;
+}
+
+.pt-vein-node[data-state="unconfigured"] .pt-vein-state {
+  color: #93442f;
+}
+
+.pt-agent-jade {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border: 1px solid #297b74;
+  border-radius: 50%;
+  background: #53978e;
+  animation: pt621JadePulse 600ms ease-out;
+}
+
+.p6-agent-row[data-health="disabled"] .pt-agent-jade,
+.p6-agent-row[data-health="unconfigured"] .pt-agent-jade {
+  background: transparent;
+  border-style: dashed;
+}
+
+.p6-agent-row[data-health="stalled"] .pt-agent-jade {
+  background: #3e524e;
+  box-shadow: 0 0 0 5px rgba(28,54,49,.13);
+}
+
+.p6-agent-row[data-health="quarantined"] .pt-agent-jade {
+  border: 3px double #6a5148;
+  background: #f4efeb;
+}
+
+.p6-agent-row[data-health="running"] .pt-agent-jade {
+  box-shadow: 0 0 0 4px rgba(44,122,116,.16);
+}
+
+.p6-agent-row[data-health] .p6-agent-route-label {
+  min-width: 0;
+  flex: 1;
+}
+
+.p6-agent-row[data-health] .p6-agent-route-label > * {
+  overflow-wrap: anywhere;
+}
+
+@keyframes pt621JadePulse {
+  0% { box-shadow: 0 0 0 0 rgba(71,159,146,.55); }
+  100% { box-shadow: 0 0 0 8px rgba(71,159,146,0); }
+}
+
+@keyframes pt621VeinFlow {
+  from { background-position: 200% 50%; }
+  to { background-position: 0 50%; }
+}
+
+@keyframes pt621VeinReroute {
+  0% { transform: translateX(-5px); opacity: 0; }
+  12%, 78% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(4px); opacity: 0; }
+}
+
+@keyframes pt621RippleRestart {
+  0% { transform: scale(.7); box-shadow: 0 0 0 0 rgba(44,122,116,.48); }
+  55% { transform: scale(1.2); }
+  100% { transform: scale(1); box-shadow: 0 0 0 12px rgba(44,122,116,0); }
+}
+
+@keyframes pt621InkReveal {
+  from { opacity: .38; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.p6-composer-card[data-phase="sending"]::after {
+  content: "";
+  position: absolute;
+  inset: 40% auto auto 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(44,122,116,.6);
+  pointer-events: none;
+  animation: pt621MirrorDrop 680ms ease-out both;
+}
+
+.p6-composer-card[data-phase="streaming"] .pt-compose-scroll {
+  animation: pt621InkReveal 480ms ease-out both;
+}
+
+@keyframes pt621MirrorDrop {
+  0% { opacity: 0; transform: translate(-50%,-18px) scale(.18); }
+  35% { opacity: .85; transform: translate(-50%,0) scale(.4); }
+  100% { opacity: 0; transform: translate(-50%,0) scale(3); }
+}
+
+/* Preserve the existing moon gate implementation and animate the view
+ * around it. No duplicate gate or replacement renderer. */
+
+.p6-cockpit .p6-col-center[data-state="mirror"] > .p6-moongate-arena,
+.p6-cockpit .p6-col-center[data-state="conversation"] > .p6-reader {
+  animation: pt621MoonEntry 340ms cubic-bezier(.23,1,.32,1) both;
+}
+
+@keyframes pt621MoonEntry {
+  from { opacity: .65; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.p6-shell .p6-num,
+.p6-shell .p6-msg__bubble code,
+.p6-channel-popover .p6-num {
+  font-family: "JetBrains Mono", "JetBrains Mono Fallback",
+    "Cascadia Code", "Consolas", monospace;
+}
+
+@media (max-width: 1120px) {
+  .p6-shell[data-dock-state] > .p6-header {
+    row-gap: 4px;
+  }
+
+  .p6-shell .pt-statusbar {
+    flex-basis: 260px;
+  }
+
+  .p6-shell .p6-header__title {
+    font-size: 14px;
+  }
+
+  .p6-shell .p6-header__actions .p6-btn {
+    white-space: nowrap;
+  }
+
+  .p6-shell .p6-header__actions {
+    flex-shrink: 1;
+  }
+}
+
+@media (max-width: 950px) {
+  .p6-shell .pt-statusbar {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+
+  .p6-shell .p6-header__actions {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-rain[data-level="1"] .p6-rain-drop:nth-of-type(n+3),
+  .pt-rain[data-level="2"] .p6-rain-drop:nth-of-type(n+5),
+  .pt-rain[data-level="3"] .p6-rain-drop:nth-of-type(n+6) {
+    display: none;
+  }
+
+  .pt-rain[data-level] .p6-ambient__rain--near {
+    opacity: .12;
+  }
+
+  .pt-rain .p6-ambient__rain--far {
+    display: none;
+  }
+
+  .pt-vein-line {
+    animation-duration: 5.6s !important;
+  }
+
+  .pt-dock,
+  .pt-home-guide,
+  .pt-agent-jade {
+    animation-duration: 180ms !important;
+  }
+}
+
+/* Blueprint defaults: BP1 night starfield / BP9 nebula / BP2 presence /
+   BP3 quota warning. Presentation only; switches ui_* (default on/auto). */
+.pt-sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background: linear-gradient(180deg, rgba(10,22,38,.55), rgba(16,38,52,.28) 55%, transparent); }
+.pt-star { position: absolute; width: 2px; height: 2px; border-radius: 50%;
+  background: rgba(220,238,255,.9); animation: ptStarTwinkle 3s ease-in-out infinite alternate; }
+@keyframes ptStarTwinkle { from { opacity: .25; } to { opacity: 1; } }
+.pt-nebula { position: absolute; left: 18%; top: 6%; width: 46%; height: 38%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(120,170,220,.20), rgba(90,140,190,.08) 55%, transparent);
+  filter: blur(6px); animation: ptNebulaBreathe 9s ease-in-out infinite alternate; }
+@keyframes ptNebulaBreathe { from { opacity: .55; transform: scale(1); } to { opacity: 1; transform: scale(1.06); } }
+.p6-shell[data-sky="night"] { background: linear-gradient(180deg, #0d1c2c 0%, #14303e 56%, #1a3a3a 100%); }
+.p6-shell[data-presence="breathing"] .p6-agent-row .p6-dot--live,
+.p6-shell[data-presence="breathing"] .pt-vein-node[data-state="ready"] .pt-vein-line {
+  animation: ptPresenceBreathe 2.6s ease-in-out infinite; }
+@keyframes ptPresenceBreathe { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+.pt-quota-warning { animation: ptQuotaWarn 1.6s ease-in-out infinite; border-color: rgba(196,77,60,.65) !important; }
+@keyframes ptQuotaWarn { 0%,100% { box-shadow: 0 0 0 0 rgba(196,77,60,0); } 50% { box-shadow: 0 0 0 5px rgba(196,77,60,.22); } }
+@media (prefers-reduced-motion: reduce) {
+  .pt-star, .pt-nebula, .pt-quota-warning,
+  .p6-shell[data-presence="breathing"] .p6-agent-row .p6-dot--live { animation: none !important; }
+}
