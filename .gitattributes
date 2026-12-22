@@ -7,3 +7,7 @@ out/renderer/** -text
 *.jpg binary
 *.woff2 binary
 *.ttf binary
+
+# Preserve shipped runtime bytes and the exact, locally verified workspace resources.
+studio/runtime/** -text
+studio/src/** -text
