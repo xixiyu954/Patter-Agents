@@ -12,7 +12,7 @@ const mode = process.argv[2] || 'all'
 const snap = (page, name) => page.screenshot({path: 'build/'+mode+'-'+name+'.png'})
 async function run(){
  if(mode==='approve'||mode==='recover')await require('./approve.cjs').prepare(dir)
- const app = await _electron.launch({executablePath, args: ['--disable-gpu'],timeout:45000})
+ const app = await _electron.launch({executablePath, args: ['--disable-gpu',...(mode==='media'?['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']:[])],timeout:45000})
  let page
  const errors=[]
  try{
@@ -25,6 +25,7 @@ async function run(){
   const input = page.locator('.p6-composer-textarea').first()
   const channel=page.locator('.pt-channel-box .p6-channel-btn').first()
   await input.waitFor({state:'attached',timeout:45000})
+  if(['live','vault','media','relay','layout'].includes(mode))return await require('./workbench.cjs')(mode,app,page,dir,errors)
   if(mode==='recover')return await require('./recover.cjs')(app,page,input,dir,executablePath)
   if(mode==='desktop')return await require('./desktop.cjs')(app,page,input,errors)
   if(mode==='studio'||mode==='desk')return await require('./studio.cjs')(app,page,input,errors,mode)

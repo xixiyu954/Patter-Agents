@@ -19,7 +19,7 @@ module.exports=hook=>{
         };`)
  hook('const dockTabs = [',String.raw`const studioSurface=studioEnabled&&activeTab==="cockpit"&&!isReading;
         const studioPanel=studioSurface?jsx(Studio,{
-          draft,setDraft,repo:workspacePath,session:activeConvId,channel:selectedChannel,source:p6SourceText(selectedChannel),expanded:Boolean(channelAnchor),
+          draft,setDraft,repo:workspacePath,session:activeConvId,getReply:()=>messages.findLast(m=>m.sender==='assistant'&&!m.streaming)?.content||'',channel:selectedChannel,source:p6SourceText(selectedChannel),expanded:Boolean(channelAnchor),
           disabled:streaming||busyAction,streaming,ready:!!(dataReady&&activeConvId),plan:studioPlan,setPlan:setStudioPlan,stage:studioStage,setStage:setStudioStage,
           night:studioNight,toggleTheme:studioTheme,newTask:handleNewTask,pick:studioPick,history:openTasks,navigate,
           legacy:()=>studioMode(false),approvals:()=>approvalCtrl.openDrawer(),pending:approvalCtrl.pending.length,
@@ -29,7 +29,7 @@ module.exports=hook=>{
         }):null;
         const dockTabs = [`)
  hook('"data-tab": activeTab,','"data-tab": activeTab, "data-studio": studioSurface?"active":"off", "data-studio-skin":studioEnabled?(studioNight?"night":"day"):"classic",')
- hook('div("p6-titlebar-drag", el("span", "", `Patter · 淅语   /   规划预览版   ·   独立数据`)),','studioSurface?studioPanel:div("p6-titlebar-drag",el("span","","Patter · 淅语 8.6.0-local.1   /   便携版")),')
+ hook('div("p6-titlebar-drag", el("span", "", `Patter · 淅语   /   规划预览版   ·   独立数据`)),','studioSurface?studioPanel:div("p6-titlebar-drag",el("span","","Patter · 淅语 8.6.0-local.2   /   便携版")),')
  hook('jsx(P621Rain, {','studioSurface?null:jsx(P621Rain, {')
  hook('jsx(P621Sky, { sky: skyState, nebula: nebulaOn })','studioSurface?null:jsx(P621Sky, { sky: skyState, nebula: nebulaOn })')
  hook('jsx(P6ConduitCanvas, {','studioSurface?null:jsx(P6ConduitCanvas, {')

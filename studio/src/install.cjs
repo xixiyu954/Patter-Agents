@@ -12,30 +12,44 @@ function additions(){
  }
  assert.equal(Object.keys(files).length,57)
  for(const f of sources)files['out/main/p621/'+f]='src/'+f
+ for(const n of fs.readdirSync('src/live').sort()){
+  assert.match(n,/^[a-z0-9-]+\.cjs$/)
+  files['out/main/p621/live/'+n]='src/live/'+n
+ }
  return files
 }
 function install(stage,once){
  for(const [name,source] of Object.entries(additions())){
   const dest=path.join(stage,name)
+  fs.mkdirSync(path.dirname(dest),{recursive:true})
   fs.copyFileSync(source,dest)
  }
  // Register on the existing main-window bridge, with mandatory sender checks
  // even if an older profile has the optional IPC feature flag disabled.
  const main=stage+'/out/main/index.js',pre=stage+'/out/preload/index.js'
  const before='handleIpc(IPC_CHANNELS.BOOTSTRAP, () => buildBootstrap());'
- const registration='let desk860;\n\thandleIpc("patter:studio:desk", async (event, packet) => {\n'+
-  '\t\tassertTrustedSender(event,p621SenderDeps,"patter:studio:desk");\n'+
-  '\t\ttry {\n'+
-  '\t\t  desk860 ||= require("./p621/desk.cjs").createDesk(db);\n'+
-  '\t\t  return {ok:true,data:await desk860(packet)};\n'+
-  '\t\t} catch(err){\n'+
-  '\t\t  const reason=String(err?.message||"");\n'+
-  '\t\t  return {ok:false,error:/^[\\u4e00-\\u9fff][\\u4e00-\\u9fff\\d 。，、（）·–-]{0,80}$/.test(reason)?reason:"操作未完成，请检查所选范围和输入后重试"};\n'+
-  '\t\t}\n\t});\n\t'
+ const registration=String.raw`let desk860;
+ const live860=require("./p621/live/index.cjs").expose(electron,db,()=>mainWindow);
+ handleIpc("patter:studio:desk", async (event,packet)=>{
+   assertTrustedSender(event,p621SenderDeps,"patter:studio:desk");
+   try{
+     if(packet?.domain==="live")return {ok:true,data:await live860(packet)};
+     desk860 ||= require("./p621/desk.cjs").createDesk(db);
+     return {ok:true,data:await desk860(packet)};
+   }catch(err){
+     const reason=String(err?.message||"");
+     const safe=/^[\u4e00-\u9fff][^\n\r<>\\]{0,149}$/.test(reason)&&!/(?:bearer |sk-|password=|api[-_]?key=)/i.test(reason);
+     return {ok:false,error:safe?reason:"操作未完成，请检查所选范围和输入后重试"};
+   }
+ });
+ `
  const startup='stage67Services.start();'
  const source=once(fs.readFileSync(main,'utf8'),startup,
   'try { require("./p621/desk.cjs").recordInterrupted(db); } catch { console.warn("无法保存中断提醒，请核对上次舰队状态"); }\n\t'+startup)
- fs.writeFileSync(main,once(source,before,registration+before))
+ const mark='for (const [eventName, visible] of [["show", true], ["restore", true], ["hide", false], ["minimize", false]]) {'
+ const windowGuard=once(source,mark,
+  'require("./p621/live/index.cjs").attachAudio(mainWindow,electron,url=>electronGuard.isAllowedMainEntryUrl(url,stage5RendererEntryPath()));\n\t'+mark)
+ fs.writeFileSync(main,once(windowGuard,before,registration+before))
  const anchor='electron.contextBridge.exposeInMainWorld("patter", {'
  fs.writeFileSync(pre,once(fs.readFileSync(pre,'utf8'),anchor,anchor+'\n\tstudioDesk: (packet) => electron.ipcRenderer.invoke("patter:studio:desk", packet),'))
 }

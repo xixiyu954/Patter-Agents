@@ -1,7 +1,7 @@
 {
  "name": "patter-studio",
  "private": true,
- "version": "8.6.0-local.1",
+ "version": "8.6.0-local.2",
  "scripts": {
   "build": "node build.cjs",
   "test": "node --test tests/*.test.cjs",

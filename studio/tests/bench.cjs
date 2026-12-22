@@ -26,7 +26,7 @@ async function measure(){
   const a=await read()
   await page.waitForTimeout(3600)
   const b=await read()
-  const idle={};for(const key of ['TaskDuration','ScriptDuration','RecalcStyleDuration','LayoutDuration','LayoutCount','RecalcStyleCount'])idle[key]=+(1000*(b[key]-a[key])/(b.Timestamp-a.Timestamp)).toFixed(2)
+  const idle={};for(const key of ['TaskDuration','ScriptDuration','RecalcStyleDuration','LayoutDuration','LayoutCount','RecalcStyleCount'])idle[key]=+((key.endsWith('Count')?1:1000)*(b[key]-a[key])/(b.Timestamp-a.Timestamp)).toFixed(2)
   const ui=await page.evaluate(()=>{
    const area=document.querySelector('.p6-composer-textarea').getBoundingClientRect()
    return {isVisible:document.visibilityState,nodes:document.querySelectorAll('*').length,canvases:document.querySelectorAll('canvas').length,loops:document.getAnimations().filter(a=>a.effect?.getTiming().iterations===Infinity&&a.playState==='running').length,composeSize:[area.width,area.height].map(Math.round),buttons:[...document.querySelectorAll('button')].filter(e=>e.checkVisibility()&&e.offsetHeight>0&&e.getBoundingClientRect().bottom<=innerHeight).length}

@@ -12,14 +12,20 @@ assert.ok(!files.some(f=>/(^|[\\/])(Preview-Data|app-update.yml|patter.db|auto-c
 const extract=(archive,f)=>asar.extractFile(archive,path.normalize(f))
 const meta=JSON.parse(extract(pack,'package.json'))
 assert.equal(meta.patterPreview,true)
-assert.equal(meta.version,'8.6.0-local.1')
+assert.equal(meta.version,'8.6.0-local.2')
 assert.ok(!fs.existsSync(root+'/resources/app'))
 const getFiles=archive=>asar.listPackage(archive).map(f=>f.slice(1)).filter(f=>!asar.statFile(archive,f).files)
 // Real workstation migrations must remain operational alongside new plans.
 const input=getFiles('base/app.asar')
 const output=getFiles(pack)
 const css=path.normalize('out/renderer-v55/assets/home.css')
-const added=[css]
+const added=[css,'studio-integrity.json']
+const manifest=JSON.parse(extract(pack,'studio-integrity.json'))
+assert.equal(manifest.version,meta.version)
+for(const [name,digest] of Object.entries(manifest.files))assert.equal(require('node:crypto').createHash('sha256').update(extract(pack,name)).digest('hex'),digest,name)
+for(const core of ['vault','media','relay','index','insights','monitor'])assert.ok(manifest.files['out/main/p621/live/'+core+'.cjs'])
+assert.ok(!extract(pack,'out/main/index.js').toString().includes('__ptTestFleet'))
+assert.match(extract(pack,'out/main/index.js').toString(),/attachAudio\(mainWindow,electron/)
 for(const [name,file] of Object.entries(require('../src/install.cjs').additions())){
  assert.ok(extract(pack,name).equals(fs.readFileSync(file)),name)
  added.push(path.normalize(name))

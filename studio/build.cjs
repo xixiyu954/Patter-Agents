@@ -34,12 +34,12 @@ async function build(){
  else fs.cpSync('build/pristine',stage,{recursive:true})
  const meta=JSON.parse(fs.readFileSync(stage+'/package.json','utf8'))
  assert.equal(meta.version,'6.2.1-beta.2')
- fs.writeFileSync(stage+'/package.json',JSON.stringify({...meta,name:'patter-studio',productName:'Patter 淅语',version:'8.6.0-local.1',description:'Patter 淅语 · 创作工作室与智能体舰队',patterPreview:true}))
+ fs.writeFileSync(stage+'/package.json',JSON.stringify({...meta,name:'patter-studio',productName:'Patter 淅语',version:'8.6.0-local.2',description:'Patter 淅语 · 创作工作室与智能体舰队',patterPreview:true}))
  for (const folder of ['brand','licenses','builtin-skills'])fs.cpSync(stage+'/resources/'+folder,resources+'/'+folder,{recursive:true})
  const renderer=stage+'/out/renderer-v55'
  const index=renderer+'/index.html'
- fs.writeFileSync(index,once(fs.readFileSync(index,'utf8'),'</head>','<link rel="stylesheet" href="./assets/home.css">\n  </head>'))
- fs.writeFileSync(renderer+'/assets/home.css',['home','plan','celadon','art/prototype','studio','desk'].map(k=>fs.readFileSync('src/'+k+'.css','utf8')).join('\n'))
+ fs.writeFileSync(index,once(fs.readFileSync(index,'utf8').replace(/^ *<link rel="preload"[^>]*ma-shan-zheng-[^>]*>\r?\n/gm,''),'</head>','<link rel="modulepreload" crossorigin href="./assets/extension-v55.js">\n  '+'<link rel="stylesheet" href="./assets/home.css">\n  </head>'))
+ fs.writeFileSync(renderer+'/assets/home.css',['home','plan','celadon','art/prototype','studio','desk','live'].map(k=>fs.readFileSync('src/'+k+'.css','utf8')).join('\n'))
  const assets=renderer+'/assets'
  const fontDir='node_modules/@fontsource-variable/noto-sans-sc'
  const fontCss=fs.readFileSync(fontDir+'/index.css','utf8').replaceAll('./files/','./studio-font/')
@@ -53,6 +53,12 @@ async function build(){
  require('./src/install.cjs').install(stage,once)
  const readiness=stage+'/out/main/services/agents/agentReadiness.js'
  fs.writeFileSync(readiness,require('./src/readiness-patch.cjs').patchReadiness(fs.readFileSync(readiness,'utf8'),once))
+ const files={}
+ const paths=['package.json','out/main/index.js','out/preload/index.js','out/main/services/agents/agentReadiness.js',
+   'out/renderer-v55/index.html','out/renderer-v55/assets/home.css','out/renderer-v55/assets/extension-v55.js',
+   ...Object.keys(require('./src/install.cjs').additions())]
+ for(const name of paths)files[name]=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(stage,name))).digest('hex')
+ fs.writeFileSync(path.join(stage,'studio-integrity.json'),JSON.stringify({version:'8.6.0-local.2',files}))
  if(portable){
    require('./src/brand.cjs')(exe,resources+'/brand/patter.ico')
    fs.copyFileSync('LICENSE',root+'/LICENSE-Patter.txt')

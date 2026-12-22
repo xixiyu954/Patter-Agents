@@ -55,7 +55,7 @@ function createDesk(database){
   if(!['flows','library'].includes(domain)||!['global','project'].includes(layer))throw Error('请明确选择资料范围')
   const scope=layer==='global'?'global':workspaceScope(repo)
   if(domain==='flows'&&repo&&layer!=='project')throw Error('请选择当前项目的工作流')
-  return loader.get(domain).run({action,scope,query,id,text,goal,kind,rows})
+  return loader.get(domain).run({action,scope,query,id,text,goal,kind,rows,updatedAt:packet.updatedAt})
  }
 }
 module.exports={createDesk,workspaceScope,recordInterrupted}

@@ -35,7 +35,7 @@ exports.createDeskView=function(React,Icon){
    <div className="ds-row"><button className="ds-soft" type="submit" {...tid('cost-test')}>计算费用</button>{msg&&<strong role="status" {...tid('cost-result')}>{msg}</strong>}</div>
   </form>
  }
- function Lab(){
+ function Lab({openTool}){
   const [results,setResults]=useState({}),[active,select]=useState(1),[running,setRunning]=useState(0)
   const alive=useRef(true)
   useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[])
@@ -57,7 +57,7 @@ exports.createDeskView=function(React,Icon){
   const selected=results[active]
   return <div className="ds-lab">
    <div className="ds-row ds-hero">
-    <div><strong>本地检查</strong><p>仅读取本机状态或运行示例。不会调用模型、控制设备或申请审批。</p></div>
+    <div><strong>回归检查</strong><p>用样本核对边界，实际操作请进入工具台。这里不会启动模型或设备。</p></div>
     <div className="spacer"/><span role="status" {...(done===22&&!running?tid('lab-done'):{})}>{running?'检查第 '+running+' 项':done?passed+' / '+done+' 通过':'共 22 项'}</span>
     <button {...tid('inspect-all')} className="primary" disabled={!!running} onClick={()=>run(tests.map((_,i)=>i+1))}><Icon n="pulse"/>检查全部</button>
    </div>
@@ -76,6 +76,7 @@ exports.createDeskView=function(React,Icon){
       <strong>{selected.ok?'检查通过 · '+selected.ms+' ms':'本项未通过'}</strong><p>{selected.detail}</p></div>:
       <p>运行这一项可查看实测结果和适用范围。离线演练通过，只代表样例符合预期。</p>}
      <button className="ds-soft" {...tid('check-current')} disabled={!!running} onClick={()=>run([active])}>{selected?'重新检查':'检查此项'}</button>
+     {openTool&&require('./Tools.jsx').items.some(item=>item[0]===active)&&<button type="button" className="primary ds-tool" onClick={()=>openTool(active)}>进入工具台 <Icon n="arrow"/></button>}
      {active===9&&<Quote/>}
     </div>
    </div>
@@ -83,11 +84,12 @@ exports.createDeskView=function(React,Icon){
  }
  function Collection({tab,repo,draft,plan,insert,restore,editing,disabled,notes,setNotes}){
   const memo=tab==='library',domain=memo?'library':'flows'
+  const [revising,revise]=useState(null)
   const [layer,scope]=useState(repo?'project':'global')
   const [query,search]=useState('')
   const noteKey=layer==='global'?'global':'project:'+repo
-  const note=notes[noteKey]||''
-  const setNote=value=>setNotes(all=>({...all,[noteKey]:value}))
+  const note=revising?.value??notes[noteKey]??''
+  const setNote=value=>revising?revise({...revising,value}):setNotes(all=>({...all,[noteKey]:value}))
   const [response,list]=useState(null),[busy,setBusy]=useState(false),[message,say]=useState('')
   const [error,setError]=useState(''),[confirm,ask]=useState(null),[preview,dry]=useState(null)
   const seq=useRef(0)
@@ -112,11 +114,12 @@ exports.createDeskView=function(React,Icon){
    setBusy(true);setError('');say('');ask(null)
    ++seq.current
    try{
-    const r=await request(domain,{...packet,action,id:item?.id,...(memo?{text:note}:payload)})
+    const r=await request(domain,{...packet,action,id:item?.id,updatedAt:item?.updatedAt,...(memo?{text:note}:payload)})
     if(action==='open')return restore(r)
     if(action==='preview'){dry(r);return}
     list(r)
-    if(action==='save'){
+    if(action==='edit'){revise(null);say('记忆与检索索引已更新')}
+    else if(action==='save'){
      if(memo){setNote('');if(query)search('')}
      say(memo?'已保存到当前范围':'已存为一份新的工作流')
     }else say('已删除')
@@ -134,16 +137,16 @@ exports.createDeskView=function(React,Icon){
    <div className="ds-row ds-scope">
     <strong>资料范围</strong>
     {memo?<div className="ds-toggle">
-     <button disabled={busy||!repo} title={repo||'请先在首页选择工作区'} {...tid('layer-project')} onClick={()=>{scope('project');search('')}} aria-pressed={layer==='project'}>当前项目</button>
-     <button disabled={busy} {...tid('layer-global')} onClick={()=>{scope('global');search('')}} aria-pressed={layer==='global'}>全局</button>
+     <button disabled={busy||!repo} title={repo||'请先在首页选择工作区'} {...tid('layer-project')} onClick={()=>{revise(null);scope('project');search('')}} aria-pressed={layer==='project'}>当前项目</button>
+     <button disabled={busy} {...tid('layer-global')} onClick={()=>{revise(null);scope('global');search('')}} aria-pressed={layer==='global'}>全局</button>
     </div>:<span title={repo} className="ds-badge">{current}</span>}
     <span>{memo&&layer==='project'?current:!repo?'未选择工作区，保存在本机全局范围':'仅当前范围可见'}</span>
    </div>
    <div className="ds-columns">
     <div className="ds-entry">
-     {memo?<><strong>记下一段资料</strong>
+     {memo?<><strong>{revising?'编辑这条记忆':'记下一段资料'}</strong>
       <textarea aria-label="新记忆" maxLength={16384} rows={5} placeholder="例如，项目约束、写作偏好或一段原文…" {...tid('memo-new')} value={note} disabled={busy} onChange={e=>setNote(e.target.value)}/>
-      <div className="ds-row"><small>{note.length} / 16384</small><div className="spacer"/><button {...tid('memo-save')} disabled={busy||!note.trim()} className="primary" onClick={()=>perform('save')}>保存记忆</button></div>
+      <div className="ds-row"><small>{note.length} / 16384</small><div className="spacer"/>{revising&&<button disabled={busy} onClick={()=>revise(null)}>取消修改</button>}<button {...tid('memo-save')} disabled={busy||!note.trim()} className="primary" onClick={()=>revising?perform('edit',revising):perform('save')}>{revising?'保存修改':'保存记忆'}</button></div>
       <p>仅在本机保存，部分敏感字段会被遮盖。插入草稿后，派发前请检查内容。</p></>:
      <><strong>{editing?'当前分工':'复用已保存的分工'}</strong>
       {editing?<><p className="ds-goal">{plan.goal}</p>
@@ -169,7 +172,7 @@ exports.createDeskView=function(React,Icon){
        <p className={r.excerpt?'ds-excerpt':''}>{memo?(r.excerpt||r.text):r.goal}</p>
        {r.excerpt&&<details><summary>查看全文</summary><p>{r.text}</p></details>}
        {confirm?.id===r.id?confirmBtn(r,confirm.remove):
-        <div className="ds-row"><button className="ds-quiet" {...tid(memo?'memo-remove':'flow-remove')} disabled={busy} onClick={()=>ask({id:r.id,remove:true})}>删除</button><div className="spacer"/>
+        <div className="ds-row">{memo&&<button className="ds-quiet" disabled={busy||!!revising} {...tid('memo-edit')} onClick={()=>{say('');revise({...r,value:r.text})}}>编辑</button>}<button className="ds-quiet" {...tid(memo?'memo-remove':'flow-remove')} disabled={busy||!!revising} onClick={()=>ask({id:r.id,remove:true})}>删除</button><div className="spacer"/>
          {memo?<button {...tid('memo-insert')} className="ds-soft" disabled={busy||editing||disabled} title={editing?'请先返回草稿':''} onClick={()=>insert(r.excerpt||r.text,layer==='global'?'全局记忆':'项目记忆')}>{editing?'返回草稿后可插入':r.excerpt?'插入摘录':'插入草稿'}</button>:
           <button {...tid('flow-load')} className="ds-soft" disabled={busy||disabled} onClick={()=>draft.trim()||editing?ask({id:r.id,remove:false}):perform('open',r)}>打开分工<Icon n="arrow"/></button>}
         </div>}
@@ -186,7 +189,7 @@ exports.createDeskView=function(React,Icon){
    <div className="ds-tabs" role="group" aria-label="工作室工具">
     {tabs.map(([id,n,label])=><button key={id} {...tid('tab-'+id)} aria-pressed={tab===id} onClick={()=>set(id)}><Icon n={n}/>{label}</button>)}
    </div>
-   {tab==='lab'?<Lab/>:<Collection key={tab+'-'+props.repo} {...props} tab={tab}/>}
+   {tab==='lab'?<Lab openTool={!props.editing?props.openTool:null}/>:<Collection key={tab+'-'+props.repo} {...props} tab={tab}/>}
   </div>
  }
 }

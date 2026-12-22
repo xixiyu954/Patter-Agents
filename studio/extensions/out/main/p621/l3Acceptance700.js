@@ -19,7 +19,7 @@ const FROZEN_IDENTITY = Object.freeze({
   nsisGuid: "e2ce8b10-a086-59d2-a9c0-875f99498144"
 });
 
-const STUDIO_VERSION = "8.6.0-local.1";
+const STUDIO_VERSION = "8.6.0-local.2";
 const BASELINE_SHA256 = "c5173fdcfc6e8545883f03d9358b32bf6940205d1b73c9331580fcd349cd51b3";
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 

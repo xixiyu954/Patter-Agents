@@ -1,7 +1,8 @@
 'use strict'
 const {kinds,engines,recommend,analyze,toFleet}=require('./plan')
 const workflow=require('./workflow')
-const icons={...require('./art/icons'),grid:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z',ship:'M2 15l10-4 10 4-4 6M6 21l-4-6M6 13V6h12v7M12 11v8M9 6V3h6v3M2 21q3-2 5 0 2-2 5 0 3-2 5 0 2-2 5 0',undo:'M9 4L3 10l6 6M4 10h11a6 6 0 0 1 0 12',gear:'M11 2h2l1 3 3 1 3-1 1 3-2 2v4l2 2-1 3-3-1-3 1-1 3h-2l-1-3-3-1-3 1-1-3 2-2v-4L3 8l1-3 3 1 3-1zM8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0',check:'m5 12 5 5 10-11',coins:'M4 7a8 4 0 1 1 16 0 8 4 0 1 1-16 0m0 0v10a8 4 0 0 0 16 0V7M4 12a8 4 0 0 0 16 0',stop:'M5 5h14v14H5z'}
+const tools=require('./Tools.jsx')
+const icons={...tools.icons,...require('./art/icons'),grid:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z',ship:'M2 15l10-4 10 4-4 6M6 21l-4-6M6 13V6h12v7M12 11v8M9 6V3h6v3M2 21q3-2 5 0 2-2 5 0 3-2 5 0 2-2 5 0',undo:'M9 4L3 10l6 6M4 10h11a6 6 0 0 1 0 12',gear:'M11 2h2l1 3 3 1 3-1 1 3-2 2v4l2 2-1 3-3-1-3 1-1 3h-2l-1-3-3-1-3 1-1-3 2-2v-4L3 8l1-3 3 1 3-1zM8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0',check:'m5 12 5 5 10-11',coins:'M4 7a8 4 0 1 1 16 0 8 4 0 1 1-16 0m0 0v10a8 4 0 0 0 16 0V7M4 12a8 4 0 0 0 16 0',stop:'M5 5h14v14H5z'}
 const seeds=[
  ['video','film','短片脚本','开场、分镜与旁白','围绕江南的雨，写一支 60 秒短片脚本。给出前 3 秒的开场、六个分镜、旁白和收尾。'],
  ['dev','code','研发交付','功能实现与测试','为桌面端新增会话搜索与标签筛选。给出接口、实现、边界测试与验收清单。'],
@@ -44,9 +45,9 @@ exports.createStudio=function(React){
    el.querySelector('input[type=search],button[aria-pressed=true],.ps-option')?.focus()
    return ()=>{window.removeEventListener('keydown',escape,true);el.close();if(before?.isConnected)before.focus({preventScroll:true})}
   },[name])
-  return <dialog ref={ref} className="ps-sheet" id="panel" {...tid('sheet-'+name)} aria-labelledby="ps-sheet-title" onKeyDown={e=>{if(e.key==="Escape"&&!composing(e)){e.preventDefault();e.stopPropagation();close()}}} onCancel={e=>{e.preventDefault();close()}}
+  return <dialog ref={ref} className={name==="tools"?"ps-sheet ps-tools":"ps-sheet"} id="panel" {...tid('sheet-'+name)} aria-labelledby="ps-sheet-title" onKeyDown={e=>{if(e.key==="Escape"&&!composing(e)){e.preventDefault();e.stopPropagation();close()}}} onCancel={e=>{e.preventDefault();close()}}
    onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}}>
-    <div className="heading"><h2 id="ps-sheet-title">{title}</h2><button className="ps-icon" aria-label="关闭" onClick={close}><Icon n="close"/></button></div>
+    {name!=="tools"&&<div className="heading"><h2 id="ps-sheet-title">{title}</h2><button className="ps-icon" aria-label="关闭" onClick={close}><Icon n="close"/></button></div>}
     <div id="body">{children}</div>
   </dialog>
  }
@@ -57,6 +58,7 @@ exports.createStudio=function(React){
    <main id="ps-main" tabIndex="-1"><Rail step={step} back={back}/>{children}</main>
   </div>
  }
+ const Tools=tools.createTools(React,Icon)
  const DeskView=require('./Desk.jsx').createDeskView(React,Icon)
  function Studio(p){
   const {draft,setDraft,repo,session,channel,disabled,plan,setPlan,stage,setStage,night,toggleTheme}=p
@@ -72,6 +74,16 @@ exports.createStudio=function(React){
   const newTask=()=>{close();p.newTask();setNotes({});setDraft('');setPlan(null);setInsert(null);setStage('compose')}
   const goBack=()=>{focusNext.current=true;setStage('compose')}
   const [tab,setTab]=useState('library')
+  const [tool,setTool]=useState(()=>Number(read('tool',0)))
+  const cache=useRef({})
+  useEffect(()=>{cache.current={}},[repo,session])
+  const selectTool=n=>{setTool(n);persist('tool',String(n))}
+  const openTool=n=>{if(n!=null)selectTool(n);selection.current=null;show('tools')}
+  const toolInsert=t=>{
+   if(disabled||editing||!field.current)return
+   selection.current=[draft.length,draft.length]
+   add((draft&& !draft.endsWith('\n')?'\n':'')+t,'工具台')
+  }
   // Unsubmitted notes stay in this window, separately per scope.
   const [receipt,receiptState]=useState(null)
   useEffect(()=>{
@@ -127,16 +139,17 @@ exports.createStudio=function(React){
    requestAnimationFrame(()=>{field.current.focus();field.current.setSelectionRange(a,b)})
   }
   const action=(n,label,fn,keys)=>({n,label,fn,keys})
-  const commands=[
+  const commands=sheet!=='command'?[]:[
    action('shelf','从模板起稿',()=>show('templates')),action('tune','推理与上下文',()=>show('settings')),
    action('shelf','资料库 · 搜索记忆',()=>showDesk('library')),action('split','打开工作流',()=>showDesk('flows')),action('pulse','本地验证室',()=>showDesk('lab')),
    action('folder','选择工作区',p.pick),action('inbox','会话记录',p.history),action('ship','舰队与工作树',()=>p.navigate('ops')),
    action('grid','项目看板',()=>p.navigate('kanban')),action('coins','司库与额度',()=>p.navigate('treasury')),
    action('group','智能体与技能',()=>p.navigate('skills')),action('gear','应用设置',()=>p.navigate('ops',true)),
-   action('rain','切回驾驶舱',p.legacy),action('help','键盘与帮助',()=>show('help'))
-  ].filter(c=>c.label.toLowerCase().includes(query.trim().toLowerCase()))
+   action('rain','切回驾驶舱',p.legacy),action('help','键盘与帮助',()=>show('help')),
+   action('box','工具台 · 总览',()=>openTool(0)),...tools.items.map(item=>action(item[2],'工具台 · '+item[1],()=>openTool(item[0]),item))
+  ].filter(c=>c.label.toLowerCase().includes(query.trim().toLowerCase())||Array.isArray(c.keys)&&tools.matches(c.keys,query))
   const run=c=>{if(c){close();c.fn()}}
-  const titles={desk:'资料与工具',command:'快速操作',templates:'从模板起稿',settings:'运行参数',help:'使用工作室',new:'新建会话'}
+  const titles={tools:'工具台',desk:'资料与工具',command:'快速操作',templates:'从模板起稿',settings:'运行参数',help:'使用工作室',new:'新建会话'}
   const quick=(k,n,title,fn,attrs={})=><button key={k} {...tid('studio-'+k)} {...attrs} onClick={fn}><Icon n={n}/>{title}</button>
   const topicButtons=seeds.map(([k,n,t,s,text])=><button key={k} data-seed={k==='research'?'compare':k==='video'?'script':k} {...tid('seed-'+k)}
     disabled={disabled} title={text} onClick={()=>add(text)} onMouseEnter={()=>setSample(text)} onMouseLeave={()=>setSample('')}
@@ -158,6 +171,7 @@ exports.createStudio=function(React){
     {quick('history','inbox','会话',p.history)}
     {!editing&&quick('templates','shelf','模板',()=>show('templates'),{id:'library'})}
     {quick('desk','shelf','资料库',()=>showDesk(),{title:'记忆、已保存的工作流与验证室'})}
+    {!editing&&quick('tools','box','工具台',()=>openTool(),{title:'语音、本地模型、工作区与协作工具'})}
     {quick('fleet','ship','舰队',()=>p.navigate('ops'))}
     {quick('board','grid','看板',()=>p.navigate('kanban'))}
     <div className="spacer"/>
@@ -198,9 +212,9 @@ exports.createStudio=function(React){
     <div id="ideas">{topicButtons}</div><div id="sample">{sample}</div>
     </section>}
    {sheet&&<Sheet key={sheet} name={sheet} title={titles[sheet]} close={close}>
-    {sheet==='desk'?<DeskView {...{repo,draft,plan,editing,disabled,restore,notes,setNotes}} initial={tab} insert={add}/>:sheet==='settings'?settings:sheet==='templates'?<div className="ps-picks">{topicButtons}<p>{sample||'插入到光标所在位置，按 Ctrl + Z 可以撤销。'}</p></div>:
+    {sheet==='tools'?<Tools initial={tool} select={selectTool} cache={cache} repo={repo} draft={draft} changeSkin={toggleTheme} night={night} close={close} getReply={p.getReply} insert={toolInsert} canInsert={!disabled&&!editing}/>:sheet==='desk'?<DeskView openTool={openTool} {...{repo,draft,plan,editing,disabled,restore,notes,setNotes}} initial={tab} insert={add}/>:sheet==='settings'?settings:sheet==='templates'?<div className="ps-picks">{topicButtons}<p>{sample||'插入到光标所在位置，按 Ctrl + Z 可以撤销。'}</p></div>:
     sheet==='new'?<><p>将清空当前草稿和临时分工，已经保存的会话会保留。</p><div className="ps-confirm"><button onClick={close}>继续编辑</button><button className="primary" onClick={newTask}>确认新建</button></div></>:
-    sheet==='help'?<><p>Enter 换行，Ctrl + Enter 先规划，Ctrl + K 搜索操作。用 Tab 切换控件，Esc 返回上一层。</p><p>直接派发会使用当前通道。舰队需要已初始化的 Git 仓库，启动及工作树创建分别审批。</p><p>资料库可保留记忆与分工，验证室只能做本地检查。<br/>版本 8.6.0-local.1 · 本机验收版<br/>数据保存在程序旁的 Preview-Data 文件夹。</p></>:
+    sheet==='help'?<><p>Enter 换行，Ctrl + Enter 先规划，Ctrl + K 搜索操作。用 Tab 切换控件，Esc 返回上一层。</p><p>直接派发会使用当前通道。舰队需要已初始化的 Git 仓库，启动及工作树创建分别审批。</p><p>资料库保存记忆和工作流。打开工具台处理语音、本地推理、协作和快照，验证室可单独执行回归检查。<br/>版本 8.6.0-local.2 · 本机验收版<br/>数据保存在程序旁的 Preview-Data 文件夹。</p></>:
     <div className="ps-command"><input type="search" autoComplete="off" placeholder="搜索操作…" aria-label="搜索操作" {...tid('command-search')} value={query} onChange={e=>{setQuery(e.target.value);setIndex(0)}}
      onKeyDown={e=>{if(composing(e))return
       if(e.key==='Enter'){e.preventDefault();run(commands[index])}

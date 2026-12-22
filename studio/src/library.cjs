@@ -75,11 +75,15 @@ function createLibrary(db) {
     WHERE h.n=1 AND m.namespace=? AND m.scope_agent='studio'
     ORDER BY m.updated_at DESC, m.rowid DESC LIMIT ?`)
 
-  function save(scope, collectionId, body) {
-    const id = randomUUID()
-    const now = Date.now()
+  function save(scope, collectionId, body, prior) {
+    const id = prior?.id ?? randomUUID()
+    const now = Math.max(Date.now(), (prior?.updatedAt ?? 0) + 1)
     const title = Array.from(body.split('\n', 1)[0]).slice(0, 80).join('')
-    insert.run(id, scope, title, body, 'memory:' + id, now, now)
+    if (prior) {
+      const changed=db.prepare("UPDATE agent_memories SET title=?,summary=?,updated_at=? WHERE id=? AND namespace=? AND scope_agent='studio' AND updated_at=?").run(title,body,now,id,scope,prior.updatedAt)
+      if (!changed.changes) throw Error('记忆已更改或移除，请刷新后重试')
+      unindex.run(collectionId,id)
+    } else insert.run(id, scope, title, body, 'memory:' + id, now, now)
     // Overlap covers a whole query, including a match across two chunks.
     collection.run(collectionId, DEFAULT_CHUNK_SIZE, MAX_QUERY, now, now)
     const {allChunks} = chunkDocumentIncremental({sourcePath:id, text:body}, {chunkOverlap:MAX_QUERY})
@@ -88,15 +92,16 @@ function createLibrary(db) {
     }
   }
 
-  function run({action, scope, query = '', text, id}) {
+  function run({action, scope, query = '', text, id, updatedAt}) {
     if (typeof scope !== 'string' || !/^(?:global|[a-f0-9]{32})$/.test(scope)) throw new TypeError('无效的记忆范围')
-    if (!['list', 'save', 'remove'].includes(action)) throw new TypeError('无效的记忆操作')
+    if (!['list', 'save', 'edit', 'remove'].includes(action)) throw new TypeError('无效的记忆操作')
     query = checkedText(query, MAX_QUERY)
-    if (action === 'save') {
+    if (action==='edit' && !Number.isSafeInteger(updatedAt)) throw Error('请先重新打开记忆')
+    if (action === 'save' || action === 'edit') {
       text = redactSecrets(checkedText(text, MAX_TEXT))
       if (!text) throw new TypeError('记忆内容不能为空')
     }
-    if (action === 'remove' && (typeof id !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))) {
+    if (['remove','edit'].includes(action) && (typeof id !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))) {
       throw new TypeError('无效的记忆编号')
     }
     const collectionId = 'studio-memory:' + scope
@@ -106,7 +111,7 @@ function createLibrary(db) {
     if (action === 'list') return current()
     db.exec('SAVEPOINT studio_library')
     try {
-      if (action === 'save') save(scope, collectionId, text)
+      if (action === 'save' || action === 'edit') save(scope, collectionId, text,action==='edit'?{id,updatedAt}:null)
       else if (remove.run(scope, id).changes) {
         unindex.run(collectionId, id)
         unlink.run(id, id)
