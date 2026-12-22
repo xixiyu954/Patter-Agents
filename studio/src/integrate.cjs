@@ -1,6 +1,6 @@
 const esbuild=require('esbuild')
 module.exports=function integrate(text,once){
- const code=esbuild.buildSync({entryPoints:['src/HomePlan.jsx'],bundle:true,write:false,format:'iife',globalName:'PatterHome',target:'chrome130'}).outputFiles[0].text
+ const code=esbuild.buildSync({entryPoints:['src/HomePlan.jsx'],tsconfigRaw:{compilerOptions:{alwaysStrict:false}},bundle:true,write:false,format:'iife',globalName:'PatterHome',target:'chrome130'}).outputFiles[0].text
  const hook=(find,replacement)=>{text=once(text,find,replacement)}
  const factory='function createP6SuzhouCockpit(host) {'
  hook(factory,code+'\n'+factory+'\n    const HomePlan=PatterHome.create(host.React);')
