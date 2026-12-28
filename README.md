@@ -6,7 +6,7 @@
 
 **[下载 Windows x64 安装包 · 9.4.0 · 395 MiB](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.0/Patter-Studio-9.4.0-Setup-x64.exe)**　·　[备用下载](https://patter-releases.chenovo495666.workers.dev/download)　·　[SHA-256](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.0/Patter-Studio-9.4.0-Setup-x64.exe.sha256)　·　[发行说明](https://github.com/xixiyu954/Patter-Agents/releases/tag/v9.4.0)
 
-![淅语项目接力工作台。左侧是三段任务的进度，右侧显示当前卡点和下一步。](studio/docs/workbench-940.png)
+![淅语项目接力工作台。上方显示大文件验证的卡点，下方可查看任务分支并更新进度。](studio/docs/workbench-940.png)
 
 ## 从一次交接开始
 
@@ -39,6 +39,21 @@
 | 换智能体或交给别人复核 | 项目接力 | 用交接单、项目记忆和快照保留上下文。可查找已打开的客户端窗口，切换、并排和还原。 |
 | 判断还能用哪个通道 | 中转台、司库与 Agent HUD | 查看通道、额度池和请求记录。驾驶舱可读取本机额度快照，联网刷新前需确认。服务未提供的额度保留为未知。 |
 | 找回上次的资料和决定 | 会话记录与资料库 | 检索对话、复用已有资料，把需要长期保留的决定写进项目记忆。 |
+
+<details>
+<summary>查看实机截图 · 一条需求怎样拆成三批任务？</summary>
+
+例如，要给桌面端增加「会话搜索与标签筛选」，可以先确定搜索范围和接口，再并行实现本地搜索、设计测试，最后核对交付结果。
+
+![工作室的任务依赖图。需求与接口完成后，实现本地搜索和测试设计可同时开始，交付核对需要等两项都完成。](studio/docs/plan-940.png)
+
+在「复核计划」里，4 项任务各预留 40 分钟，合计 160 分钟，低于 3 小时预算。这里统计的是各任务的工时总和。预算用于送审前检查，执行中不会按时限自动停机。
+
+![深色主题的舰队复核页。计划工时为 160 分钟，执行范围和成果共享可选，内置通道待配置。](studio/docs/review-940.png)
+
+即使工时合适，例子里的内置通道仍未配置，页面会提示补齐配置或改用可用的本机 CLI。提交前还可以逐项修改执行端，选择是否向后续任务交接成果。
+
+</details>
 
 **常用操作**　<kbd>Ctrl</kbd> + <kbd>K</kbd> 搜索功能　·　<kbd>Ctrl</kbd> + <kbd>6</kbd> 打开项目接力　·　<kbd>Alt</kbd> + <kbd>←</kbd> 返回上页
 
