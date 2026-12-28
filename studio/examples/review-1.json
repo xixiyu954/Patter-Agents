@@ -1,0 +1,12 @@
+{
+  "manifest": {
+    "name": "交付复核",
+    "pluginId": "studio.review",
+    "version": "1.0.0",
+    "permissions": [
+      "draft"
+    ],
+    "template": "请以交付复核人的身份检查以下记录。先列出已完成的工作和可复核证据，再说明待确认的事项与建议负责人。未提供证据的事项请标注为待核实。\n\n待复核内容\n{{input}}"
+  },
+  "signatureB64": "R+SahrViUO5+COm7icnOZ1XwbNfJaTBGOo6Nta/m8ECs2C0dPHTK4tjmDJIpI8TqnqZIy4ddnV1osFdXHAujCA=="
+}

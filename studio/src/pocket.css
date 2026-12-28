@@ -1,0 +1,200 @@
+/* Patter Workspace. Four point scale, shared by the reading pane and editor. */
+.p6-shell[data-studio=active]{
+ --pw-paper:#fff;--pw-inset:#f4f7fb;--pw-line:#dce3eb;--pw-text:#152c43;--pw-dim:#54687d;
+ --pw-hover:#edf2f8;--pw-current:#e2effe;--pw-accent:#075cae;--pw-cta:#0866bd;--pw-error:#aa321f;
+ --pw-step:4px;--pw-radius:9px;--pw-in:160ms cubic-bezier(.2,.72,.12,1)
+}
+.p6-shell[data-studio=active][data-studio-skin=night]{
+ --pw-paper:#192536;--pw-inset:#131e2d;--pw-line:#34465b;--pw-text:#eff6ff;--pw-dim:#b0bfd0;
+ --pw-hover:#27384c;--pw-current:#223e5e;--pw-accent:#8bcbff;--pw-cta:#146cbe;--pw-error:#ffb2a4
+}
+html .p6-shell[data-studio=active] :is(:is(.br .br-cockpit,.ps #compose) dialog.pp-sheet,:is(dialog,section).pp-sheet.agent-hud){
+ padding:0;margin:auto;position:fixed;inset:0;width:min(776px,95vw);height:min(596px,89vh);max-width:none;max-height:none;
+ overflow:hidden;text-align:left;background:var(--pw-paper);border:1px solid var(--pw-line);border-radius:20px;
+ color:var(--pw-text);font:400 14px/1.55 var(--sans);letter-spacing:0;box-shadow:0 20px 80px #08182c40,0 4px 14px #10243c12;
+ text-shadow:none;white-space:normal;-webkit-app-region:no-drag;
+ &::backdrop{background:#0b203954}
+ & *{box-sizing:border-box;min-width:0}
+ & .pp-frame{display:grid;grid-template-columns:184px minmax(0,1fr);height:100%}
+ & .pp-rail{padding:24px 12px;background:var(--pw-inset);border-inline-end:1px solid var(--pw-line)}
+ & .pp-rail header{display:grid;gap:2px;padding:0 12px 24px;min-height:0;height:auto;background:none;text-align:left;border:0}
+ & .pp-rail b{font:620 16px/24px var(--sans);color:var(--pw-text)}
+ & .pp-rail small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ & .pp-rail [role=group]{display:grid;gap:4px}
+ & .pp-content{display:flex;min-height:0;flex-direction:column}
+ & .pp-scroll{padding:20px 24px 24px;flex:1;overflow:auto;overscroll-behavior:contain;scroll-padding:16px}
+ & .pp-top{padding:16px 20px 16px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--pw-line)}
+ & h2,& h3,& p{margin:0;padding:0;text-align:left;color:inherit;letter-spacing:0}
+ & h2{font:630 19px/28px var(--sans)}
+ & h3,& b{font:590 14px/22px var(--sans)}
+ & small,& p{color:var(--pw-dim);font:400 13px/21px var(--sans);white-space:normal;overflow-wrap:anywhere}
+ & p[role=alert],& button.pp-warn{color:var(--pw-error)}
+ & p[role=status]{color:var(--pw-accent)}
+ & .pp-count{margin:16px 0 0}
+ & .pp-empty{margin:64px auto 0;max-width:330px;line-height:1.8;text-align:center}
+ & .pp-empty p{text-align:center;margin-top:8px}
+ & button{
+  font:500 13px/20px var(--sans);color:var(--pw-text);display:inline-flex;align-items:center;justify-content:center;
+  gap:6px;min-height:32px;width:auto;height:auto;flex:none;background:var(--pw-inset);padding:6px 12px;
+  text-shadow:none;border:0;border-radius:var(--pw-radius);box-shadow:none;white-space:nowrap;cursor:pointer;margin:0;transition:background-color var(--pw-in),transform var(--pw-in)
+ }
+ & button:hover:not(:disabled){background:var(--pw-hover)}
+ & button[aria-current],& button[aria-pressed=true]{background:var(--pw-current);color:var(--pw-accent)}
+ & button[aria-current]:hover,& button[aria-pressed=true]:hover{background:var(--pw-current)}
+ & button.pp-main{color:white;background:var(--pw-cta);padding:8px 16px}
+ & button.pp-main:hover:not(:disabled){background:#0657a1}
+ & button:disabled{opacity:.5;cursor:default}
+ & .pp-rail button{background:none;justify-content:flex-start;font-size:14px;gap:10px;padding:9px 12px}
+ & .pp-rail button[aria-current]{background:var(--pw-current);color:var(--pw-accent);font-weight:600}
+ & .pp-top button{width:32px;height:32px;padding:0;background:transparent}
+ & [data-icon]{width:16px;height:16px;color:inherit;flex:none}
+ & .pp-stack{display:grid;gap:16px}
+ & .pp-line{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+ & .pp-line>p,& .pp-line>small{margin-right:auto}
+ & .pp-line>select,& .pp-line>input{width:0;flex:1 1 150px}
+ & .pp-segment{display:flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:var(--pw-inset)}
+ & .pp-segment button{flex:1;min-height:30px;padding:4px 8px;background:none;color:var(--pw-dim)}
+ & .pp-segment button[aria-pressed=true]{background:var(--pw-paper);box-shadow:0 1px 4px #07183221;color:var(--pw-accent);font-weight:600}
+ & .pp-result{border-bottom:1px solid var(--pw-line);padding:14px 0;display:grid;gap:8px;overflow-wrap:anywhere;line-height:1.65;user-select:text}
+ & .pp-result button:not(.pp-main){font-size:13px;padding:4px 8px;min-height:28px}
+ & .pp-preview{margin-top:6px;background:var(--pw-inset);border-radius:10px;padding:12px 16px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;line-height:1.7;max-height:165px;overflow:auto}
+ & label{font:550 14px/22px var(--sans);display:grid;gap:6px;color:var(--pw-text);letter-spacing:0}
+ & input:not([type=range],[type=checkbox]),& select,& textarea{
+  display:block;padding:8px 12px;box-shadow:none;min-height:36px;height:auto;max-width:100%;max-height:240px;
+  background:var(--pw-paper);color:var(--pw-text);border:1px solid var(--pw-line);border-radius:var(--pw-radius);
+  font:400 14px/1.55 var(--sans);margin:0;letter-spacing:0;resize:vertical
+ }
+ & textarea,& .pp-scroll input[type=search]{width:100%}
+ & input::placeholder,& textarea::placeholder{color:var(--pw-dim)}
+ & .pp-options{justify-content:space-between}
+ & .pp-options label{display:flex;gap:6px;align-items:center;font:400 13px/20px var(--sans)}
+ & input[type=checkbox]{width:16px;height:16px;accent-color:var(--pw-cta)}
+ & input[type=range]{width:80px;accent-color:var(--pw-cta)}
+ & :is(button,select,textarea,input):focus-visible{outline:2px solid var(--pw-accent);outline-offset:2px}
+}
+@media(max-width:740px){
+ html .p6-shell[data-studio=active] :is(:is(.br .br-cockpit,.ps #compose) dialog.pp-sheet,:is(dialog,section).pp-sheet.agent-hud){
+  & .pp-frame{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  & .pp-rail{border:0;padding:8px}
+  & .pp-rail header{display:none}
+  & .pp-rail [role=group]{grid-template-columns:repeat(4,1fr)}
+  & .pp-rail button{padding:6px 4px;justify-content:center;font-size:12px}
+  & .pp-rail [data-icon]{display:none}
+  & .pp-scroll,& .pp-top{padding:12px 16px}
+ }
+}
+@media(prefers-reduced-motion:no-preference){
+ html .p6-shell[data-studio=active]:not([data-reduced=yes]) dialog.pp-sheet[open]{animation:pw-arrive .18s cubic-bezier(.22,.74,.18,1)}
+ html .p6-shell[data-studio=active]:not([data-reduced=yes]) dialog.pp-sheet button:active:not(:disabled){transform:scale(.975)}
+}
+@keyframes pw-arrive{from{opacity:0;transform:translateY(5px) scale(.993)}to{opacity:1;transform:none}}
+
+/* Lower contrast for secondary chrome. Keep the selection lens, fog and
+   rain in their own layers so layout never depends on an animation. */
+.p6-shell[data-studio=active] .br .br-rail .pp-key{opacity:0;font:500 11px/16px var(--sans);padding:1px 4px;border-radius:5px;letter-spacing:.02em;margin-left:auto;background:#63789522;flex:none;color:inherit;pointer-events:none}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail .pp-key{background:#0b295950}
+.p6-shell[data-studio=active] .br .br-rail button:is(:hover,:focus-visible) .pp-key{opacity:1}
+@media(max-width:1160px){.p6-shell[data-studio=active] .br .br-rail .pp-key{display:none}}
+html .p6-shell[data-studio=active] .br .br-rail[data-crystal] button[data-control=navigation]{border-radius:12px;font:510 14px/20px var(--sans);gap:11px}
+html .p6-shell[data-studio=active] .br .br-rail[data-crystal] button[data-control=navigation][aria-current=page] [data-cursor]{border-radius:12px}
+html[data-glass=on][data-seascape=ocean] .p6-shell[data-studio=active] .br .br-rail[data-crystal] .dt-category{letter-spacing:.08em;font:520 12px/18px var(--sans);color:#e1effe}
+html[data-glass=on][data-seascape=ocean] .p6-shell[data-studio=active] .br .br-rail[data-crystal] button[data-control=navigation][aria-current=page] [data-cursor]{
+ background:linear-gradient(115deg,#d4edff59,#ebf9ff2b 64%,#eefbff3b),#14427b70;box-shadow:inset 0 0 0 1px #effbff48,inset 1px 1px 1px #e1f6ff63,inset -1px -1px 1px #cdefff37
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] :is(.ps #compose .wk-grid .wk-write .dt-editor-title,.br .br-cockpit .br-chat[data-empty=true] .br-heading).pt-cover[data-photo=yes] h1{
+ font:600 clamp(23px,2vw,29px)/1.32 var(--sans);letter-spacing:.015em;text-shadow:0 1px 4px #10375a66,0 3px 15px #102c51a3
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .ps #compose .wk-write .pt-cover.dt-editor-title[data-photo=yes]{margin-bottom:18px}
+html .p6-shell[data-studio=active] :is(.ps #compose[data-expanded] .wk-grid .wk-write .paper,.br .br-cockpit .br-chat .br-composer)[data-control=composer] .pt-input-tools {
+ display:flex;align-items:center;flex-wrap:wrap;gap:4px;row-gap:6px;border-color:color-mix(in srgb,var(--pw-text) 11%,transparent);
+ &>button{box-shadow:none;background:transparent;border:0;color:var(--pw-text);font:480 13px/20px var(--sans);padding:6px 10px;gap:7px;border-radius:var(--pw-radius);min-height:32px}
+ &>button:is(#folder,.pt-work-folder,[title="选择项目文件夹"]){background:color-mix(in srgb,var(--pw-text) 6%,transparent);margin-inline-end:4px;max-width:min(30ch,40%)}
+ &>button:hover:not(:disabled){background:var(--pw-current);color:var(--pw-accent)}
+ &>button [data-icon]{color:var(--pw-accent);width:16px;height:16px}
+ &>button.pp-launch{margin-left:auto;color:var(--pw-accent);font-weight:560}
+}
+html .p6-shell[data-studio=active] :is(.ps #compose[data-expanded] .wk-grid .wk-write .paper,.br .br-cockpit .br-chat .br-composer)[data-control=composer] textarea.p6-composer-textarea{
+ font:400 16px/1.72 var(--sans);letter-spacing:.006em;caret-color:var(--pw-accent)
+}
+html .p6-shell[data-studio=active] :is(.ps #compose .wk-grid .wk-write .paper,.br .br-cockpit .br-chat .br-composer) :is(#plan,#direct,[data-testid=br-plan],[data-testid=pt-composer-send]){border-radius:11px;min-height:36px;font:560 14px/20px var(--sans)}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-write .meta[data-crystal=status]{
+ width:fit-content;max-width:100%;gap:18px;align-self:flex-end;justify-self:end;margin:12px 0 0 auto;min-height:34px;padding:6px 14px;font:460 12px/20px var(--sans);
+ background:linear-gradient(103deg,#102e518c,#092b4e78);box-shadow:inset 0 1px 1px #ffffff6e,inset 0 -1px 1px #cedefc52
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-write .meta .pw-count{font-variant-numeric:tabular-nums;padding-right:14px;border-right:1px solid #ffffff4d}
+html .p6-shell[data-studio=active] :is(.br,.ps) .sk-dock button.sk-brief{
+ border-radius:19px;gap:14px;padding:16px 18px;
+ & .sk-load{display:grid;grid-template-columns:1fr 1fr;gap:0}
+ & .sk-load span{display:grid;gap:2px;font-size:14px;line-height:20px}
+ & .sk-load span+span{padding-left:16px;border-left:1px solid #ffffff4a}
+ & .sk-load small{font-size:12px;color:#e0edff}
+ & .sk-load strong{font-size:14px;font-weight:560;font-variant-numeric:tabular-nums}
+ & .sk-route b{font-size:15px;font-weight:560}
+}
+html .p6-shell[data-studio=active] .br .br-cockpit .br-thread{
+ & article[data-pocket-message]{line-height:1.68;font-size:15px;padding-block:16px}
+ & article:focus{outline:2px solid var(--pw-accent);outline-offset:-2px;border-radius:10px}
+ & .br-author{gap:6px;min-height:28px;margin-bottom:8px}
+ & .br-author button{margin-left:0;padding:4px 6px;min-width:28px;min-height:28px;border-radius:7px}
+ & .br-author button:first-of-type{margin-left:auto}
+ & .br-author button:hover{background:var(--pw-current);color:var(--pw-accent)}
+ & .br-author b{font-size:14px;line-height:20px;font-weight:620;margin-right:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) .br .br-rail .pp-key{transition:opacity var(--pw-in)}
+}
+@media(max-width:1140px){
+ html .p6-shell[data-studio=active] :is(.ps #compose[data-expanded] .wk-grid .wk-write .paper,.br .br-cockpit .br-chat .br-composer)[data-control=composer] .pt-input-tools>button{padding-inline:6px}
+}
+
+/* Navigation, search, and selected rows follow the same semantics across workspaces. */
+html .p6-shell[data-studio=active] .br.ah-shell .br-rail :is(.dt-category,.pp-key){display:none}
+html .p6-shell[data-studio=active] .br.ah-shell .br-rail .dt-category+button{margin-top:10px}
+html .p6-shell[data-studio=active] .br.ah-shell .br-rail button[data-control=navigation]{gap:0;justify-content:center;padding:0}
+html .p6-shell[data-studio=active] :is(.ps .lv-shell,.br .bc-root,.br .tx-frame,.br .bp-root) :is(.lv-search,.bc-find,.tx-list .tx-search,.bp-search){
+ min-height:36px;border-radius:var(--pw-radius);gap:8px;background:var(--pw-inset);box-shadow:inset 0 0 0 1px var(--pw-line);border-color:transparent
+}
+html .p6-shell[data-studio=active] :is(.ps .lv-shell,.br .bc-root,.br .tx-frame,.br .bp-root) :is(.lv-search,.bc-find,.tx-search,.bp-search):focus-within{
+ outline:2px solid var(--pw-accent);outline-offset:1px;box-shadow:none;background:var(--pw-paper)
+}
+html .p6-shell[data-studio=active] :is(.ps .lv-shell,.br .bc-root,.br .tx-frame,.br .bp-root) :is(.lv-search,.bc-find,.tx-search,.bp-search) input:focus-visible{
+ outline:none;box-shadow:none;border-color:transparent
+}
+html .p6-shell[data-studio=active] .ps .lv-shell .lv-route {padding-block:16px 20px}
+html .p6-shell[data-studio=active] .ps .lv-shell .lv-route-caption>span{font:550 13px/20px var(--sans);font-variant-numeric:tabular-nums;color:var(--pw-accent)}
+html .p6-shell[data-studio=active] .ps .lv-shell .lv-route-caption h3{font:610 16px/24px var(--sans)}
+html .p6-shell[data-studio=active] .ps .lv-shell .lv-route .lv-path button{border-radius:var(--pw-radius);box-shadow:none;background:var(--pw-inset);border-color:transparent;font-size:14px}
+html .p6-shell[data-studio=active] .ps .lv-shell .lv-route .lv-path button:hover{background:var(--pw-current)}
+html .p6-shell[data-studio=active] .br .bc-root .bc-nav button[aria-pressed]{
+ border-radius:0;min-height:38px;padding:8px 12px;font-size:14px;font-variant-numeric:tabular-nums
+}
+html .p6-shell[data-studio=active] .br .bc-root .bc-nav button[aria-pressed=true]{
+ color:var(--pw-accent);background:transparent;box-shadow:inset 0 -2px var(--pw-cta);font-weight:610
+}
+html .p6-shell[data-studio=active] .br .bc-root .bc-filters button[aria-pressed]{border-radius:8px;font-variant-numeric:tabular-nums;gap:8px}
+html .p6-shell[data-studio=active] .br .bc-root .bc-filters button[aria-pressed=true],
+html .p6-shell[data-studio=active] .br .bp-nav button[aria-current=page],
+html .p6-shell[data-studio=active] .ps .lv-shell nav button[aria-current=page],
+html .p6-shell[data-studio=active] :is(.ps,.br) .wk-command #wk-options [role=option][aria-selected=true]{
+ background:var(--pw-current);color:var(--pw-accent);box-shadow:none;border-radius:8px
+}
+html .p6-shell[data-studio=active] .br .bc-root .bc-row[aria-selected=true],
+html .p6-shell[data-studio=active] .br .tx-frame .tx-list .tx-route[aria-pressed=true]{
+ background:var(--pw-current);color:var(--pw-text);box-shadow:inset 3px 0 var(--pw-cta)
+}
+html .p6-shell[data-studio=active] .br .bc-root .bc-actions button{border-radius:var(--pw-radius)}
+html .p6-shell[data-studio=active] .br .bc-root .bc-actions button.bc-primary{background:var(--pw-cta);color:white}
+html .p6-shell[data-studio=active] :is(.ps,.br) .wk-command kbd{border-radius:6px;font:500 12px/18px var(--sans);padding:1px 5px}
+html .p6-shell[data-studio=active] :is(.ps,.br) :is(.wk-command,.tx-list,.bp-nav,.bc-root,.lv-shell) :is(button,[role=option]):focus-visible{outline:2px solid var(--pw-accent);outline-offset:-2px}
+@media(forced-colors:active){
+ html .p6-shell[data-studio=active] :is(.ps,.br) :is(button[aria-current],button[aria-pressed=true],[role=option][aria-selected=true]){outline:2px solid Highlight;outline-offset:-3px}
+}
+
+html .p6-shell[data-studio=active] .br.ah-shell .ah-main :is(.ah-teams button,.ah-role,.ah-b)[aria-pressed=true]{background:var(--pw-current);color:var(--pw-accent)}
+html .p6-shell[data-studio=active] :is(:is(.br .br-cockpit,.ps #compose) dialog.pp-sheet,:is(dialog,section).pp-sheet.agent-hud){
+ & .pp-scroll[data-page=forms]{padding-bottom:0;scroll-padding-bottom:90px}
+ & .pp-bottom{position:sticky;bottom:0;z-index:2;margin:0 -4px;padding:12px 4px 16px;border-top:1px solid var(--pw-line);background:var(--pw-paper)}
+ & .pp-preview{max-height:clamp(90px,17vh,148px)}
+ & .pp-line.pp-bottom>p{flex:1;min-width:110px}
+ & .pp-stack:has(.pp-bottom) {gap:14px}
+}

@@ -1,0 +1,374 @@
+/* Patter 6.2.1 branch ⑤. All rules are scoped to pt-datadir-* classes. */
+
+.pt-datadir-section {
+  --pt-datadir-border: var(--border-color, rgba(127, 127, 127, 0.28));
+  --pt-datadir-muted: var(--text-secondary, #737b89);
+  --pt-datadir-accent: var(--accent-color, #3976ce);
+  --pt-datadir-surface: var(--panel-bg, rgba(127, 127, 127, 0.055));
+  --pt-datadir-success: var(--success-color, #22845b);
+  --pt-datadir-warning: var(--warning-color, #a76b13);
+  --pt-datadir-error: var(--error-color, #c34545);
+
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 16px;
+  padding: 18px;
+  border: 1px solid var(--pt-datadir-border);
+  border-radius: 12px;
+  color: inherit;
+  background: var(--pt-datadir-surface);
+  font: inherit;
+}
+
+.pt-datadir-section *,
+.pt-datadir-section *::before,
+.pt-datadir-section *::after {
+  box-sizing: border-box;
+}
+
+.pt-datadir-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.5;
+  color: inherit;
+}
+
+.pt-datadir-description {
+  margin: 0;
+  color: var(--pt-datadir-muted);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.pt-datadir-path-row {
+  display: grid;
+  grid-template-columns: minmax(92px, 124px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.pt-datadir-label {
+  min-width: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.pt-datadir-path {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--pt-datadir-border);
+  border-radius: 7px;
+  color: inherit;
+  background: rgba(127, 127, 127, 0.065);
+  font-family: ui-monospace, "Cascadia Code", "Consolas", monospace;
+  font-size: 12px;
+  font-variant-ligatures: none;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pt-datadir-source-row {
+  display: grid;
+  grid-template-columns: minmax(92px, 124px) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pt-datadir-source {
+  min-width: 0;
+  color: var(--pt-datadir-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pt-datadir-target-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.pt-datadir-input-label {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pt-datadir-input,
+.pt-datadir-select {
+  min-height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--pt-datadir-border);
+  border-radius: 7px;
+  outline: none;
+  color: inherit;
+  background: var(--input-bg, transparent);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.pt-datadir-input {
+  width: 100%;
+  font-family: ui-monospace, "Cascadia Code", "Consolas", monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pt-datadir-input::placeholder {
+  color: var(--pt-datadir-muted);
+}
+
+.pt-datadir-input:read-only {
+  background: rgba(127, 127, 127, 0.07);
+}
+
+.pt-datadir-select {
+  min-width: 162px;
+  cursor: pointer;
+}
+
+.pt-datadir-select option {
+  color: CanvasText;
+  background: Canvas;
+}
+
+.pt-datadir-input:focus-visible,
+.pt-datadir-select:focus-visible,
+.pt-datadir-button:focus-visible {
+  outline: 2px solid var(--pt-datadir-accent);
+  outline-offset: 3px;
+}
+
+.pt-datadir-input:focus,
+.pt-datadir-select:focus {
+  border-color: var(--pt-datadir-accent);
+}
+
+.pt-datadir-actions,
+.pt-datadir-update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.pt-datadir-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 7px 13px;
+  border: 1px solid var(--pt-datadir-border);
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.pt-datadir-button:hover:not(:disabled) {
+  border-color: var(--pt-datadir-accent);
+  background: rgba(127, 127, 127, 0.11);
+}
+
+.pt-datadir-button-primary {
+  border-color: var(--pt-datadir-accent);
+  color: #fff;
+  background: var(--pt-datadir-accent);
+}
+
+.pt-datadir-button-primary:hover:not(:disabled) {
+  color: #fff;
+  background: var(--pt-datadir-accent);
+  filter: brightness(1.08);
+}
+
+.pt-datadir-button-secondary {
+  color: inherit;
+  background: rgba(127, 127, 127, 0.035);
+}
+
+.pt-datadir-button:disabled,
+.pt-datadir-input:disabled,
+.pt-datadir-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pt-datadir-retention {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--pt-datadir-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.pt-datadir-status {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--pt-datadir-muted);
+  background: rgba(127, 127, 127, 0.065);
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pt-datadir-status:empty {
+  display: none;
+}
+
+.pt-datadir-status[data-tone="success"] {
+  color: var(--pt-datadir-success);
+  border-color: rgba(38, 160, 105, 0.22);
+  background: rgba(38, 160, 105, 0.085);
+}
+
+.pt-datadir-status[data-tone="warning"] {
+  color: var(--pt-datadir-warning);
+  border-color: rgba(212, 145, 37, 0.26);
+  background: rgba(212, 145, 37, 0.09);
+}
+
+.pt-datadir-status[data-tone="error"] {
+  color: var(--pt-datadir-error);
+  border-color: rgba(205, 65, 65, 0.25);
+  background: rgba(205, 65, 65, 0.085);
+}
+
+.pt-datadir-status[data-tone="busy"] {
+  color: var(--pt-datadir-accent);
+  border-color: rgba(64, 130, 220, 0.24);
+  background: rgba(64, 130, 220, 0.08);
+}
+
+.pt-datadir-update-heading {
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pt-datadir-border);
+}
+
+.pt-datadir-channel-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pt-datadir-section {
+    --pt-datadir-muted: var(--text-secondary, #aab3bf);
+    --pt-datadir-accent: var(--accent-color, #568ee1);
+    --pt-datadir-success: var(--success-color, #71d4a6);
+    --pt-datadir-warning: var(--warning-color, #e9be74);
+    --pt-datadir-error: var(--error-color, #f18e8e);
+  }
+}
+
+@media (max-width: 620px) {
+  .pt-datadir-section {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .pt-datadir-path-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 10px;
+  }
+
+  .pt-datadir-path-row > .pt-datadir-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .pt-datadir-path-row > .pt-datadir-button {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 30px;
+    padding: 5px 10px;
+  }
+
+  .pt-datadir-path-row > .pt-datadir-path {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .pt-datadir-source-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .pt-datadir-target-row {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+
+  .pt-datadir-input-label {
+    flex: 1 1 100%;
+  }
+
+  .pt-datadir-channel-label {
+    flex: 1 1 100%;
+  }
+
+  .pt-datadir-select {
+    flex: 1 1 160px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-datadir-button,
+  .pt-datadir-input,
+  .pt-datadir-select {
+    transition: none;
+  }
+}

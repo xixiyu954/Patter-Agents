@@ -7,3 +7,10 @@ out/renderer/** -text
 *.jpg binary
 *.woff2 binary
 *.ttf binary
+
+# Preserve shipped runtime bytes and the exact, locally verified workspace resources.
+studio/runtime/** -text
+studio/src/** -text
+studio/extensions/out/** -text
+studio/src/art/scenes/shore.mp4 filter=lfs diff=lfs merge=lfs -text
+studio/relay/** -text

@@ -1,0 +1,75 @@
+/* Document view. The editor and the inspector each own their scroll area. */
+.p6-shell[data-studio=active] .br-home+.ps[data-step="0"]{
+ display:flex;flex-direction:column;height:100dvh;padding:0;overflow:hidden;background:var(--surface)
+}
+.p6-shell .br-home+.ps[data-step="0"] #ps-main{
+ min-height:0;min-width:0;display:flex;flex-direction:column;padding:0;width:100%;margin:0;max-width:none;flex:1
+}
+.p6-shell .ps #compose{width:100%;min-height:0;flex:1;display:flex;flex-direction:column;margin:0;padding:0}
+.p6-shell .ps #compose .wk-grid{
+ display:grid;grid-template-columns:minmax(0,1fr) var(--inspectorWidth);min-height:0;flex:1;
+ margin:0;align-items:stretch;gap:0;background:var(--surface);border-radius:0;border:0;box-shadow:none
+}
+.p6-shell .ps #compose .wk-grid .wk-write{
+ min-height:0;min-width:0;position:relative;display:flex;flex-direction:column;
+ padding:clamp(28px,6vh,68px) clamp(32px,4.1vw,72px) var(--gutter);overflow:auto
+}
+.p6-shell[data-studio=active] .ps #compose[data-expanded] .wk-grid .wk-write:has(#goal:focus-visible){outline:0;border-radius:0}
+.p6-shell .ps #compose[data-expanded] .wk-write .paper{
+ flex:1;display:flex;flex-direction:column;align-items:stretch;position:relative;min-height:270px;
+ width:100%;max-width:var(--measure);margin:0 auto;padding:0;border:0;border-radius:0;box-shadow:none;outline:0;background:none
+}
+.p6-shell .ps #compose .dt-editor-title{display:flex;align-items:center;gap:var(--space2);margin-right:38px;min-height:36px}
+.p6-shell .ps #compose .dt-editor-title h1{color:var(--ink);font:610 21px/30px var(--sans);margin:0 auto 0 0;letter-spacing:.015em}
+.ps .dt-editor-title label{cursor:text;color:inherit;font:inherit}
+.p6-shell .ps #compose .dt-props{display:flex;align-items:center;gap:8px;margin:var(--space3) -6px 0;min-height:32px;color:var(--muted)}
+.p6-shell .ps #compose :is(.dt-editor-title,.dt-props,.tools,.pz-write) button{
+ display:inline-flex;align-items:center;min-height:32px;height:32px;gap:7px;font:450 var(--body)/20px var(--sans);padding:0 8px;
+ color:var(--muted);background:none;border:none;border-radius:var(--radius);box-shadow:none;margin:0
+}
+.p6-shell .ps #compose .dt-props #folderName{max-width:min(36vw,330px);overflow:hidden;text-overflow:ellipsis}
+.p6-shell .ps #compose .dt-props #folder [data-icon=down] svg{width:13px}
+.p6-shell .ps #compose .dt-props .pz-cite{position:relative}
+.p6-shell .ps #compose .dt-props #folder+.pz-cite:before{content:'';height:12px;width:1px;background:var(--line);position:absolute;left:-5px}
+.p6-shell .ps #compose .pz-write{top:2px;right:0}
+.p6-shell .ps #compose .pz-write button{width:32px;min-width:32px}
+.p6-shell .ps #compose :is(.dt-editor-title,.dt-props,.tools,.pz-write) button:enabled:hover{background:var(--hover);color:var(--ink)}
+.p6-shell .ps #compose .dt-editor-title button.wk-check-button{display:none}
+.p6-shell .ps #compose[data-expanded] .paper #goal.p6-composer-textarea{
+ width:100%;min-height:130px;height:auto;flex:1;resize:none;scrollbar-gutter:stable;outline:0;border-radius:0;background:none;box-shadow:none;
+ font:400 16px/1.86 var(--sans);letter-spacing:.006em;color:var(--ink);border:0;border-top:1px solid var(--line);
+ margin:var(--gap) 0 0;padding:var(--gutter) 0;caret-color:var(--accent)
+}
+.p6-shell .ps #compose[data-expanded] .paper #goal.p6-composer-textarea:focus-visible{border-top-color:var(--brand)}
+.p6-shell .ps #compose .paper #goal::placeholder{color:var(--muted);font:400 16px/1.86 var(--sans);opacity:.88;letter-spacing:normal}
+.p6-shell .ps #compose .paper .tools{margin:0;padding:14px 0 0;gap:6px;flex:none;flex-wrap:wrap;display:flex;min-height:46px}
+.p6-shell .ps #compose .paper .tools #channel{max-width:min(27%,230px);padding-left:4px;color:var(--ink);font-weight:500}
+.p6-shell .ps #compose .paper .tools #channel [data-icon=down] svg{width:14px}
+.p6-shell .ps #compose .paper .tools #direct{margin-right:6px}
+.p6-shell .ps #compose .paper .tools #plan{padding:0 16px;min-height:34px;font-weight:580}
+.p6-shell .ps #compose .paper .tools #plan:enabled{background:var(--fill);color:var(--white)}
+.p6-shell .ps #compose .paper .tools #plan:enabled:hover{background:var(--highlight)}
+.p6-shell .ps #compose .paper .tools #plan:disabled{background:var(--subtle);color:var(--muted)}
+.p6-shell .ps #compose .meta{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:var(--measure);margin:10px auto 0;color:var(--muted);font:400 var(--small)/20px var(--sans);padding:0 4px}
+.p6-shell .ps #compose .meta kbd{font:inherit;color:inherit;padding:0;border:none;box-shadow:none;background:none}
+.ps #compose .wk-recent{width:100%;max-width:var(--measure);margin:18px auto 0}
+.p6-shell .ps #compose .wk-grid .wk-checks{padding:var(--gutter) var(--gap);overflow:auto;min-height:0;display:flex;flex-direction:column;gap:4px;border:0;border-left:1px solid var(--line);background:var(--inspector)}
+.p6-shell .ps #compose .wk-check-title .dt-section-title{margin:0 8px 10px}
+.p6-shell .ps .wk-checks button[data-control=inspection]{min-height:64px;align-items:center;padding:9px 8px;grid-template-columns:20px minmax(0,1fr) 16px;gap:12px;background:none;border-radius:var(--radius)}
+.p6-shell .ps .wk-checks button[data-control=inspection]:hover:enabled{background:var(--hover)}
+.p6-shell .ps .wk-checks button[data-control=inspection] i{color:var(--muted)}
+.p6-shell .ps .wk-checks button[data-control=inspection] b{color:var(--ink);font:540 14px/21px var(--sans)}
+.p6-shell .ps .wk-checks button[data-control=inspection] small{display:block;color:var(--muted);font:400 13px/20px var(--sans);margin-top:2px}
+.p6-shell .ps .wk-checks button[data-control=inspection] [data-icon=small] svg{width:14px}
+.dt-fineprint{display:flex;gap:10px;align-items:flex-start;margin:18px 8px 0;padding-top:16px;border-top:1px solid var(--line);color:var(--muted)}
+.p6-shell .ps .wk-checks .dt-fineprint p{font:400 12px/20px var(--sans);margin:0;padding:0;border:0}
+.p6-shell .ps #compose[data-expanded=true] .wk-grid{grid-template-columns:minmax(0,1fr)}
+.p6-shell .ps #compose[data-expanded=true] .wk-grid .wk-checks{display:none}
+.p6-shell .ps #compose[data-expanded=true] .wk-write{padding-top:var(--gutter);--measure:1080px}
+@media(max-width:1279px){
+ .p6-shell .ps #compose[data-expanded=false] .wk-grid .wk-checks{display:none}
+ .p6-shell .ps #compose[data-expanded=false] .wk-grid{grid-template-columns:minmax(0,1fr)}
+ .p6-shell .ps #compose[data-expanded=false] .dt-editor-title button.wk-check-button{display:inline-flex}
+}
+@media(min-width:1280px) and (max-width:1399px){.p6-shell .ps #compose .wk-grid .wk-write{padding-inline:32px}}
+@media(max-height:740px){.p6-shell .ps #compose .wk-grid .wk-write{padding-block:24px 16px}}

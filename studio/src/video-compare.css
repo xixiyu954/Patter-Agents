@@ -1,0 +1,17 @@
+.ps .live-pane .vc-modes{gap:3px}
+.ps .live-pane .vc-modes button{border-color:transparent}
+.ps .live-pane .vc-modes button[aria-pressed=false]{background:transparent;color:var(--muted)}
+.ps .live-pane .vc-trial figure{min-width:0;margin:0}
+.ps .live-pane .vc-trial video{width:100%;display:block;height:clamp(145px,28vh,375px);object-fit:contain;background:#141517;border-radius:9px}
+.ps .live-pane .vc-trial figcaption{margin-top:7px;font-weight:550;overflow-wrap:anywhere}
+.ps .live-pane .vc-trial input[type=range]{padding:0;background:none;accent-color:var(--accent);cursor:pointer;min-width:85px;min-height:28px;border:0}
+.ps .live-pane .vc-line{display:grid;align-items:center;gap:15px;grid-template-columns:minmax(140px,1fr) 96px 96px 45px;border-bottom:1px solid var(--subtle);padding:10px 0}
+.ps .live-pane .vc-line>div small{display:block}
+.ps .live-pane .vc-line label{display:flex;align-items:center;gap:6px;font-weight:600}
+.ps .live-pane .vc-line label>select{margin:0;min-height:34px;padding:4px 6px}
+.ps .live-pane .vc-line>strong{color:var(--accent)}
+.ps .live-pane .vc-trial{font-variant-numeric:tabular-nums}
+@media(max-width:1100px){
+ .ps .live-pane .vc-line{grid-template-columns:100px 100px 1fr;gap:8px}
+ .ps .live-pane .vc-line>div{grid-column:1/-1}
+}

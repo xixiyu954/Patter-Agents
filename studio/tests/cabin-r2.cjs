@@ -1,0 +1,191 @@
+'use strict'
+const {_electron}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path')
+const [source,output,ffmpeg,mode]=process.argv.slice(2)
+const out=path.resolve(output)
+fs.mkdirSync(out,{recursive:true})
+const dir=fs.mkdtempSync(path.resolve('build/split-cabin-'))
+fs.cpSync(source,dir,{recursive:true,filter:f=>!['Preview-Data','patter-data.json'].includes(path.basename(f))})
+const report={errors:[],checks:[],media:[],passed:false}
+const owned=path.join(dir,'Preview-Data')
+for(const name of ['Clips','Letters'])fs.mkdirSync(path.join(out,name),{recursive:true})
+const draft='请保留这句尚未发送的草稿。'
+const body='面向{{受众|制片|导演}}整理这段素材。\n{{文字:长文本}}'
+async function run(){
+ const app=await _electron.launch({executablePath:path.join(dir,'Patter-Studio.exe'),timeout:95000})
+ let page,finish
+ try{
+  page=await app.firstWindow({timeout:85000})
+  page.on('pageerror',e=>report.errors.push(e.message))
+  page.setDefaultTimeout(11500)
+  const by=id=>page.getByTestId(id),q=s=>page.locator(s)
+  const pick=id=>by('pocket-'+id),click=id=>pick(id).click()
+  const key=k=>page.keyboard.press(k),pause=ms=>page.waitForTimeout(ms)
+  const resize=(width,height)=>app.evaluate(({BrowserWindow},sz)=>{const w=BrowserWindow.getAllWindows()[0];w.unmaximize();w.setContentSize(...sz);w.show();w.focus()},[width,height])
+  const mark=s=>{report.checks.push(s);console.log(s)}
+  const shot=async name=>{
+   await pause(370)
+   await page.screenshot({path:path.join(out,name+'.png')});report.media.push(name)
+  }
+  const profile=await app.evaluate(({app,ipcMain,dialog},dirs)=>{
+   globalThis.probes=[]
+   for(const name of ['chat:send','ecosystem:fleetLaunch'])ipcMain._invokeHandlers.set('patter:'+name,()=>{globalThis.probes.push(name);throw Error('Unexpected execution')})
+   dialog.showOpenDialog=async(...args)=>{
+    const opts=args.at(-1)
+    if(!opts.properties?.includes('openDirectory')||!dirs.length)throw Error('Unexpected chooser')
+    return {canceled:false,filePaths:[dirs.shift()]}
+   }
+   return app.getPath('userData')
+  },['Clips','Letters','Clips'].map(name=>path.join(out,name)))
+  assert.equal(profile,owned)
+  await resize(1440,900)
+  await q('.ps-ready[data-ready=yes]').waitFor({timeout:85000})
+  await page.waitForFunction(()=>document.querySelector('[data-catalog-scan]')?.dataset.catalogScan==='ready',null,{timeout:90000})
+  await page.evaluate(()=>document.fonts.ready)
+  report.gpu=await app.evaluate(({app})=>app.getGPUFeatureStatus().gpu_compositing)
+  await shot('home')
+  const goal=q('#goal')
+  await by('studio-classic').click()
+  await by('br-folder').waitFor()
+  await resize(1400,880)
+  await shot('cockpit')
+  if(mode!=='before'&&ffmpeg&&ffmpeg!=='-')finish=await require('./record932.cjs')(page,out,ffmpeg,'cabins.webm')
+  await by('parallel-toggle').click()
+  await q('.pa-stage').waitFor()
+  await shot('split')
+  if(mode==='before'){report.passed=true;return}
+  const chat=q('.br-composer textarea')
+  await by('parallel-picker').waitFor()
+  await chat.fill(draft)
+  await by('parallel-new').click()
+  await by('parallel-title').fill('春日拾光 · 旁白')
+  await shot('new-side')
+  await by('parallel-create').click()
+  await by('parallel-draft').waitFor()
+  await by('parallel-draft').fill('侧栏的独立草稿')
+  await shot('side-by-side')
+  await by('parallel-close').click()
+  await by('parallel-search').fill('旁白')
+  await shot('matches')
+  await by('parallel-search').press('Enter')
+  await by('parallel-draft').waitFor()
+  assert.equal(await by('parallel-draft').inputValue(),'侧栏的独立草稿')
+  assert.equal(await chat.inputValue(),draft)
+  await by('parallel-exit').click()
+  assert.equal(await chat.inputValue(),draft)
+  mark('Picker, real independent conversation, close and reopen, isolated draft')
+  const hit=id=>by(id).first().click()
+  await hit('access-open')
+  await by('connections-row').first().waitFor()
+  await shot('connections')
+  await hit('connections-pool')
+  await shot('pool')
+  await hit('connections-mcp')
+  await hit('ac-probe')
+  await by('ac-tools').waitFor()
+  report.tools=await by('ac-tools').locator('li').count()
+  assert.ok(report.tools>0)
+  await shot('mcp')
+  mark('Official CLI MCP handshake and tools/list '+report.tools)
+  await hit('access-accounts')
+  await by('cta-load').waitFor()
+  report.platforms=await by('cta-platform').locator('option').count()
+  assert.ok(report.platforms>0)
+  assert.equal(await by('cta-row').count(),0)
+  await shot('accounts')
+  mark('Platform catalog only, no account access '+report.platforms)
+  await hit('access-close')
+  if(finish){const done=finish;finish=null;await done()}
+  await app.evaluate(({ipcMain})=>{
+   const name='patter:studio:desk',prev=ipcMain._invokeHandlers.get(name)
+   globalThis.access=[]
+   ipcMain._invokeHandlers.set(name,async(e,packet)=>{
+    if(packet?.domain!=='cockpit')return prev(e,packet)
+    globalThis.access.push(packet.action)
+    const map={status:{installed:true,version:'1.6.9',desktop:true},doctor:{connected:true,version:'1',capabilities:['codex','cursor']},
+     platforms:{platforms:['codex','cursor']},
+     codexStatus:{running:true,bound:true},instances:{instances:[{id:'it',label:'测试实例',isDefault:true,running:true}]},
+     providers:{providers:[],bindings:[{id:'p',label:'绑定测试',enabled:true,driver:'codex',accounts:[{id:'y',label:'测试选择'}]}]},
+     testTargets:{targets:[{id:'t',label:'离线模拟目标'}]},startTest:{result:{id:'b',count:1,status:'running',canCancel:true}},
+     cancelTest:{result:{id:'b',status:'cancelled'}},providerSwitch:{ok:true,appliedLive:true},
+     accounts:{accounts:[{id:'a',label:'测试账号 01',plan:'Plus',tags:['开发']},{id:'b',label:'测试账号 02',plan:'Pro',tags:[]}]},
+     quota:{windows:[{label:'5 小时',remaining:0,resetAt:null},{label:'本周',remaining:55,resetAt:Date.now()+3600000}]},
+     members:{members:[{id:'a',label:'测试账号 01'}]},groups:{groups:[{id:'g',label:'开发组',count:1,ids:['a']}]},switch:{ok:packet.confirm===true}}
+    if(!(packet.action in map))return {ok:false,error:'模拟未支持'}
+    return {ok:true,data:map[packet.action]}
+   })
+  })
+  await hit('access-open')
+  await hit('access-accounts')
+  await hit('cta-load')
+  await hit('cta-codex-status')
+  await by('cta-codex-result').waitFor()
+  await hit('cta-quota')
+  const quota=await by('cta-windows').innerText()
+  assert.match(quota,/0%/)
+  assert.match(quota,/55%/)
+  await shot('fixture-quota')
+  await hit('cta-switch')
+  await hit('cta-cancel')
+  assert.equal(await app.evaluate(()=>globalThis.access.includes('switch')),false)
+  await hit('cta-switch')
+  await hit('cta-confirm')
+  await page.waitForTimeout(240)
+  assert.equal(await app.evaluate(()=>globalThis.access.filter(a=>a==='switch').length),1)
+  await hit('cta-panel-pool')
+  await hit('cta-load-pool')
+  await by('cta-remove').waitFor()
+  await shot('fixture-pool')
+  await hit('cta-panel-records')
+  await hit('cta-instances')
+  await hit('cta-instance-providers')
+  await hit('cta-test-targets')
+  await shot('fixture-records')
+  await hit('cta-binding-switch')
+  await hit('cta-confirm')
+  await hit('cta-test-start')
+  assert.match(await q('#cta-review-message').innerText(),/费用/)
+  await hit('cta-cancel')
+  assert.equal(await app.evaluate(()=>globalThis.access.includes('startTest')),false)
+  await hit('cta-test-start')
+  await hit('cta-confirm')
+  await hit('cta-test-stop')
+  await hit('cta-confirm')
+  await pause(180)
+  assert.deepEqual(await app.evaluate(()=>globalThis.access.filter(a=>['providerSwitch','startTest','cancelTest'].includes(a))),['providerSwitch','startTest','cancelTest'])
+  mark('Synthetic binding, cancel before billing, mock start and stop')
+  mark('Synthetic quota and pool, cancel and confirm switch once')
+  await hit('access-close')
+  await hit('studio-return')
+  await hit('access-open')
+  await hit('access-mcp')
+  await hit('ac-vault')
+  await page.getByPlaceholder('http://127.0.0.1:8080/mcp').waitFor()
+  mark('Studio access to the original HTTP MCP manager')
+  await key('Escape')
+  await by('studio-classic').click()
+  await by('parallel-toggle').click()
+  await hit('parallel-choice')
+  await hit('parallel-promote')
+  await by('branch-bind').waitFor()
+  assert.ok(await by('pt-composer-send').isDisabled())
+  assert.equal(await chat.inputValue(),'侧栏的独立草稿')
+  await shot('unbound')
+  mark('Unbound split promoted with draft and without any default route')
+  assert.deepEqual(report.errors,[])
+  report.passed=true
+ }catch(e){
+  report.failure=String(e)
+  if(page)await page.screenshot({path:path.join(out,'interrupted.png')}).catch(()=>{})
+  throw e
+ }finally{
+  if(finish)await finish().catch(()=>{})
+  report.probes=await app.evaluate(()=>globalThis.probes).catch(()=>null)
+  fs.writeFileSync(path.join(out,'forms.json'),JSON.stringify(report,null,2))
+  await app.evaluate(({app})=>app.exit(0)).catch(()=>{})
+  await app.close().catch(()=>{})
+  assert.deepEqual(report.probes,[])
+ }
+}
+run().then(()=>console.log('PASS')).catch(error=>{console.error(error);process.exitCode=1})

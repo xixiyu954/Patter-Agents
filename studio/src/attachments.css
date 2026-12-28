@@ -1,0 +1,18 @@
+.p6-shell[data-studio=active] :is(.ps,.br) .pt-input-tools .lf-preview {
+ width:min(580px,88vw);max-width:94vw;max-height:82vh;background:var(--surface);
+ color:var(--ink);padding:0;position:fixed;inset:0;margin:auto;border-radius:22px;
+ box-shadow:0 24px 60px #0003;border:1px solid var(--line);text-align:left;white-space:normal;
+}
+.lf-preview::backdrop{background:#04132254}
+.lf-inner{padding:24px;min-width:0}
+.lf-inner h2{font:640 18px/26px var(--sans);margin:0;overflow-wrap:anywhere}
+.lf-inner pre{font:14px/1.7 var(--sans);white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;background:var(--subtle);padding:16px;min-height:90px;max-height:38vh;overflow:auto}
+.lf-inner footer{display:flex;justify-content:flex-end;gap:8px}
+.lf-inner small,.lf-inner p{font:450 13px/22px var(--sans);color:var(--muted)}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer,.ps #compose .paper) .pt-input-tools .lf-preview button{
+ display:inline-flex;align-items:center;min-height:36px;padding:0 16px;color:var(--ink);background:var(--subtle);border:0;border-radius:20px
+}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer,.ps #compose .paper) .pt-input-tools .lf-preview button.lf-accept{background:var(--nightInk);color:var(--inverse)}
+.pt-input-tools .lf-remove span{display:inline-block;max-width:105px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer,.ps #compose .paper) .pt-input-tools{flex-wrap:wrap}
+.pt-input-tools input[hidden]{display:none!important}

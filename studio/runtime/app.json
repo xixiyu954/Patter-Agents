@@ -1,0 +1,14 @@
+{
+  "name": "patter",
+  "version": "6.2.1-beta.2",
+  "description": "Patter 淅语 6.2.1-beta.2 — 玉兆灵枢智能体协作桌面应用，支持云端直连、多渠道管理、任务看板与智能体舰队",
+  "main": "./out/main/index.js",
+  "author": "Patter",
+  "license": "MIT",
+  "dependencies": {
+    "diff": "^9.0.0",
+    "electron-updater": "^6.8.11",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

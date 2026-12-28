@@ -1,0 +1,11 @@
+Patter Studio | Open water
+Original project animation. The project license is included as LICENSE-Patter.txt.
+The Blender 4.2 wind sea and the additional 3D breaker, whitewater and
+reflection passes were created for Patter. No stock footage, third-party
+backgrounds, borrowed wave textures or audio are included in these assets.
+
+shore.mp4   3840 x 2160 progressive, 60 fps, 720 rendered frames, 12 s, silent.
+shore.jpg   Full-size first frame used as the static fallback.
+foam.jpg    144 optical samples at 12 Hz, each 160 x 90, arranged 12 by 12.
+
+The offline scene and shader sources are in studio/tools/tide.

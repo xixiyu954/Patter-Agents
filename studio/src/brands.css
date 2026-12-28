@@ -1,0 +1,51 @@
+.dt-mark{
+ display:inline-grid;position:relative;place-items:center;vertical-align:middle;flex:0 0 var(--mark);
+ height:var(--mark);width:var(--mark);min-width:var(--mark);line-height:1;pointer-events:none;
+ font-family:var(--sans);font-weight:550;font-size:clamp(11px,calc(.48 * var(--mark)),15px);letter-spacing:0;
+ color:var(--muted);text-align:center;user-select:none
+}
+.dt-mark[data-kind=wide]{width:76px;flex-basis:76px;min-width:76px}
+.dt-mark img{display:block;width:100%;max-width:100%;height:100%;min-height:0;min-width:0;object-fit:contain;object-position:center}
+.dt-mark img.dt-night,.night .dt-mark img.dt-day{display:none}
+.night .dt-mark img.dt-night{display:block}
+.dt-mark[data-brand=openai][data-kind=image] img{width:146%;max-width:none;height:146%}
+.dt-mark[data-brand=openai][data-kind=image]{grid-template-columns:100%;grid-template-rows:100%}
+.night .dt-mark[data-kind=wide]{background:#fff;border-radius:3px}
+.p6-shell .br .bc-row[aria-selected=true] .dt-mark[data-kind=type]{color:var(--accent)}
+.p6-shell .br .bc-profile .dt-mark{align-self:flex-start;margin-top:4px}
+.dt-credit{font:400 12px/19px var(--sans);color:var(--muted);user-select:text}
+.dt-credit summary{cursor:pointer;width:max-content}
+.dt-credit p{padding-top:8px}
+.p6-shell[data-studio=active] .br .bc-root{padding:0;gap:0;background:var(--surface);color:var(--ink);--bc-pad:24px}
+.dt-a11y{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.p6-shell .br .bc-top{padding:0 20px;min-height:50px;border-bottom:1px solid var(--line);background:var(--surface);gap:10px}
+.p6-shell .br .bc-top .bc-nav{border:0;padding:0;margin:0;gap:8px}
+.p6-shell .br .bc-top .bc-nav button[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:570}
+.p6-shell .br .bc-root :is(button,input){border-radius:var(--radius);font-size:13px;min-height:32px;padding:5px 10px}
+.p6-shell .br .bc-root .bc-top button{border:0}
+.p6-shell .br .bc-top button:not([aria-pressed=true]):hover,.p6-shell .br .bc-root button:enabled:hover:not(.bc-primary){background:var(--hover);color:var(--ink)}
+.p6-shell .br .bc-body{border:0;border-radius:0;grid-template-columns:minmax(0,1fr) clamp(306px,28%,356px)}
+.p6-shell .br .bc-toolbar{padding:16px var(--bc-pad) 8px}
+.p6-shell .br .bc-toolbar .bc-find{height:34px;background:var(--subtle);border:0;max-width:420px;border-radius:var(--radius)}
+.p6-shell .br .bc-toolbar .bc-find input{background:none}
+.p6-shell .br .bc-table .bc-filters{padding:0 var(--bc-pad) 12px;gap:5px}
+.p6-shell .br .bc-table .bc-filters button{border:0;color:var(--muted);min-height:28px;padding:4px 10px}
+.p6-shell .br .bc-table .bc-filters button[aria-pressed=true]{color:var(--ink);background:var(--select)}
+.p6-shell .br .bc-table .bc-columns{background:none;color:var(--muted);font:480 12px/18px var(--sans);padding-block:8px;border-bottom:1px solid var(--line)}
+.p6-shell .br .bc-list .bc-row{padding-block:10px;min-height:52px;background:var(--surface);border-bottom:1px solid var(--subtle)}
+.p6-shell .br .bc-list .bc-row:hover{background:var(--inspector)}
+.p6-shell .br .bc-list .bc-row[aria-selected=true]{background:var(--select);box-shadow:inset 3px 0 var(--brand)}
+.p6-shell .br .bc-list .bc-row b{font:510 14px/21px var(--sans);color:var(--ink)}
+.p6-shell .br .bc-label{gap:13px}
+.p6-shell .br .bc-provider{font-size:13px;color:var(--muted)}
+.p6-shell .br .bc-status{font-size:12px;color:var(--muted)}
+.p6-shell .br .bc-status:is([data-status=enabled],[data-status=installed]){color:var(--ok)}
+.p6-shell .br .bc-status:is([data-status=enabled],[data-status=installed])::before{background:var(--ok);border-color:var(--ok)}
+.p6-shell .br .bc-body .bc-details{background:var(--inspector);padding:var(--gutter);gap:20px}
+.p6-shell .br .bc-body .bc-profile{gap:12px;align-items:flex-start}
+.p6-shell .br .bc-profile h2{font:600 17px/25px var(--sans);letter-spacing:0;color:var(--ink)}
+.p6-shell .br .bc-profile .bc-status{padding-top:5px}
+.p6-shell .br .bc-body .bc-details .bc-copy{font:400 14px/1.82 var(--sans)}
+.p6-shell .br .bc-body .bc-actions button{min-height:34px}
+.p6-shell .br .bc-body .bc-actions button.bc-primary{background:var(--fill);color:var(--white)}
+@media(max-width:1160px){.p6-shell[data-studio=active] .br .bc-root{--bc-pad:16px}.p6-shell .br .bc-root .bc-top{padding-inline:12px}}

@@ -1,0 +1,73 @@
+/* One control cluster in both composers. Only the small top-layer picker
+   samples the backdrop. Editor and text remain solid. */
+.p6-shell[data-studio=active] .cp-controls{
+ display:flex;align-items:center;gap:3px;flex:1 1 248px;min-width:0;
+ container:composer-bar / inline-size
+}
+.p6-shell[data-studio=active] .cp-controls[data-inline=true]{width:100%;flex:none;container-type:normal}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer .br-actions,.ps #compose .paper .tools) .cp-controls :is(button.cp-option,button.cp-model#channel,button.cp-model){
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ color:var(--ink);background:transparent;border:0;box-shadow:none;
+ border-radius:var(--controlPill);min-height:34px;min-width:0;max-width:none;
+ flex:0 0 auto;padding:0 9px;font:520 13px/20px var(--sans);white-space:nowrap;
+ transition:background-color 110ms ease,transform 135ms var(--curve)
+}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer .br-actions,.ps #compose .paper .tools) .cp-controls :is(button.cp-model#channel,button.cp-model){
+ flex:0 1 auto;background:color-mix(in srgb,var(--ink) 4.7%,transparent);padding-inline:9px;gap:6px
+}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer .br-actions,.ps #compose .paper .tools) .cp-controls :is(button.cp-model#channel,button.cp-option,button.cp-model):is(:enabled:hover,[aria-expanded=true]){
+ background:var(--hover);color:var(--accent)
+}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer .br-actions,.ps #compose .paper .tools) .cp-controls button:enabled:active{transform:scale(.975)}
+.p6-shell[data-studio=active] :is(.br .br-cockpit .br-composer .br-actions,.ps #compose .paper .tools) .cp-controls button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.p6-shell[data-studio=active] .br-composer .br-actions .br-space{flex:0}
+.p6-shell[data-studio=active] .br .br-composer .br-actions{flex-wrap:wrap}
+.p6-shell[data-studio=active] :is(.ps #compose,.br .br-composer) .cp-controls :is(.cp-model#channel,.cp-model) .cp-name{
+ color:inherit;font:inherit;margin:0;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0
+}
+.p6-shell[data-studio=active] .br .br-composer .br-actions .cp-model .dt-mark{margin:0;flex:none}
+.p6-shell[data-studio=active] .cp-controls .cp-model em{font:500 11px/18px var(--sans);color:var(--warn)}
+.p6-shell[data-studio=active] .cp-controls .cp-managed{color:var(--muted);font:450 12px/20px var(--sans);padding-inline:6px;white-space:nowrap}
+.p6-shell[data-studio=active] .cp-controls [data-icon=down] svg{width:13px;height:13px;color:var(--muted)}
+.p6-shell[data-studio=active] .cp-controls button[aria-expanded=true] [data-icon=down]{transform:rotate(180deg)}
+.p6-shell[data-studio=active] .cp-controls .cp-option svg.cp-meter{width:16px;height:16px;color:var(--muted)}
+.p6-shell[data-studio=active] .cp-controls .cp-menu{
+ position:fixed;inset:auto;margin:0;padding:6px;width:min(234px,calc(100vw - 24px));height:auto;box-sizing:border-box;
+ max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;
+ border:1px solid var(--quietEdge);border-radius:18px;box-shadow:var(--shadow);background:var(--surface);
+ color:var(--ink);font:460 13px/20px var(--sans);outline:none;user-select:none;touch-action:none
+}
+html[data-glass=on] .p6-shell[data-studio=active] .cp-controls .cp-menu{
+ background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(12px) saturate(135%);
+ box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--rim),var(--shadow)
+}
+.p6-shell[data-studio=active] .cp-controls .cp-menu .cp-caption{color:var(--muted);padding:5px 10px;font:570 12px/18px var(--sans)}
+.p6-shell[data-studio=active] .cp-controls .cp-menu .cp-note{color:var(--muted);margin:5px 8px 3px;padding:7px 2px 1px;border-top:1px solid var(--line);font:420 12px/18px var(--sans)}
+.p6-shell[data-studio=active] .cp-controls .cp-menu [role=option]{
+ color:var(--ink);display:grid;grid-template-columns:52px 1fr 16px;gap:7px;padding:0 10px;
+ height:35px;align-items:center;border-radius:11px;cursor:pointer;font-variant-numeric:tabular-nums
+}
+.p6-shell[data-studio=active] .cp-controls .cp-menu [role=option][data-current=true]{color:var(--accent);background:var(--tint)}
+.p6-shell[data-studio=active] .cp-controls .cp-menu [role=option] b{font:550 13px/20px var(--sans)}
+.p6-shell[data-studio=active] .cp-controls .cp-menu [role=option] small{font:420 12px/18px var(--sans);color:var(--muted)}
+.p6-shell[data-studio=active] .cp-controls .cp-menu [data-icon=check]{color:var(--accent)}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-route-grid{grid-template-columns:minmax(0,1fr) 58px 64px 108px}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-route .cx-unconfigured{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-route .cx-unconfigured button{min-width:0;white-space:nowrap;padding:4px 7px}
+@container composer-bar (max-width:365px){
+ .p6-shell[data-studio=active] .cp-controls .cp-option .cp-meter{display:none}
+ .p6-shell[data-studio=active] .cp-controls .cp-model [data-icon=down]{display:none}
+}
+@container composer-bar (max-width:295px){
+ .p6-shell[data-studio=active] .cp-controls .cp-option [data-icon=down]{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) .cp-menu:popover-open{animation:cp-enter 135ms var(--curve);transform-origin:top center}
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) .cp-menu[data-side=above]{transform-origin:bottom center}
+}
+@keyframes cp-enter{from{opacity:.55;transform:scale(.97)}}
+@media(forced-colors:active){
+ .p6-shell[data-studio=active] .cp-controls .cp-menu [role=option][data-current=true]{outline:2px solid Highlight}
+}
+@media(prefers-reduced-motion:reduce){.p6-shell .cp-controls button{transition:none!important;transform:none!important}}
+.p6-shell[data-reduced=yes] .cp-controls button{transition:none!important;transform:none!important}

@@ -1,0 +1,71 @@
+.br .bc-root{
+ display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;gap:17px;
+ padding:18px clamp(20px,2vw,34px) 25px;color:var(--ink);font:400 14px/1.6 var(--sans);
+ --bc-cols:minmax(0,1.7fr) minmax(90px,.92fr) 82px;--bc-pad:clamp(15px,1.5vw,22px)
+}
+.br .bc-root :is(h1,h2,p,dl,dt,dd){margin:0;color:inherit}
+.bc-top,.bc-nav,.bc-toolbar,.bc-find,.bc-filters,.bc-actions,.bc-label,.bc-profile,.bc-footer,.bc-import,.bc-import label{display:flex;align-items:center;gap:10px;min-width:0;flex:none}
+.br .bc-root button,.br .bc-root input{color:var(--ink);border:1px solid var(--line);font:500 14px/1.45 var(--sans);letter-spacing:0;box-shadow:none;background:var(--surface);min-height:36px;padding:6px 12px;border-radius:9px;min-width:0}
+.br .bc-root button{display:inline-flex;justify-content:center;align-items:center;gap:7px;cursor:pointer;white-space:nowrap;transition:background-color 130ms,color 130ms,border-color 130ms,transform .13s ease}
+.br .bc-root button:enabled:hover{color:var(--accent);background:var(--hover);border-color:transparent}
+.br .bc-root button:enabled:active{transform:translateY(1px)}
+.br .bc-root button:disabled{cursor:default;opacity:.6}
+.br .bc-root button.bc-primary{color:var(--on);background:var(--accent);border-color:transparent}
+.br .bc-root button.bc-primary:enabled:hover{color:var(--on);background:color-mix(in srgb,var(--accent) 85%,var(--ink))}
+.br .bc-root h1{font:700 clamp(23px,1.8vw,29px)/1.5 var(--serif);white-space:nowrap}
+.br .bc-nav{padding-left:18px;border-left:1px solid var(--line);margin-left:9px;gap:3px}
+.br .bc-root :is(.bc-nav,.bc-filters,.bc-footer) button{color:var(--muted);border:0;background:transparent;font-size:13px}
+.br .bc-root :is(.bc-nav,.bc-filters) button[aria-pressed=true]{color:var(--accent);font-weight:600;background:var(--hover)}
+.bc-nav span{font-weight:450;font-size:12px;font-variant-numeric:tabular-nums}
+.br .bc-import{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 17px}
+.br .bc-import label,.bc-import input{flex:1}
+.br .bc-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,29%,390px);background:var(--surface);border-radius:16px;border:1px solid var(--line);overflow:hidden}
+.bc-table{display:flex;flex-direction:column;min-height:0;min-width:0}
+.br .bc-toolbar{padding:var(--bc-pad) var(--bc-pad) 0;justify-content:space-between;gap:16px}
+.br .bc-find{flex:1;max-width:510px;padding:0 12px;border-radius:10px;border:1px solid var(--line);height:42px;background:var(--base);color:var(--muted)}
+.br .bc-find:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent);background:var(--surface)}
+.br .bc-root .bc-find input{font-weight:400;outline:none;background:none;border:0;padding:0;flex:1}
+.bc-find input::-webkit-search-cancel-button{display:none}
+.br .bc-root input::placeholder{color:var(--muted)}
+.br .bc-root .bc-find button{padding:0;min-height:25px;border:none;background:none}
+.br .bc-find kbd,.br .bc-tally,.bc-footer{color:var(--muted);font:400 13px/1.6 var(--sans)}
+.br .bc-find kbd{font-size:12px}
+.br .bc-filters{padding:13px var(--bc-pad);gap:7px}
+.br .bc-root .bc-filters button{min-height:30px;padding:5px 14px}
+.br .bc-columns,.br .bc-row{display:grid;grid-template-columns:var(--bc-cols);align-items:center;gap:13px;padding:10px var(--bc-pad)}
+.br .bc-columns{font-size:12px;color:var(--muted);padding-block:8px;background:var(--base);padding-right:calc(var(--bc-pad) + 10px)}
+.bc-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.br .bc-list:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.br .bc-row{min-height:60px;cursor:pointer;border-bottom:1px solid var(--subtle);transition:background-color .13s}
+.br .bc-row:hover{background:var(--base)}
+.br .bc-row[aria-selected=true]{background:color-mix(in srgb,var(--accent) 8%,var(--surface));box-shadow:inset 3px 0 0 var(--accent)}
+.br .bc-label b,.br .bc-provider{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:550}
+.br .bc-provider{font-size:13px;color:var(--muted);font-weight:400}
+.br .bc-status{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;color:var(--muted)}
+.bc-status::before{content:"";display:inline-block;width:6px;height:6px;border-radius:100%;border:1px solid var(--muted)}
+.br .bc-status:is([data-status=enabled],[data-status=installed]){color:var(--accent)}
+.br .bc-status:is([data-status=enabled],[data-status=installed])::before{background:var(--accent);border-color:var(--accent)}
+.br .bc-status[data-status=blocked]{color:var(--error)}
+.br .bc-footer{min-height:48px;border-top:1px solid var(--subtle);padding:6px var(--bc-pad)}
+.br .bc-details{border-left:1px solid var(--line);padding:clamp(21px,2vw,33px);min-width:0;min-height:0;overflow:auto;overflow-wrap:anywhere;background:color-mix(in srgb,var(--base) 72%,var(--surface));display:flex;flex-direction:column;gap:23px;animation:bc-switch .15s var(--br-ease)}
+.br .bc-profile{gap:14px;align-items:flex-start}
+.br .bc-profile h2{font:600 clamp(18px,1.45vw,22px)/1.4 var(--sans);margin-bottom:5px;word-break:keep-all}
+.br .bc-details .bc-copy{font-size:14px;line-height:1.9;color:var(--ink);user-select:text}
+.br .bc-details dl{border-block:1px solid var(--line);padding:12px 0}
+.br .bc-details dl div{display:grid;grid-template-columns:65px 1fr;gap:9px;font-size:13px;padding-block:7px}
+.br .bc-details dd{text-align:right;user-select:text}
+.br .bc-details dt,.br .bc-details .bc-hint{font-size:13px;color:var(--muted)}
+.br .bc-actions{margin-top:auto;flex-wrap:wrap}
+.br .bc-actions button{flex:1;min-height:40px}
+.br .bc-no{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--muted)}
+.br .bc-no i{width:34px;height:34px;color:var(--accent)}
+@keyframes bc-switch{from{translate:4px 0;opacity:.72}to{translate:none;opacity:1}}
+@media(max-width:1250px){
+ .br .bc-root{--bc-cols:minmax(0,1.55fr) minmax(64px,.8fr) 68px}
+ .br .bc-nav{padding-left:10px;margin:0}
+ .br .bc-root :is(.bc-top,.bc-filters) button{font-size:13px;gap:5px;padding-inline:9px}
+ .br .bc-row{min-height:54px}
+ .br .bc-actions button{font-size:13px;padding-inline:8px}
+ .br .bc-top{gap:6px}
+}
+@media(max-height:720px){.br .bc-root{padding-block:11px 16px;gap:10px}.br .bc-details{gap:14px;padding:18px}.br .bc-filters{padding-block:9px}}

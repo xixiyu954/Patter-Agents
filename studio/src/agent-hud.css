@@ -1,0 +1,219 @@
+/* Uses the same pp-sheet surface, controls, focus and motion as conversation tools. */
+html .p6-shell[data-studio-skin=night] dialog#agent-hud-surface{color-scheme:dark}
+html .p6-shell[data-studio=active] :is(dialog[open],section[data-page])#agent-hud-surface.pp-sheet.agent-hud{
+ -webkit-app-region:no-drag;
+ & .pp-rail{display:flex;flex-direction:column;gap:0;overflow:auto}
+ & .pp-rail header small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ & .hud-tabs{display:grid;gap:4px}
+ & .hud-tabs button b{margin-left:auto;background:var(--pw-cta);color:white;padding:0 6px;border-radius:8px;font-size:11px}
+ & .hud-device{display:flex;align-items:center;gap:8px;margin-top:auto;padding:20px 12px 0;font-size:12px}
+ & [data-icon]{display:inline-grid;place-items:center;width:17px;height:17px}
+ & [data-icon] svg{display:block;width:100%;height:100%}
+ & .hud-header-actions,& .hud-agent-badge,& .hud-current-meta,& .hud-card-head,& .hud-line,& .hud-toolbar,& .hud-actions,& .hud-relay-link{
+  display:flex;align-items:center;gap:10px;min-width:0
+ }
+ & .hud-relay-link{border-block:1px solid var(--pw-line);padding:14px 4px;gap:14px}
+ & .hud-relay-link>[data-icon]{width:20px;height:20px;color:var(--pw-accent)}
+ & .hud-relay-link>div{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:2px;margin-right:auto}
+ & .hud-relay-link :is(b,small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ & .hud-relay-link button,& .hud-relay-link>[data-icon]{flex:none}
+ & .hud-relay-link[data-blocked] small{color:color-mix(in srgb,var(--pw-text) 37%,#eb8121)}
+ & .hud-header-actions small,& .hud-relay-link small{font-size:12px}
+ & .hud-card{padding:14px 4px;border:none;border-bottom:1px solid var(--pw-line);border-radius:0;box-shadow:none;background:none}
+ & .hud-stat{background:var(--pw-inset);border:0;border-radius:var(--pw-radius)}
+ & .hud-stat b{font-size:20px;line-height:26px}
+ & .hud-stat small,& .hud-stat span,& .hud-card small{font-size:12px;line-height:18px;color:var(--pw-dim)}
+ & .hud-session{width:100%;background:transparent;justify-content:flex-start;white-space:normal}
+ & .hud-session.current{background:var(--pw-current)}
+ & .hud-session small{font-size:12px}
+ & .hud-btn.quiet{background:none;color:var(--pw-accent);padding-inline:6px}
+ & .hud-body{scrollbar-width:thin}
+ & .hud-toolbar input{max-width:360px}
+ & .hud-state.running,& .hud-state.done{color:color-mix(in srgb,var(--pw-text) 45%,#18ad77)}
+ & .hud-state.error{color:var(--pw-error)}
+ & .hud-note,& .hud-notice{padding:10px 12px;font-size:13px}
+ & .hud-footnote{margin-top:12px}
+ & .hud-empty small{color:var(--pw-dim)}
+ & .hud-session-list .hud-muted{padding:10px}
+ & .hud-current-meta{flex-wrap:wrap}
+}
+html .p6-shell[data-studio-skin=night] dialog.agent-hud .dt-mark img.dt-night{display:block}
+html .p6-shell[data-studio-skin=night] dialog.agent-hud .dt-mark img.dt-day{display:none}
+@media(max-width:740px){
+ html .p6-shell[data-studio=active] :is(dialog[open],section[data-page])#agent-hud-surface.pp-sheet.agent-hud{
+  & .hud-tabs{grid-template-columns:repeat(5,auto);overflow-x:auto;scrollbar-width:thin}
+  & .hud-tabs button{justify-content:center}
+  & .hud-tabs [data-icon],& .hud-device{display:none}
+  & .hud-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  & .hud-current-meta{flex-wrap:wrap}
+ }
+}
+@media(prefers-reduced-motion:reduce){html .p6-shell[data-studio=active] dialog.pp-sheet.agent-hud button{transition:none}}
+html .p6-shell[data-studio=active] .hud-state{display:inline-flex;align-items:center;gap:6px;color:var(--pw-dim);font-size:12px;white-space:nowrap}
+html .p6-shell[data-studio=active] .hud-state i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 15%,transparent)}
+html .p6-shell[data-studio=active] .hud-state.running{color:#17845b}.hud-state.blocked{color:#a76a18}.hud-state.error{color:#bd4b4b}.hud-state.done{color:#19885b}.hud-state.waiting{color:var(--pw-accent)}
+html .p6-shell[data-studio=active] .hud-overview,.hud-sessions,.hud-usage,.hud-requests{display:grid;gap:12px;min-width:0}
+html .p6-shell[data-studio=active] .hud-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+html .p6-shell[data-studio=active] .hud-stat{display:grid;gap:3px;padding:11px 12px;border:1px solid var(--pw-line);border-radius:12px;background:color-mix(in srgb,var(--pw-paper) 78%,transparent);min-width:0}
+html .p6-shell[data-studio=active] .hud-stat b{font-size:20px;line-height:25px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+html .p6-shell[data-studio=active] .hud-stat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .p6-shell[data-studio=active] .hud-card-head{justify-content:space-between;align-items:flex-start;margin-bottom:13px}
+html .p6-shell[data-studio=active] .hud-card-head>span:first-child{display:grid;gap:2px;min-width:0}
+html .p6-shell[data-studio=active] .hud-card-head>span:first-child b{font-size:15px;line-height:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .p6-shell[data-studio=active] .hud-agent-badge{flex:1;min-width:0}.hud-agent-badge>span{display:grid;gap:1px;min-width:0}.hud-agent-badge b,.hud-agent-badge small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hud-agent-badge b{font-size:14px}.hud-agent-badge small{font-size:12px;color:var(--pw-dim)}
+html .p6-shell[data-studio=active] .hud-current-meta{gap:20px;align-items:stretch;margin-bottom:14px}.hud-project{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:7px;min-width:0;color:var(--pw-accent)}.hud-project [data-icon]{grid-row:1 / span 2;width:17px;height:17px}.hud-project b,.hud-project small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hud-project b{font-size:13px}.hud-project small{grid-column:2}
+html .p6-shell[data-studio=active] .hud-quotas{display:grid;gap:10px}.hud-quota{display:grid;gap:4px}.hud-line{justify-content:space-between}.hud-line b{font-size:13px}.hud-line span{font-size:13px;font-variant-numeric:tabular-nums;color:var(--pw-dim)}.hud-quota progress{width:100%;height:5px;border:0;border-radius:6px;appearance:none;overflow:hidden}.hud-quota progress::-webkit-progress-bar{background:var(--pw-line)}.hud-quota progress::-webkit-progress-value{background:var(--pw-cta);border-radius:6px}.hud-quota small{font-size:11px;color:var(--pw-dim)}
+html .p6-shell[data-studio=active] .hud-session-list{display:grid;gap:4px}.hud-session{display:flex;align-items:center;gap:10px;width:100%;padding:9px;border-radius:10px;text-align:left;min-width:0}.hud-session:hover{background:var(--pw-hover)}.hud-session.current{background:color-mix(in srgb,var(--pw-cta) 10%,transparent)}.hud-session-mark{display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:var(--pw-line);flex:none}.hud-session[data-state=running] .hud-session-mark{background:#1b9b6f;box-shadow:0 0 0 4px #1b9b6f1c}.hud-session[data-state=blocked] .hud-session-mark{background:#b77720}.hud-session-main{display:grid;gap:2px;min-width:0;flex:1}.hud-session-main b,.hud-session-main small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hud-session-main b{font-size:13px}.hud-session .hud-state{font-size:11px}.hud-session-list-large{padding-top:2px}.hud-session-list-large .hud-session{padding:12px 10px;border:1px solid var(--pw-line);background:color-mix(in srgb,var(--pw-paper) 66%,transparent)}.hud-session-list-large .hud-session+.hud-session{margin-top:5px}
+html .p6-shell[data-studio=active] .hud-toolbar{justify-content:space-between;margin-bottom:3px}.hud-toolbar input{flex:1;min-width:0;max-width:360px;padding:9px 11px;border:1px solid var(--pw-line);border-radius:10px;background:var(--pw-paper)}.hud-toolbar>span{color:var(--pw-dim);font-size:12px}
+html .p6-shell[data-studio=active] .hud-actions{flex-wrap:wrap;gap:8px}.hud-actions .hud-btn{flex:none}
+html .p6-shell[data-studio=active] .hud-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:190px;padding:24px;text-align:center;color:var(--pw-dim)}.hud-empty [data-icon]{width:26px;height:26px;color:var(--pw-accent)}.hud-empty b{color:var(--pw-text)}.hud-empty small{max-width:300px;line-height:1.7}.hud-muted{padding:16px;color:var(--pw-dim);font-size:13px;text-align:center}.hud-note,.hud-notice{margin:0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--pw-accent) 9%,transparent);color:var(--pw-dim);font-size:12px;line-height:1.65}.hud-notice{color:var(--pw-accent)}.hud-footnote{margin:12px 0 0;line-height:1.65}.hud-handoff{display:grid;gap:12px}.hud-handoff label{display:grid;gap:6px;color:var(--pw-dim);font-size:12px}.hud-handoff :is(select,textarea){width:100%;padding:9px 10px;border:1px solid var(--pw-line);border-radius:10px;background:var(--pw-paper);resize:vertical}.hud-handoff textarea{min-height:94px}.hud-usage-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}.hud-source{white-space:nowrap}
+/* Shared HUD window. Use the space for two working columns, with the same
+   left-to-right reading order when the panels reflow at desktop zoom. */
+html .p6-shell[data-studio=active] :is(dialog[open],section[data-page])#agent-hud-surface.pp-sheet.agent-hud{
+ width:min(1112px,94vw);height:min(792px,91vh);
+ &[data-size=large]{width:calc(100vw - 24px);height:calc(100vh - 24px);border-radius:15px}
+ & .pp-frame{grid-template-columns:174px minmax(0,1fr)}
+ & .pp-rail{padding:18px 10px}
+ & .pp-rail header{padding:0 12px 22px}
+ & .pp-rail header b{font-weight:650;font-size:16px;letter-spacing:-.2px}
+ & .pp-rail .hud-tabs button{height:39px}
+ & .pp-rail .hud-tabs button:focus-visible{outline-offset:-2px}
+ & .pp-top{padding:12px 20px 12px 24px;min-height:56px}
+ & .pp-top h2{font-size:18px}
+ & .hud-header-actions{gap:6px}
+ & .hud-header-actions>.hud-btn{padding:7px;color:var(--pw-dim);background:none}
+ & .hud-header-actions>small,& .hud-header-actions>.hud-state{margin-right:10px}
+ & .hud-header-actions>.hud-btn:hover{background:var(--pw-inset);color:var(--pw-text)}
+ & .hud-body{container-type:inline-size;scrollbar-gutter:stable;padding:17px 19px 24px 24px;scroll-padding-top:52px}
+ & .hud-panes{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+ & .hud-panes .hud-card{padding-inline:0}
+ & .hud-panes .hud-current-meta{display:grid;grid-template-columns:1fr;gap:12px}
+ & .hud-panes .hud-current-meta>.hud-project{justify-self:start}
+ & .hud-card-head>button{flex:none}
+ & .hud-usage .hud-card-head>span:first-child{max-width:100%}
+ & .hud-usage .hud-card-head{flex-wrap:wrap}
+ & .hud-source{white-space:normal;overflow-wrap:anywhere;font-size:12px;color:var(--pw-dim)}
+ & .hud-session{padding:10px;max-width:100%;white-space:normal}
+ & .hud-session-list{grid-template-columns:minmax(0,1fr)}
+ & .hud-session-list-large{gap:0}
+ & .hud-session-list-large .hud-session{border:0;border-bottom:1px solid var(--pw-line);border-radius:0;margin:0;min-height:64px}
+ & .hud-session-list-large .hud-session.current{border-radius:var(--pw-radius);background:var(--pw-current)}
+ & .hud-session-list .hud-date{width:auto;flex:none;color:var(--pw-dim);font-variant-numeric:tabular-nums}
+ & .hud-toolbar{position:sticky;top:0;z-index:2;background:var(--pw-paper);box-shadow:0 0 0 8px var(--pw-paper);padding:2px 0}
+ & .hud-toolbar>input{max-width:none}
+ & .hud-toolbar>select{width:auto}
+ & .hud-toolbar>span{flex:none}
+ & .hud-toolbar>[data-icon]{color:var(--pw-dim);flex:none}
+ & .hud-empty.hud-request-state{min-height:76px;text-align:left;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:3px 12px;padding:15px 18px;border-radius:12px;background:var(--pw-inset)}
+ & .hud-request-state>[data-icon]{grid-row:1/3;color:var(--pw-accent)}
+ & .hud-request-state small{max-width:none;grid-column:2}
+ & .hud-request-state button{grid-column:3;grid-row:1/3}
+ & .hud-usage .hud-quotas{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:20px}
+ & .hud-usage [data-testid=agent-hud-quota-actions]{max-width:390px;margin-top:16px}
+ & .hud-handoff textarea{min-height:155px;max-height:40vh}
+ & .hud-handoff .hud-line{font-size:13px;color:var(--pw-text)}
+ & .hud-muted{font-size:13px;padding:11px 0;text-align:left}
+ & .hud-usage .hud-usage-stats{margin:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+ & .hud-card,.hud-stat,.hud-current-meta{overflow-wrap:anywhere}
+ @container (min-width:690px){
+  & .hud-panes{grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr);gap:0}
+  & .hud-panes>.hud-card{align-self:stretch;border-bottom:none;padding:6px 0}
+  & .hud-panes>.hud-card:first-child{padding-right:22px}
+  & .hud-panes>.hud-card:last-child{padding-left:22px;border-left:1px solid var(--pw-line)}
+  & .hud-overview{gap:20px}
+  & .hud-overview>.hud-actions{border-top:1px solid var(--pw-line);padding-top:18px}
+ }
+ @container (max-width:500px){
+  & .hud-toolbar{gap:6px}
+  & .hud-toolbar [data-icon],& .hud-date{display:none}
+  & .hud-toolbar input{font-size:13px}
+  & .hud-relay-link{flex-wrap:wrap}
+  & .hud-relay-link>div{flex:1}
+  & .hud-usage .hud-usage-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ }
+}
+@media(max-width:920px){
+ html .p6-shell[data-studio=active] :is(dialog[open],section[data-page])#agent-hud-surface.pp-sheet.agent-hud{
+  & .pp-frame{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  & .pp-rail{border:0;padding:6px 10px}
+  & .pp-rail header,& .pp-rail .hud-device{display:none}
+  & .hud-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  & .pp-rail .hud-tabs button{justify-content:center;height:33px;padding:4px;font-size:13px}
+  & .pp-top{min-height:45px;padding:6px 12px 6px 16px}
+  & .hud-body{padding:12px 12px 20px 16px}
+  & .pp-top h2{font-size:16px}
+  & .rw fieldset{gap:12px}
+ }
+}
+@media(max-height:560px){
+ html .p6-shell[data-studio=active] :is(dialog[open],section[data-page])#agent-hud-surface.pp-sheet.agent-hud{
+  height:calc(100vh - 16px);
+  & .pp-top{padding-block:4px;min-height:40px}
+  & .hud-body{padding-block:9px 14px}
+  & .rw fieldset{gap:9px}
+  & .rw-nav button{min-height:28px;padding-block:3px}
+ }
+}
+@media(prefers-reduced-motion:no-preference){
+ html .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(dialog[open],section[data-page])#agent-hud-surface.pp-sheet.agent-hud :is(.rw-pair,.rw-detail,.hud-overview,.hud-requests,.hud-sessions,.hud-usage){animation:relay-reveal 145ms cubic-bezier(.2,.75,.3,1)}
+}
+@keyframes relay-reveal{from{opacity:.6}to{opacity:1}}
+
+/* The sidebar route shares the HUD state, without a second modal or rail. */
+html .p6-shell[data-studio=active] .br.rw-shell section#agent-hud-surface.pp-sheet.agent-hud[data-page]{
+ position:relative;inset:auto;margin:0;flex:1 1 auto;min-height:0;width:100%;height:auto;
+ max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;overflow:hidden;
+ container:relay-page / inline-size;
+ & .pp-frame{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ & .pp-rail{padding:0 clamp(14px,3vw,44px);background:var(--pw-paper);border:none;border-bottom:1px solid var(--pw-line);overflow:visible}
+ & .pp-rail header,& .hud-device{display:none}
+ & .hud-tabs{display:flex;align-items:center;gap:clamp(4px,1vw,16px);margin:0 auto;max-width:1192px;width:100%}
+ & .pp-rail .hud-tabs button{height:50px;position:relative;padding:0 12px;display:flex;justify-content:center;gap:8px;background:transparent;border-radius:0;font-size:14px;color:var(--pw-dim);font-weight:500}
+ & .pp-rail .hud-tabs button:hover{color:var(--pw-accent)}
+ & .pp-rail .hud-tabs button[aria-selected=true]{color:var(--pw-accent);font-weight:630}
+ & .hud-tabs [aria-selected=true]::after{content:"";background:currentColor;position:absolute;inset:auto 9px -1px;height:3px;border-radius:3px}
+ & .hud-body{padding:26px clamp(14px,3vw,44px) 38px;scrollbar-gutter:stable;scroll-padding-top:20px}
+ & .hud-body>div{max-width:1192px;margin-inline:auto}
+ & .rw fieldset{gap:22px}
+ & .rw-project-name strong{font-size:19px;line-height:28px}
+ & .rw-project{gap:6px}
+ & .rw-welcome{padding-block:clamp(18px,10vh,124px);max-width:1020px;margin-inline:auto}
+ & .rw-intro{padding-top:0;gap:19px}
+ & .rw-intro h3{font-size:25px;font-weight:620;line-height:1.4}
+ & .rw-intro .rw-actions button{min-height:38px;padding-inline:15px}
+ & .rw-example{padding-block:16px;border-bottom:1px solid var(--pw-line)}
+ & .rw-example:last-child{border-bottom:0}
+ & .rw-project-tools button{min-height:33px}
+ & .rw-section textarea{line-height:1.65}
+ & .rw-document{max-height:32vh}
+ & .hud-requests{display:grid;gap:24px;align-items:start;grid-template-columns:minmax(215px,1fr) minmax(350px,1.6fr)}
+ & .hud-requests .hud-card{border-top:0;padding-top:0}
+ & .hud-handoff textarea{min-height:200px}
+ & .hud-session-list-large .hud-session{min-height:68px;padding-inline:14px}
+ & .hud-usage .hud-quotas{gap:22px}
+ @container relay-page (max-width:740px){
+  & .hud-tabs{display:grid;grid-template-columns:1fr 1.25fr 1fr 1.4fr 1fr;gap:0}
+  & .pp-rail .hud-tabs button{padding:0 3px;gap:3px;font-size:13px;height:43px}
+  & .pp-rail .hud-tabs button [data-icon]{display:none}
+  & .hud-body{padding:16px 14px 20px}
+  & .rw fieldset{gap:14px}
+  & .rw-welcome{padding:0}
+  & .hud-requests{grid-template-columns:minmax(0,1fr)}
+ }
+ @container relay-page (max-width:465px){
+  & .pp-rail{padding-inline:4px}
+  & .pp-rail .hud-tabs button{font-size:12px}
+  & .hud-body{padding-inline:9px;scrollbar-gutter:auto}
+ }
+}
+
+html .p6-shell[data-studio=active] #agent-hud-surface.agent-hud.pp-sheet button.hud-stat{
+ display:grid;grid-template-columns:1fr auto;gap:5px;padding:13px 16px;align-items:center;justify-content:flex-start;
+ text-align:left;background:var(--pw-inset);border:1px solid transparent;position:relative;
+ & b{grid-column:1}
+ & [data-icon]{position:absolute;right:12px;top:13px;color:var(--pw-dim)}
+ &:hover{background:var(--pw-current);border-color:var(--pw-line)}
+ &:hover [data-icon]{color:var(--pw-accent)}
+ @media(max-width:800px){padding:10px;& [data-icon]{display:none}}
+}
+html .p6-shell[data-studio=active] .rw-shell #agent-hud-surface .rw-project-tools button[aria-expanded=true]{color:var(--pw-accent);background:var(--pw-current)}

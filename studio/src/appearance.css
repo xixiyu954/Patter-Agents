@@ -1,0 +1,85 @@
+@media(max-width:860px){
+ .bp-pane[data-group=general]>.bp-row:has(.bp-themes){flex-wrap:wrap;gap:10px}
+ .bp-pane[data-group=general]>.bp-row:has(.bp-themes) .bp-actions{margin-left:auto}
+}
+
+/* One form, two hosts. In the cockpit the outer editor and its action bar
+   have their own field styles. Scope these overrides to the native dialog. */
+.p6-shell[data-studio=active] .br dialog.sl-sheet{
+ display:none;position:fixed;inset:0;margin:auto;padding:0;overflow:hidden;
+ width:min(784px,94vw);height:min(558px,90dvh);max-width:94vw;max-height:90dvh;
+ flex-direction:column;color:var(--ink);background:var(--surface);border:1px solid var(--line);
+ border-radius:var(--sheet);box-shadow:var(--shadow);text-align:left;white-space:normal;
+ font:400 14px/22px var(--sans);overscroll-behavior:contain;-webkit-app-region:no-drag
+}
+.p6-shell[data-studio=active] .br dialog.sl-sheet[open]{display:flex}
+.sl-sheet::backdrop{background:var(--mask)}
+.sl-sheet .sl-sheet-heading{
+ flex:none;min-height:60px;display:flex;align-items:center;justify-content:space-between;
+ padding:10px 14px 10px 22px;border-bottom:1px solid var(--line)
+}
+.sl-sheet .sl-sheet-heading h2{font:600 20px/28px var(--sans);margin:0;color:var(--ink)}
+.sl-sheet .sl-sheet-heading button{width:34px;min-height:34px;padding:0;color:var(--muted)}
+.sl-sheet .sl-sheet-body{flex:1;min-height:0;overflow:hidden}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat .sl-sheet .sl-library textarea{
+ height:0;min-height:0;max-height:none;margin:0;padding:8px 10px;
+ font:400 14px/22px var(--sans);color:var(--ink);background:var(--surface);
+ border:1px solid var(--line);border-radius:var(--radius)
+}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat .sl-sheet .sl-library textarea:focus-visible{
+ outline:2px solid var(--brand);outline-offset:2px
+}
+.p6-shell[data-studio=active] .br .sl-sheet .sl-library span{
+ display:block;margin:0;font:inherit;color:inherit
+}
+.p6-shell[data-studio=active] .br .sl-sheet .sl-library .sl-dot{margin-left:auto}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library{
+ grid-template-columns:clamp(210px,28vw,232px) minmax(0,1fr)
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-sidebar{
+ gap:11px;background:var(--panel);padding-block:16px
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-categories{
+ display:grid;grid-template-columns:1fr 1.6fr 1.6fr;gap:2px;flex:none;
+ border-radius:11px;background:color-mix(in srgb,var(--ink) 6%,transparent);padding:3px
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-categories button{
+ display:flex;align-items:center;justify-content:center;padding:0 2px;
+ color:var(--muted);font:530 12px/18px var(--sans);height:29px;min-height:29px;border-radius:8px
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-categories button[aria-pressed=true]{
+ color:var(--ink);font-weight:630;background:var(--surface);box-shadow:0 1px 3px var(--quietEdge)
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-choice{
+ width:100%;align-items:center;gap:12px;padding:9px 10px;line-height:22px;min-height:58px;
+ font-size:14px;border-radius:11px;color:var(--ink);background:transparent
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-choice:hover{background:var(--hover)}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-choice[aria-pressed=true]{
+ background:var(--tint);color:var(--accent)
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-actions .sl-apply:enabled{
+ background:var(--nightInk);color:var(--inverse)
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-actions .sl-apply:enabled:hover{
+ background:color-mix(in srgb,var(--nightInk) 87%,var(--inverse))
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-hint{max-width:none;margin-top:auto}
+@media(prefers-reduced-motion:no-preference){
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(.ps,.br):not([data-reduced=yes]) .sl-library :is(.sl-choice,.sl-categories button){
+  transition:background-color 120ms var(--curve),color 120ms var(--curve)
+ }
+}
+@media(max-height:640px){
+ .p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-sidebar{gap:9px;padding-block:11px}
+ .p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-choice{min-height:50px;padding-block:5px}
+}
+@media(max-width:720px){
+ .p6-shell[data-studio=active] :is(.br,.ps) .sl-library :is(.sl-edit,.sl-review,.sl-actions){padding-inline:14px}
+ .p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-top{margin-inline:14px}
+ .p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
+ .p6-shell[data-studio=active] :is(.br,.ps) .sl-library .sl-actions small{width:100%}
+}
+@media(forced-colors:active){
+ .sl-library .sl-categories button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}
+}

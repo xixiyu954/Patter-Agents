@@ -1,0 +1,63 @@
+/* The pane is a single reading surface. Keep unknown allowances textual. */
+.p6-shell[data-studio=active] :is(.br,.ps) .cs-status{
+ min-width:0;flex:none;padding:0 2px 16px;margin:0 0 16px;border-block-end:1px solid var(--quietEdge);
+ color:var(--ink);font:450 13px/20px var(--sans);font-variant-numeric:tabular-nums
+}
+.p6-shell[data-studio=active] .ps .wk-checks .cs-status{margin-inline:9px}
+.p6-shell[data-studio=active] :is(.br,.ps) .cs-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.p6-shell[data-studio=active] :is(.br,.ps) .cs-heading h2{
+ margin:0;color:var(--ink);font:650 17px/24px var(--sans);letter-spacing:-.01em
+}
+.cs-status .cs-state{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap}
+.cs-status .cs-state::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.cs-status .cs-state[data-state=ready]{color:var(--ok)}
+.cs-status .cs-identity{display:flex;align-items:center;gap:11px;min-width:0;margin:14px 0 5px}
+.cs-status .cs-identity>div{flex:1;min-width:0}
+.cs-status .cs-identity>div>*,.cs-status .cs-route{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.p6-shell[data-studio=active] :is(.br,.ps) .cs-identity b{font:620 14px/21px var(--sans);color:var(--ink)}
+.cs-status .cs-identity>div>span,.cs-status .cs-route,.cs-status .cs-when,.cs-status .cs-note{
+ color:var(--muted);font:400 12px/18px var(--sans)
+}
+.cs-status .cs-note{margin-top:5px}
+.cs-cockpit{margin-top:12px;padding:10px 11px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.cs-cockpit-copy{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.cs-cockpit-copy b{font-size:12px;font-weight:650}.cs-cockpit-copy span{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-cockpit-actions{display:flex;align-items:center;gap:6px;margin-top:8px}
+.cs-cockpit-refresh,.cs-cockpit-manage{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:27px;border:1px solid color-mix(in srgb,var(--accent) 34%,var(--line));border-radius:8px;padding:0 9px;background:color-mix(in srgb,var(--accent) 11%,transparent);color:var(--ink);font:600 11px/16px var(--sans);cursor:pointer}
+.cs-cockpit-refresh:hover:enabled,.cs-cockpit-manage:hover{background:color-mix(in srgb,var(--accent) 20%,transparent)}.cs-cockpit-refresh:disabled{opacity:.62;cursor:wait}.cs-cockpit-refresh svg{width:13px;height:13px}
+.cs-cockpit-error{margin:7px 0 0;color:var(--danger,#b44b4b);font-size:11px;line-height:16px}
+.cs-status .cs-usage{margin:13px 0 0;padding:0;display:grid;row-gap:5px}
+.cs-status .cs-line{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;min-height:22px;column-gap:6px}
+.cs-status .cs-line :is(dt,dd){margin:0;padding:0}
+.cs-status .cs-line dd{display:flex;align-items:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cs-status .cs-line dd[data-known=false]{color:var(--muted)}
+.cs-status .cs-line dd[data-known=true],.cs-status .cs-balance dd:first-of-type{font-weight:580}
+.cs-status .cs-line :is(.cs-track,.cs-when){grid-column:1/-1}
+.cs-status .cs-track progress{display:block;appearance:none;margin:4px 0 5px;inline-size:100%;height:4px;border:none;border-radius:4px;overflow:hidden}
+.cs-status .cs-track progress::-webkit-progress-bar{background:var(--line)}
+.cs-status .cs-track progress::-webkit-progress-value{background:var(--accent);border-radius:4px}
+.p6-shell[data-studio=active] :is(.br,.ps) .cs-status button.cs-refresh{
+ -webkit-app-region:no-drag;display:inline-flex;align-items:center;justify-content:center;min-height:26px;width:26px;height:26px;
+ padding:0;margin:0 -5px 0 3px;background:transparent;box-shadow:none;border:none;border-radius:8px;color:var(--muted)
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .cs-status button.cs-refresh:hover:enabled{background:var(--subtle);color:var(--accent)}
+.p6-shell[data-studio=active] :is(.br,.ps) .cs-status button.cs-refresh svg{width:15px;height:15px}
+.p6-shell[data-studio=active] .ps #compose .wk-grid .wk-checks:has(.cs-status){overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.p6-shell[data-studio=active] .ps .wk-checks:has(.cs-status) button[data-control=inspection]{min-height:56px;padding-block:6px}
+.p6-shell[data-studio=active] .ps .wk-checks:has(.cs-status) .wk-check-title h2{font-size:16px;margin-block-end:4px}
+@media(max-height:800px){
+ .p6-shell[data-studio=active] :is(.br,.ps) .cs-status{padding-bottom:10px;margin-bottom:9px}
+ .cs-status .cs-identity,.cs-status .cs-usage{margin-top:8px}
+ .cs-status .cs-usage{row-gap:2px}
+}
+@media(forced-colors:active){.cs-status .cs-track progress{appearance:auto}}
+
+/* Keep the request and its confirmation in separate hit areas. */
+.cs-cockpit-actions[data-query=true]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cs-cockpit-actions[data-query=true] button{min-width:0;padding-inline:4px}
+.cs-cockpit-error[data-notice=true]{color:var(--muted)}
+.cs-snapshot{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:5px;font-size:12px;line-height:17px}
+.cs-snapshot span{font-variant-numeric:tabular-nums;color:var(--muted);overflow-wrap:anywhere}
+.cs-snapshot button{flex:none;font:inherit;font-weight:550;min-height:26px;border:0;border-radius:7px;padding:2px 5px;color:var(--accent);background:transparent}
+.cs-snapshot button:hover:enabled{background:color-mix(in srgb,currentColor 10%,transparent);text-decoration:underline;text-underline-offset:3px}
+.cs-snapshot button:focus-visible{outline:2px solid currentColor;outline-offset:1px}

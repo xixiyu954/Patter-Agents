@@ -1,0 +1,353 @@
+/* Lucian's paper/ink contrast and Qyin's optical controls are separate layers.
+   The reading, editing and list surfaces are always opaque. */
+.p6-shell[data-studio=active] :is(.br,.ps){
+ --wash:radial-gradient(ellipse 75% 380px at 2% 0,color-mix(in srgb,var(--violetWash) 73%,transparent),transparent 93%),
+ radial-gradient(ellipse 61% 300px at 95% -2%,color-mix(in srgb,var(--seaWash) 75%,transparent),transparent 95%),var(--base);
+ --glassOutline:0 0 0 1px var(--quietEdge),inset 0 1px 0 var(--rim),0 4px 14px rgb(38 28 82/.055);
+ --focusRing:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent);
+ --pad:clamp(22px,2.5vw,40px);
+ background:var(--base);font-family:var(--sans);text-rendering:auto;
+}
+.p6-shell[data-studio=active] :is(.br,.ps) :is(button,a,[tabindex],input,select,textarea):focus-visible{
+ outline:2px solid var(--brand);outline-offset:2px
+}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar]{
+ padding-left:var(--pad);background:var(--surface);border-bottom:1px solid var(--quietEdge);gap:7px
+}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] :is(.wk-place,.br-trail,.br-trail b,h1){
+ font:660 16px/24px var(--sans);letter-spacing:.005em
+}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] button:not([data-control=choice]){
+ padding:0 11px;font:500 13px/20px var(--sans);border-radius:var(--controlPill)
+}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] :is(.ps-search,[data-testid=br-command]){
+ background:var(--subtle);color:var(--ink);gap:10px
+}
+.p6-shell[data-studio=active] [data-control=toolbar] kbd{background:var(--surface);border:0;border-radius:6px;padding:2px 5px}
+.p6-shell[data-studio=active] .br .br-rail{
+ position:relative;isolation:isolate;padding-inline:14px;border:0;background:var(--panel);
+ box-shadow:inset -1px 0 var(--quietEdge)
+}
+.p6-shell[data-studio=active] .br .br-rail .br-brand{height:var(--toolbar);gap:10px;margin:0 0 9px}
+.p6-shell[data-studio=active] .br .br-rail .br-brand span{font:680 18px/24px var(--sans);letter-spacing:.04em}
+.p6-shell[data-studio=active] .br .br-rail .dt-seal{width:30px;height:30px;color:var(--brand)}
+.p6-shell[data-studio=active] .br.night .br-rail .dt-seal{color:var(--fill)}
+.p6-shell[data-studio=active] .br .br-rail [data-control=navigation][data-destination]{
+ min-height:36px;height:36px;border-radius:24px;gap:12px;font:500 14px/22px var(--sans);padding:0 14px;
+ transition:background-color var(--fast) var(--curve),color var(--fast) var(--curve)
+}
+.p6-shell[data-studio=active] .br .br-rail button[data-control=navigation][aria-current=page]{
+ font-weight:670;background:var(--surface);box-shadow:var(--softShadow);color:var(--ink)
+}
+.p6-shell[data-studio=active] .br .br-rail [aria-current=page] [data-cursor]{
+ top:calc(50% - 7px);left:1px;height:14px;background:var(--brand);width:3px;border-radius:999px
+}
+.p6-shell[data-studio=active] .br .br-rail [data-control=navigation][aria-current=page] [data-icon]{color:var(--accent)}
+.p6-shell[data-studio=active] .br .br-rail [data-control=navigation]:hover:not([aria-current]){background:var(--hover)}
+.p6-shell .br .br-rail .dt-category{font:550 12px/18px var(--sans);letter-spacing:.035em;padding-left:14px}
+.p6-shell .br .br-rail :is(.br-brand button,[data-destination=fold]){border-radius:50%}
+@media(min-height:860px){
+ .p6-shell[data-studio=active] .br .br-rail [data-control=navigation][data-destination]{height:39px;min-height:39px}
+}
+@media(max-height:800px){
+ .p6-shell[data-studio=active] .br .br-rail [data-control=navigation][data-destination]{height:32px;min-height:32px}
+ .p6-shell .br .br-rail .dt-category{padding-block:5px 1px}
+ .p6-shell[data-studio=active] .br .br-rail .br-brand{margin-bottom:1px}
+}
+@media(max-height:705px){.p6-shell .br .br-rail .dt-category{font-size:0;padding:0;height:7px}}
+@media(max-width:1160px){
+ .p6-shell[data-studio=active] .br .br-rail{padding-inline:10px}
+ .p6-shell[data-studio=active] .br .br-rail [data-control=navigation][data-destination]{padding:0;justify-content:center}
+}
+.p6-shell[data-studio=active] .br .br-rail[data-folded=true] [data-control=navigation][data-destination]{padding:0;justify-content:center}
+.p6-shell[data-studio=active] :is(.br,.ps) :is(.primary,.bc-primary,.bf-primary,.br-primary,.bp-primary,.tx-btn.primary,[data-control=primary]):enabled{
+ border-radius:999px;font-weight:600;padding-inline:16px
+}
+.p6-shell[data-studio=active] :is(.br,.ps) :is(.primary,.bc-primary,.bf-primary,.br-primary,.bp-primary,.tx-btn.primary,[data-control=primary]):enabled:hover{
+ box-shadow:0 3px 10px #28224d1c
+}
+/* Document. Only the space around the paper gets the diffuse color. */
+.p6-shell[data-studio=active] .ps #compose .wk-grid{background:var(--wash)}
+.p6-shell[data-studio=active] .ps #compose .wk-grid .wk-write{
+ padding:clamp(22px,4.3vh,44px) var(--pad) 18px;align-items:center;min-width:0
+}
+.p6-shell[data-studio=active] .ps #compose .dt-editor-title{
+ width:100%;max-width:var(--measure);padding:0 2px;margin:0 0 20px;gap:12px;min-height:40px
+}
+.p6-shell[data-studio=active] .ps #compose .dt-editor-title h1,
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .br-heading h1{
+ font:670 var(--large)/38px var(--sans);letter-spacing:-.025em;color:var(--ink)
+}
+.p6-shell[data-studio=active] .ps #compose .dt-editor-title button{
+ font-weight:550;font-size:13px;min-height:36px;gap:8px;padding:0 14px;border-radius:999px;color:var(--ink);
+ background:var(--surface);box-shadow:0 0 0 1px var(--quietEdge)
+}
+.p6-shell[data-studio=active] .ps #compose .dt-editor-title button:hover{background:var(--tint)}
+.p6-shell[data-studio=active] .ps #compose[data-expanded] .wk-write .paper{
+ background:var(--surface);border:1px solid var(--quietEdge);box-shadow:var(--softShadow);
+ border-radius:var(--sheet);padding:18px 24px 20px;gap:0;min-height:292px;overflow:visible
+}
+.p6-shell[data-studio=active] .ps #compose[data-expanded] .wk-write .paper:has(#goal:focus-visible){
+ border-color:color-mix(in srgb,var(--brand) 65%,transparent);box-shadow:var(--softShadow),var(--focusRing)
+}
+.p6-shell[data-studio=active] .ps #compose[data-expanded] .paper #goal.p6-composer-textarea{
+ background:var(--surface);font:410 16px/1.86 var(--sans);letter-spacing:.006em;padding:22px 0;outline:0;
+ border-top-color:var(--line);margin-top:14px;color:var(--ink);scrollbar-gutter:auto
+}
+.p6-shell[data-studio=active] .ps #compose .paper #goal::placeholder{opacity:1;color:var(--secondary)}
+.p6-shell[data-studio=active] .ps #compose .paper .dt-props{margin:0 40px 0 -5px;gap:8px}
+.p6-shell[data-studio=active] .ps #compose .paper .dt-props button{
+ background:var(--subtle);border-radius:999px;padding:0 13px;font:500 13px/20px var(--sans);color:var(--ink)
+}
+.p6-shell[data-studio=active] .ps #compose .paper .dt-props button i[data-icon]{color:var(--accent)}
+.p6-shell[data-studio=active] .ps #compose .paper .dt-props button:hover{background:var(--tint)}
+.p6-shell[data-studio=active] .ps #compose .paper .pz-write{top:18px;right:20px}
+.p6-shell[data-studio=active] .ps #compose .paper .tools{gap:6px;padding-top:17px;border-color:var(--line);min-height:54px}
+.p6-shell[data-studio=active] .ps #compose .paper .tools button{font-size:13px;gap:7px;border-radius:999px;min-height:36px}
+.p6-shell[data-studio=active] .ps #compose .paper .tools #plan{padding:0 18px;min-height:40px;font-size:14px;border-radius:999px}
+.p6-shell[data-studio=active] .ps #compose .paper .tools #direct{margin:0 3px}
+.p6-shell[data-studio=active] .ps #compose .meta{padding:0 8px;margin-top:12px}
+.p6-shell[data-studio=active] .ps #compose .wk-grid .wk-checks{
+ margin:clamp(22px,4.3vh,44px) 24px 50px 0;gap:3px;padding:20px 14px 16px;border-radius:var(--sheet);border:1px solid var(--quietEdge);
+ background:var(--surface);box-shadow:var(--softShadow);align-self:start;max-height:calc(100vh - 136px)
+}
+.p6-shell[data-studio=active] .ps .wk-check-title .dt-section-title,
+.p6-shell[data-studio=active] .br .br-inspector .dt-section-title{font:650 18px/26px var(--sans);letter-spacing:-.01em}
+.p6-shell[data-studio=active] .ps .wk-checks button[data-control=inspection]{
+ border-radius:12px;min-height:70px;padding-inline:11px;border:1px solid transparent;gap:12px;opacity:1
+}
+.p6-shell[data-studio=active] .ps .wk-checks button[data-control=inspection]:hover:enabled{background:var(--subtle)}
+.p6-shell[data-studio=active] .ps .wk-checks button[data-control=inspection] b{font:570 14px/22px var(--sans)}
+.p6-shell[data-studio=active] .ps .wk-checks button[data-control=inspection] small{font:400 12px/19px var(--sans);color:var(--muted)}
+.p6-shell[data-studio=active] .ps .wk-checks button[data-control=inspection] i:first-child{color:var(--accent)}
+.p6-shell[data-studio=active] .ps .wk-checks .dt-fineprint{background:var(--subtle);border:0;border-radius:12px;padding:14px;margin:10px 1px 0}
+.p6-shell[data-studio=active] .ps .wk-checks .dt-fineprint i{color:var(--ok)}
+@media(max-height:740px){
+ .p6-shell[data-studio=active] .ps #compose .wk-grid .wk-write{padding-block:18px 12px}
+ .p6-shell[data-studio=active] .ps #compose .dt-editor-title{margin-bottom:12px}
+}
+/* One fixed hit area per choice. Qyin owns the travelling lens only.
+   In reduced motion mode the selected button changes instantly. */
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment[data-control=segmented]{
+ padding:3px;min-height:36px;border:0;border-radius:999px;background:var(--subtle);box-shadow:inset 0 0 0 1px var(--quietEdge)
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment button[data-control=choice]{
+ height:30px;min-height:30px;position:relative;background:none;border-radius:999px;color:var(--muted);
+ padding:0 5px;font:530 13px/20px var(--sans);transform:none;box-shadow:none
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment button[data-control=choice][aria-pressed=true]{color:var(--accent);font-weight:680}
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment[data-control=segmented]::before{
+ border-radius:999px;transition:none;background:var(--surface);box-shadow:0 2px 6px #10082412
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .dt-segment[data-control=segmented].qg-tabs::before{content:none}
+.p6-shell[data-studio=active] .dt-segment.qg-tabs .qg-lens.qg-base{box-shadow:inset 0 -1px 2px var(--quietEdge);backdrop-filter:none}
+.p6-shell[data-studio=active] .dt-segment.qg-tabs .qg-lens.qg-pill{
+ background:linear-gradient(150deg,var(--surface),color-mix(in srgb,var(--surface) 85%,var(--seaWash)));
+ box-shadow:inset 0 1px 0 var(--rim),0 2px 4px #1b16341a,0 0 0 1px var(--quietEdge);
+ backdrop-filter:none
+}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat{padding-inline:var(--pad);background:var(--surface)}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true]{background:var(--wash)}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .br-heading{padding-top:clamp(24px,5.5vh,56px);padding-bottom:8px}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat .br-composer{
+ padding:20px 22px;border-radius:var(--sheet);border:1px solid var(--quietEdge);box-shadow:var(--softShadow);background:var(--surface)
+}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat .br-composer:focus-within{outline:none;border-color:var(--brand);box-shadow:var(--focusRing)}
+.p6-shell[data-studio=active] .br .br-cockpit .br-composer textarea{background:var(--surface);outline:none}
+.p6-shell[data-studio=active] .br .br-cockpit .br-composer .br-actions{border-top:1px solid var(--line);padding-top:14px;margin-top:10px}
+.p6-shell[data-studio=active] .br .br-cockpit .br-actions button{border-radius:999px;font:560 14px/22px var(--sans)}
+.p6-shell[data-studio=active] .br .br-cockpit .br-actions .br-primary{padding-inline:22px}
+.p6-shell[data-studio=active] .br .br-cockpit .br-inspector{
+ background:var(--surface);border-left:1px solid var(--line);padding:26px 20px
+}
+.p6-shell[data-studio=active] .br .br-cockpit .br-inspector .br-model{background:var(--subtle);padding:12px;border-radius:14px}
+.p6-shell[data-studio=active] .br .br-inspector .wk-fold .br-subhead strong{font-weight:580;color:var(--ink)}
+.p6-shell[data-studio=active] .br .br-cockpit .br-scroll .br-user{background:var(--subtle);border-radius:16px 16px 4px 16px}
+.p6-shell[data-studio=active] .br .br-cockpit .br-scroll .br-md{font-size:15px;line-height:1.75}
+.p6-shell[data-studio=active] .br .tx-top .dt-segment{width:clamp(240px,22vw,308px)}
+.p6-shell[data-studio=active] .br .tx-frame .dt-utility{background:var(--base);border-bottom:1px solid var(--quietEdge);padding-inline:24px}
+.p6-shell[data-studio=active] .br .tx-frame .tx-list{background:var(--inspector)}
+.p6-shell[data-studio=active] .br .tx-list .tx-search{height:36px;border-radius:999px;padding-inline:13px;background:var(--surface);border-color:var(--line)}
+.p6-shell[data-studio=active] .br .tx-frame .tx-route{border-radius:12px;min-height:52px;padding:9px 11px}
+.p6-shell[data-studio=active] .br .tx-frame .tx-route[aria-pressed=true]{background:var(--select)}
+.p6-shell[data-studio=active] .br .tx-frame .tx-details{background:var(--surface)}
+.p6-shell[data-studio=active] .br .tx-frame .tx-topic h2{font:650 23px/31px var(--sans)}
+.p6-shell[data-studio=active] .br .tx-frame .tx-details button.tx-btn{border-radius:999px}
+.p6-shell[data-studio=active] .br .tx-frame .tx-details .tx-fields{border-radius:14px;padding-inline:16px;background:var(--inspector)}
+.p6-shell[data-studio=active] .br :is(.bc-root,.bp-root,.bf-page,.bb-root,.bt-root,.ah-main) :is(h1,h2){font-weight:650}
+.p6-shell[data-studio=active] .br :is(.bc-root,.bp-root,.bf-page,.bb-root,.bt-root,.ah-main) :is(.bp-body,.bf-board,.bc-grid,.bc-list,.bt-split,.bb-board){background:var(--surface)}
+.p6-shell[data-studio=active] .br .bc-root .bc-row[aria-selected=true]{background:var(--tint)}
+.p6-shell[data-studio=active] .br .bc-root .bc-profile h2{font:640 20px/28px var(--sans)}
+.p6-shell[data-studio=active] .br :is(.bc-root,.bp-root,.bf-page,.bt-root,.bb-root) :is(.bc-tabs,.bc-filter,.bf-tabs,.bf-filters,.bt-tabs,.bb-tabs) button{
+ border-radius:999px;padding-inline:13px;font-weight:540
+}
+.p6-shell[data-studio=active] .br :is(.bc-root,.bf-page,.bt-root,.bb-root) :is(.bc-tabs,.bc-filter,.bf-tabs,.bf-filters,.bt-tabs,.bb-tabs) button:is([aria-selected=true],[aria-pressed=true]){
+ background:var(--nightInk);color:var(--inverse);box-shadow:none;border-color:transparent
+}
+.p6-shell[data-studio=active] .br .bp-root .bp-row{padding-block:17px}
+.p6-shell[data-studio=active] .br .bp-root .bp-label strong{font-weight:600}
+.p6-shell[data-studio=active] .br .bp-root .bp-themes button{border-radius:14px;overflow:hidden}
+.p6-shell[data-studio=active] .br .bf-welcome .bf-intro h2{font-size:24px;line-height:32px}
+.p6-shell[data-studio=active] .br .bf-welcome .bf-choices{gap:12px;padding-top:18px}
+.p6-shell[data-studio=active] .br .bf-welcome .bf-choices .bf-choice{
+ background:var(--surface);border:1px solid var(--quietEdge);border-radius:16px;padding:16px 18px;box-shadow:var(--softShadow)
+}
+.p6-shell[data-studio=active] .br .bf-welcome .bf-choices .bf-choice:hover{border-color:var(--brand);background:var(--tint)}
+.p6-shell[data-studio=active] :is(.ps,.br) dialog,.p6-shell[data-studio=active] dialog.br.cx-dialog{
+ border-radius:var(--sheet);border:1px solid var(--quietEdge);box-shadow:var(--shadow);background:var(--surface);color:var(--ink)
+}
+.p6-shell[data-studio=active] :is(.ps,.br) :is(.wk-command #wk-options,.cx-body,.cx-list,.sl-content,.lv-index-pane,.wk-command-list [role=listbox]){
+ background:var(--surface)
+}
+.p6-shell[data-studio=active] .wk-command [role=option]{min-height:44px;border-radius:12px}
+.p6-shell[data-studio=active] .wk-command [role=option][aria-selected=true]{background:var(--tint);color:var(--accent)}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-list{background:var(--inspector)}
+/* Optical layers. Keep native caption backgrounds in sync. */
+html[data-glass=on] .p6-shell[data-studio=active] .br .br-rail{
+ background:
+  linear-gradient(160deg,color-mix(in srgb,var(--surface) 36%,transparent),transparent 62%),
+  radial-gradient(ellipse 300px 430px at 0 0,var(--violetWash),transparent 92%),
+  radial-gradient(ellipse 380px 480px at -40% 102%,var(--seaWash),transparent 95%),var(--panel);
+ box-shadow:inset -1px 0 var(--quietEdge),inset -2px 0 var(--rim)
+}
+html[data-glass=on] .p6-shell[data-studio=active] .br .br-rail [data-control=navigation]:hover:not([aria-current]){background:color-mix(in srgb,var(--surface) 54%,transparent)}
+html[data-glass=on] .p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] :is(.ps-search,[data-testid=br-command]),
+html[data-glass=on] .p6-shell[data-studio=active] .ps #compose .dt-editor-title button,
+html[data-glass=on] .p6-shell[data-studio=active] .br .br-latest{
+ background:linear-gradient(130deg,var(--glass),color-mix(in srgb,var(--seaWash) 20%,var(--glass)));
+ backdrop-filter:none;box-shadow:var(--glassOutline);border:0;border-radius:999px;color:var(--ink)
+}
+html[data-glass=on] .p6-shell[data-studio=active] :is(.br,.ps) .dt-segment[data-control=segmented]{
+ background:color-mix(in srgb,var(--subtle) 72%,var(--violetWash));box-shadow:0 0 0 1px var(--quietEdge), inset 0 1px 3px #1718390c
+}
+html[data-glass=on] .p6-shell[data-studio=active] :is(.ps,.br) dialog:not(.br-composer),
+html[data-glass=on] .p6-shell[data-studio=active] dialog.br.cx-dialog{
+ background:linear-gradient(118deg,var(--violetWash) -90%,var(--surface) 45%,var(--seaWash) 190%);
+ backdrop-filter:none;border:1px solid var(--rim);box-shadow:var(--shadow),inset 0 1px 0 var(--rim)
+}
+html[data-glass=on] .p6-shell[data-studio=active] :is(.ps,.br) dialog :is(input:not([type=checkbox],[type=radio]),textarea,[role=listbox],.cx-body,.cx-list,.sl-content,.lv-index-pane){
+ background-color:var(--surface)
+}
+@media(forced-colors:active){
+ .p6-shell[data-studio=active] :is(.br,.ps) button:is([aria-pressed=true],[aria-current=page]){outline:2px solid Highlight;outline-offset:-3px}
+}
+
+/* Compound fields draw a single accessible focus ring on the whole field. */
+.p6-shell[data-studio=active] :is(.br,.ps) :is(.cx-search,.bp-search,.sl-filter,.tx-search,.wk-find,.bc-find) input:focus-visible,
+.p6-shell[data-studio=active] dialog.cx-dialog.br .cx-search input:focus-visible,
+html[data-glass=on] .p6-shell[data-studio=active] :is(.ps,.br) dialog :is(.wk-find,.sl-filter,.cx-search) input:not([type=checkbox],[type=radio]){
+ outline:none;box-shadow:none;background:transparent
+}
+.p6-shell[data-studio=active] :is(.ps,.br) :is(.cx-search,.bp-search,.sl-filter,.tx-search,.bc-find):has(input:focus-visible){
+ outline:none;border-color:var(--brand);box-shadow:var(--focusRing)
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .wk-find:has(input:focus-visible){box-shadow:inset 0 -2px 0 var(--brand);border-color:transparent}
+.p6-shell[data-studio=active] :is(.ps,.br) .wk-command #wk-options{max-height:min(428px,58vh);padding:8px 10px}
+.p6-shell[data-studio=active] :is(.ps,.br) .wk-command .wk-find{height:62px;padding-inline:20px}
+.p6-shell[data-studio=active] .br .br-inspector button.br-model>.dt-mark{flex:0 0 var(--mark);width:var(--mark);align-self:center}
+.p6-shell[data-studio=active] .br .br-inspector button.br-model>span:not(.dt-mark){flex:1 1 0;min-width:0}
+.p6-shell[data-studio=active] .br .br-inspector button.br-model b{font-size:14px}
+.p6-shell[data-studio=active] .br .bp-root .bp-swatch.bp-paper .dt-theme{--sample-paper:#fff;--sample-panel:#eeeafc;--sample-brand:#6a57f2;color:#16151b}
+.p6-shell[data-studio=active] .br .bp-root .bp-swatch.bp-ink .dt-theme{--sample-paper:#13141c;--sample-panel:#292355;--sample-brand:#a69aff;color:#f4f0e8}
+.p6-shell[data-studio=active] .br .bc-root :is(.bc-nav,.bc-filters) button[aria-pressed]{border-radius:999px;padding-inline:13px}
+.p6-shell[data-studio=active] .br .bc-root :is(.bc-nav,.bc-filters) button[aria-pressed=true]{
+ background:var(--nightInk);color:var(--inverse);border-color:transparent;box-shadow:0 2px 6px #14102612
+}
+.p6-shell[data-studio=active] .br .bc-root :is(.bc-nav,.bc-filters) button[aria-pressed=true] span{color:inherit;opacity:.86}
+.p6-shell[data-studio=active] .br .bc-root .bc-filters button{min-height:30px}
+.p6-shell[data-studio=active] .br .bc-root .bc-find{border-radius:999px}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome .bf-choices{border:0;padding-top:6px}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome .bf-choices button.bf-choice{
+ border:1px solid var(--line);border-radius:16px;box-shadow:var(--softShadow);padding:18px;background:var(--surface)
+}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome .bf-choices button.bf-choice:hover{border-color:var(--brand);background:var(--tint)}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome .bf-choices button.bf-choice::before{display:none}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-controls .cx-kind.dt-segment{min-width:250px;display:grid;flex:0 0 250px}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-controls .cx-kind.dt-segment button{box-shadow:none;background:none;border:0}
+html[data-glass=on] .p6-shell[data-studio=active] dialog.cx-dialog.br .cx-body .cx-list[role=listbox]{background:var(--base)}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-controls .cx-search{border-radius:999px}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-body .cx-model[aria-selected=true]{background:var(--tint)}
+.p6-shell[data-studio=active] .br.cx-dialog .cx-body .cx-model[aria-selected=true] b{color:var(--accent)}
+.p6-shell[data-studio=active] .ps #compose .paper .dt-props button::before{content:none}
+/* Move the marker without blurring the underlying page each frame. */
+html[data-glass=on] .p6-shell[data-studio=active] .br .br-rail button[data-control=navigation][aria-current=page]{
+ background:transparent;box-shadow:none;isolation:isolate;backdrop-filter:none
+}
+html[data-glass=on] .p6-shell[data-studio=active] .br .br-rail [aria-current=page] [data-cursor]{
+ opacity:1;inset:0;width:100%;height:100%;border-radius:inherit;
+ background:linear-gradient(135deg,var(--rim),transparent 62%),var(--glass);
+ box-shadow:var(--glassOutline);backdrop-filter:none;z-index:-1
+}
+.p6-shell[data-studio=active] .br .br-rail{border-radius:0 24px 24px 0}
+.p6-shell[data-studio=active] .br .br-rail button[data-control=navigation]{contain:layout style}
+.p6-shell[data-studio=active] .br [data-resizing] [data-control=divider]{
+ will-change:transform;background:transparent;z-index:5
+}
+.p6-shell[data-studio=active] .br [data-resizing] [data-control=divider]::before{background:var(--brand);height:38px}
+.p6-shell[data-studio=active] .br [data-resizing] [data-control=divider]::after{opacity:1;transition:none}
+.p6-shell[data-studio=active] .br .dt-segment{contain:layout style}
+.p6-shell[data-studio=active] :is(.br,.ps) dialog[open]{contain:layout style}
+html[data-glass=on] .p6-shell[data-studio=active] :is(.ps,.br) dialog :is(.cx-head,.wk-find){
+ background:var(--glass);box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 var(--quietEdge)
+}
+@media(max-width:940px){.p6-shell[data-studio=active] .br.cx-dialog .cx-controls .cx-kind.dt-segment{min-width:227px;flex-basis:227px}}
+@media(max-height:850px){
+ .p6-shell[data-studio=active] .br .br-rail [data-control=navigation][data-destination]{height:33px;min-height:33px}
+ .p6-shell .br .br-rail .dt-category{padding-block:4px 2px}
+}
+@media(max-height:705px){.p6-shell[data-studio=active] .br .br-rail [data-control=navigation][data-destination]{min-height:31px;height:31px}}
+
+/* Fixed image areas reserve their space before decoding. */
+.p6-shell[data-studio=active] :is(.ps,.br) .pt-cover{position:relative;isolation:isolate}
+.p6-shell[data-studio=active] :is(.ps,.br) .pt-cover .pt-picture,
+.p6-shell[data-studio=active] :is(.ps,.br) .pt-cover[data-photo=yes]::before{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 48%;z-index:-2;
+ border-radius:inherit;pointer-events:none
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .pt-cover[data-photo=yes]::before{
+ content:'';z-index:-1;background:linear-gradient(85deg,rgba(8,21,44,.78),rgba(8,21,44,.63) 28%,rgba(10,18,39,.12) 67%,rgba(12,18,34,.24));box-shadow:inset 0 0 0 1px #0001
+}
+.p6-shell[data-studio=active] .ps #compose .pt-cover.dt-editor-title[data-photo=yes],
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .pt-cover.br-heading[data-photo=yes]{
+ flex:none;box-sizing:border-box;border-radius:20px;background:#294054;height:clamp(104px,16vh,156px);
+ display:flex;align-items:flex-end;width:100%;max-width:var(--measure);padding:22px 24px;gap:10px;margin:0 auto 16px;
+ box-shadow:var(--softShadow)
+}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true]{padding-top:clamp(22px,4.3vh,44px)}
+.p6-shell[data-studio=active] .ps #compose .pt-cover.dt-editor-title[data-photo=yes] h1,
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .pt-cover[data-photo=yes] h1{
+ color:#fff;text-shadow:0 2px 6px #07112546;letter-spacing:0;line-height:40px;margin:0 auto 0 0;max-width:none
+}
+.p6-shell[data-studio=active] :is(.br,.ps) .pt-cover button.pt-cover-open,
+.p6-shell[data-studio=active] .br .br-cockpit .br-heading.pt-cover button{
+ display:inline-flex;gap:7px;align-items:center;justify-content:center;border:0;
+ min-height:36px;height:36px;border-radius:999px;background:var(--surface);color:var(--ink);padding:0 14px;flex:none;font:550 13px/20px var(--sans)
+}
+.p6-shell[data-studio=active] .ps #compose .pt-cover.dt-editor-title[data-photo=yes] button,
+.p6-shell[data-studio=active] .br .br-cockpit .br-heading.pt-cover[data-photo=yes] button{
+ background:#202c42;color:white;box-shadow:inset 0 0 0 1px #ffffff55
+}
+html[data-glass=on] .p6-shell[data-studio=active] .ps #compose .pt-cover.dt-editor-title[data-photo=yes] button,
+html[data-glass=on] .p6-shell[data-studio=active] .br .br-cockpit .br-heading.pt-cover[data-photo=yes] button{
+ background:linear-gradient(145deg,#ffffff23,#ffffff04),rgb(18 32 53/.75);color:#fff;
+ border:1px solid #ffffff66;backdrop-filter:blur(10px) saturate(122%);box-shadow:inset 0 1px 0 #fff3,0 3px 8px #0310291a
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .pt-cover[data-photo=yes] button:focus-visible{outline:2px solid white;outline-offset:2px;box-shadow:0 0 0 5px #1b2439}
+.p6-shell[data-studio=active] .br .br-cockpit .br-heading.pt-cover button.pt-cover-open{padding:0;width:36px}
+.p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .br-empty{padding:3px 4px 15px}
+@media(max-height:720px){
+ .p6-shell[data-studio=active] .ps #compose .dt-editor-title.pt-cover[data-photo=yes],
+ .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .pt-cover.br-heading[data-photo=yes]{height:90px;padding:14px 18px;margin-bottom:12px}
+ .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true]{padding-top:18px}
+}
+@media(max-width:1199px){.p6-shell[data-studio=active] .ps #compose .dt-editor-title .pt-cover-open span{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(.ps,.br):not([data-reduced=yes])
+ :is(.pt-cover button,.bc-row,.cx-model,.bf-choice,.tx-route,button[data-control=navigation],.ps-search,#plan,.br-primary,.dt-editor-title button,.br-model){
+  transition:transform 155ms cubic-bezier(.2,.82,.22,1),background-color 100ms ease-out,color 100ms ease-out
+ }
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(.ps,.br):not([data-reduced=yes])
+ :is(.pt-cover button,.bf-choice,.ps-search,#plan,.br-primary,.br-model):enabled:hover{transform:translateY(-1.5px)}
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(.ps,.br):not([data-reduced=yes])
+ :is(.pt-cover button,.bf-choice,.ps-search,#plan,.br-primary,.br-model):enabled:active{transform:scale(.971);transition-duration:65ms}
+}

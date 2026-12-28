@@ -1,0 +1,25 @@
+/* Desktop primitives. No hidden application is mounted under the workspace. */
+html,body,#root,.p6-shell {margin:0;width:100%;height:100%;overflow:hidden}
+*,::before,::after{box-sizing:border-box}
+body {font:400 14px/1.55 'Noto Sans SC Variable','Microsoft YaHei UI',sans-serif;color:#1c2b3c}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+[hidden]{display:none!important}
+.p6-shell{position:fixed;inset:0;--p6-ink:var(--ink);--p6-primary:var(--accent);--p6-muted:var(--muted);--p6-border:var(--line);--p6-vermilion:var(--error);--p6-soft:var(--subtle)}
+.p6-shell .p6-cockpit-toast{position:fixed;top:66px;left:50%;transform:translateX(-50%);border:1px solid var(--line);color:var(--ink);background:var(--surface);box-shadow:0 6px 24px #10283a24;text-align:center;overflow-wrap:anywhere;max-width:min(480px,78vw)}
+.pt-slot,.pt-slot-entry{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.pt-slot:empty,.pt-slot[data-state=empty]{display:none}
+.bf-native{--p6-soft:var(--bf-soft)}
+.bf-native :is(.p6-page,.p6-card,.p6-fleet-report){display:flex;flex-direction:column;gap:12px;min-width:0}
+.bf-native .p6-card{padding:14px}
+.bf-native :is(.p6-flex-row,.p6-card__head,.p6-seg){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bf-native .p6-card__head{justify-content:space-between}
+.bf-native .p6-card__title{font-weight:600;font-size:15px}
+.bf-native :is(.p6-grid-2,.p6-grid-3,.p6-grid-4){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px}
+.bf-native :is(.p6-btn,.p6-seg__btn,.p6-input,.p6-select){padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);max-width:100%}
+.bf-native .p6-btn--primary{background:var(--accent);color:var(--on)}
+.bf-native :is(.p6-btn,.p6-seg__btn):enabled:hover{background:var(--bf-tint);color:var(--accent)}
+.bf-native .p6-btn:disabled{opacity:.55}
+.bf-native :is(pre,code){white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.bf-native .p6-muted{color:var(--muted)}

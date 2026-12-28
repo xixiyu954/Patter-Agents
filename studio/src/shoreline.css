@@ -1,0 +1,119 @@
+/* A single, shared movie layer. The native title buttons keep their own hit test.
+   A local wash on the top edge protects the caption as white foam passes. */
+html[data-seascape=ocean] .p6-shell[data-studio=active] {
+ isolation:isolate;
+ --surf-ink:#f6fbff;
+ --surf-quiet:#daeaf3;
+ --surf-edge:#e7fafc5c;
+ --surf-control:#bce4f41a;
+ --surf-fill:rgb(7 39 57/.76);
+ --surf-wash:linear-gradient(180deg,#0825386e,transparent 18%),linear-gradient(105deg,#04263652 18%,#09293711 65%);
+ --surf-chrome:linear-gradient(90deg,#05263858,transparent 55%,#edfaffbd calc(100% - 142px),#effaffc9);
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active][data-studio-skin=night] {
+ --surf-wash:linear-gradient(170deg,#03152696,#02192264 67%,#041a2e87);
+ --surf-chrome:linear-gradient(90deg,#061d3670,transparent 55%,#0c233abc calc(100% - 142px),#0c233ac2);
+ --surf-fill:rgb(5 25 39/.84)
+}
+/* Remove the old shell fold, which would otherwise cut diagonally across every layer. */
+html[data-seascape=ocean] .p6-shell[data-studio=active]::before{display:none;content:none}
+.p6-shell[data-studio=active]>.pt-ocean {
+ position:fixed;inset:0;z-index:-1;contain:strict;pointer-events:none;overflow:hidden;
+ background:var(--sea-image) center/cover no-repeat,#0f4656
+}
+.pt-ocean video,.pt-ocean::after{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.pt-ocean video{object-fit:cover;object-position:50% 50%}
+.pt-ocean::after{content:"";background:var(--surf-wash)}
+html[data-glass=on][data-seascape=ocean] .p6-shell[data-studio=active] :is(.ps[data-step="0"],.br[data-view=cockpit]) [data-crystal=toolbar]{
+ background:var(--surf-chrome);mask-image:none
+}
+html[data-glass=on][data-seascape=ocean] .p6-shell[data-studio=active] :is(.ps[data-step="0"],.br[data-view=cockpit]) [data-crystal=toolbar] .sk-commands{
+ border-radius:18px;background:color-mix(in srgb, var(--still) 85%, transparent);
+ box-shadow:inset 0 1px #f5ffff8f,inset 0 -1px #d5fbff3d,0 2px 10px #08223112
+}
+html[data-glass=on][data-seascape=ocean] .p6-shell[data-studio=active] .br .br-rail[data-crystal] {
+ --mist:blur(6px) saturate(1.12);
+ &::before{background:linear-gradient(96deg,#052939bd,#092f44aa 50%,#10344972 76%,#092f4459)}
+ &>:not(.pt-condensation){position:relative;z-index:1}
+ & .pt-condensation{z-index:0}
+ & [data-control=navigation]:focus-visible{outline:2px solid #f3fcff;outline-offset:-2px}
+ & button[data-destination][aria-current=page] [data-cursor]{background:linear-gradient(114deg,#cef7ff34,#f7feff0f),#092a4240}
+}
+html[data-glass=on][data-optics=light] .p6-shell[data-studio=active] .br .br-rail[data-crystal]{--mist:none}
+html[data-seascape=ocean] .p6-shell[data-studio=active] :is(.ps,.br) .sk-dock .sk-brief-wrap {
+ color:var(--surf-ink);color-scheme:dark;overflow:auto;scrollbar-width:thin;
+ max-height:calc(100% - clamp(54px,18vh,210px) - 20px);gap:0;border-radius:20px;
+ background:var(--surf-fill);border:1px solid var(--surf-edge);
+ box-shadow:inset 0 1px 0 #e6fffc40,inset 0 -1px #abedfc26,0 6px 22px #0825361a;
+ & button.sk-brief{
+  width:100%;border:0;background:transparent;box-shadow:none;backdrop-filter:none;gap:10px;min-height:max-content;
+  border-radius:18px;transform:none;transition:background-color .16s ease-out;color:inherit;text-shadow:none;
+  padding:16px 17px 13px
+ }
+ & button.sk-brief:enabled:hover{background:var(--surf-control)}
+ & button.sk-brief:enabled:active{background:#84c8d138}
+ & .sk-await{font-size:13px;color:var(--surf-quiet)}
+ & .sk-load{grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));row-gap:8px}
+ & .sk-load span{min-width:0;white-space:normal;align-self:start}
+ & .sk-load span+span{padding-left:10px}
+ & .sk-load small{color:var(--surf-quiet)}
+ & .sk-load .sk-reset{font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
+ & progress{appearance:none;border:none;inline-size:95%;height:4px;overflow:hidden;border-radius:10px;margin:3px 0}
+ & progress::-webkit-progress-bar{background:#bdd7ec3d}
+ & progress::-webkit-progress-value{background:#73e1c6;border-radius:inherit}
+ & .sk-foot{flex:none;padding:0 14px 14px;display:flex;gap:7px;flex-direction:column}
+ & .sk-next{color:var(--surf-quiet);overflow-wrap:anywhere;white-space:normal;line-height:17px;border-color:var(--surf-edge)}
+ & .sk-cockpit-actions{display:flex;align-items:center;justify-content:stretch;padding:0}
+ & :is(.sk-brief-refresh,.sk-brief-manage){
+  min-width:0;flex:1;min-height:32px;padding-inline:5px;justify-content:center;box-shadow:none;white-space:nowrap;
+  font:520 12px/18px var(--sans);background:var(--surf-control);color:inherit;border:1px solid var(--surf-edge)
+ }
+ & .sk-brief-refresh{background:#d1faff26}
+ & .cs-snapshot{margin-top:0;padding-left:3px}
+ & .cs-snapshot span{color:var(--surf-quiet)}
+ & .cs-snapshot button{color:var(--surf-ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#b9dfe496}
+ & .sk-cockpit-error{color:inherit;font:400 12px/18px var(--sans);text-shadow:none}
+ & .sk-cockpit-actions :is(select,button):hover:enabled{background:#9deff541}
+ & :is(select,button):focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+}
+html[data-glass=on][data-optics=full] .p6-shell[data-studio=active] .sk-dock .sk-brief-wrap{backdrop-filter:blur(7px) saturate(1.08)}
+html:is([data-glass=off],[data-optics=light]) .p6-shell[data-studio=active] :is(.br,.ps) .sk-dock .sk-brief-wrap{
+ --surf-fill:#143848;--surf-control:#ffffff1c
+}
+:is(.cs-cockpit-actions,.sk-cockpit-actions) select{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cs-cockpit-actions select{font:inherit;min-height:29px;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding-inline:6px}
+.cs-cockpit-actions small{flex:none}
+.cs-cockpit-error{display:block}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .br .pa-stage {background:transparent}
+/* Drift only along the outer rim. The editor and focus outline remain still. */
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ html[data-sea-motion=playing] [data-control=composer]>.sk-veil{
+  border-radius:inherit;box-shadow:0 0 17px 3px #e3f8ff47,0 0 8px #bdffff40;
+  background:radial-gradient(ellipse 42% 32% at 16% 0,#ffffffd2,transparent 80%),
+             radial-gradient(ellipse 46% 20% at 82% 100%,#a6eeffcf,transparent 78%);
+  filter:blur(7px);animation:shore-mist 5.8s ease-in-out 2 alternate
+ }
+ html[data-sea-motion=playing] [data-control=composer]:focus-within>.sk-veil{
+  animation:shore-bloom 2s ease-out both
+ }
+ @keyframes shore-mist{from{opacity:.48;transform:translateX(-4px) scale(.996)}to{opacity:.93;transform:translateX(5px) scale(1.01)}}
+ @keyframes shore-bloom{from{opacity:.4;transform:scale(.997)}40%{opacity:1;transform:scale(1.012)}to{opacity:.74;transform:scale(1.004)}}
+}
+@media(forced-colors:active){
+ .pt-ocean,.pt-condensation{display:none}
+ .sk-dock .sk-brief-wrap{border:1px solid ButtonText}
+}
+
+/* Dark surf glass needs the light, unmodified mark even in the day theme. */
+.sk-brief-wrap .sk-route .dt-mark img.dt-day{display:none}
+.sk-brief-wrap .sk-route .dt-mark img.dt-night{display:block}
+.sk-brief-wrap .sk-route .dt-mark[data-kind=type]{color:var(--surf-ink)}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .p6-cockpit-toast{
+ top:calc(var(--toolbar,54px) + 10px);max-width:min(480px,75vw);overflow-wrap:anywhere;line-height:1.5;
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .br .bc-list{
+ contain:layout paint;
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .br .bc-list .bc-row:nth-child(n+12){
+ content-visibility:auto;contain-intrinsic-block-size:auto 52px
+}

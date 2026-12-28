@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:">
+<title>淅语 · Workspace R2 实机对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152c43;background:#f4f7fb;font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif}
+main{margin:auto;width:min(1540px,96%);padding:20px 0}header,nav,footer,.switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{margin-bottom:20px}h1{font-size:20px;letter-spacing:.015em;margin:0 20px 0 0}strong{font-weight:550}a{color:#095da3;text-decoration:none}
+button,select{padding:8px 12px;font:inherit;cursor:pointer;border-radius:8px;background:white;border:1px solid #d9e3ed;color:inherit}
+button:hover{background:#e7effb}button[aria-pressed=true]{background:#075cae;color:#fff;border-color:transparent}select{max-width:100%}
+header a,nav .switch{margin-left:auto}
+.switch[hidden],select[hidden],.media[hidden],#wipe[hidden]{display:none}
+figure{position:relative;margin:16px 0 10px;border-radius:13px;overflow:hidden;background:#e6edf4;max-width:100%;box-shadow:0 2px 8px #07183211}
+.media{width:100%;height:auto;display:block}#old{position:absolute;inset:0;clip-path:inset(0 100% 0 0)}
+#wipe{height:2em;width:100%;margin:0;accent-color:#075cae}
+footer{color:#54687d;justify-content:space-between}p{margin:12px 0;color:#54687d}button:focus-visible,select:focus-visible{outline:2px solid #0866bd;outline-offset:2px}
+details{border-top:1px solid #d9e3ed;padding:15px 0 30px;margin-top:18px}
+summary{font-size:16px;font-weight:600;cursor:pointer}table{border-collapse:collapse;width:100%;margin-top:10px;font-variant-numeric:tabular-nums}
+td,th{padding:8px 12px;border-bottom:1px solid #e2e9f0;text-align:left}th{font-weight:580}td:last-child{font-size:13px}tbody tr:nth-child(10n+1){border-top:2px solid #b7cee2}
+tr[data-version=R2]{background:#eff6fd}.scroller{overflow-x:auto}td{white-space:nowrap}
+</style><main>
+<header><h1>淅语 · Workspace R2</h1><strong>9.3.2 本机验收</strong><a href="checks.json">测试摘要 ↗</a></header>
+<nav><select id="group" aria-label="内容"></select><select id="view" aria-label="画面"></select>
+<select id="theme" aria-label="外观"><option value="day">浅色</option><option value="night">深色</option></select>
+<select id="scale" aria-label="缩放"><option value="1">100%</option><option value="1.25">125%</option></select>
+<div class="switch" id="toggle"><button data-x="100">改前 · R1</button><button data-x="50">左右对照</button><button data-x="0">改后 · R2</button></div>
+</nav>
+<figure><img class="media" id="now" alt="新版"><img class="media" id="old" alt="旧版"><video hidden id="player" class="media" controls playsinline preload="metadata"></video></figure>
+<input id="wipe" type="range" min="0" max="100" value="0" aria-label="左右移动调整改前画面比例">
+<footer><span id="caption" aria-live="polite"></span><a id="full" target="_blank" rel="noopener">打开原始文件 ↗</a></footer>
+<p>界面对照来自同一台 Windows 电脑，主题、缩放和样例内容成对匹配。天空与雨滴的动画相位会有差异。会话示例使用独立资料目录和本机测试服务。MCP 和平台目录来自本机官方 CLI。账号、网页登录、切换与评测使用演示站点或模拟数据。帧间隔见测试摘要，录屏帧率与显示器刷新率不同。</p>
+<details><summary>查看性能对照与首轮点击响应</summary>
+<p id="host"></p><p>单位为毫秒。P95 表示 95% 的采样帧间隔不高于该值。峰值为最长帧间隔，长任务统计主线程耗时至少 50 毫秒的任务。切页响应是从点击到目标节点挂载的时间。每次独立启动先测首轮，再在同窗口重复一轮。100% 缩放的首轮截图进程报告软件渲染，未计入 GPU 帧时间，截图另行从独立启动复测。</p>
+<div class="scroller"><table><thead><tr><th>版本</th><th>运行</th><th>轮次</th><th>操作</th><th>P95</th><th>峰值</th><th>长任务</th><th>点击至节点挂载</th></tr></thead><tbody id="result"></tbody></table></div>
+</details>
+</main><script>
+const timings=/*TIMINGS*/[]
+const label={hover:'悬停',overlay:'快捷弹层',navigation:'切页',scroll:'滚动',drag:'拖动',cockpit:'驾驶舱',fleet:'舰队',settings:'设置',agents:'智能体'}
+document.getElementById('host').textContent=timings[0]?.device+'　首页就绪耗时　'+timings.map(run=>run.version+' '+(run.home/1000).toFixed(2)+' 秒').join('　')
+timings.forEach((run,index)=>run.samples.forEach((sample,n)=>{
+ const row=document.getElementById('result').insertRow()
+ row.dataset.version=run.version
+ const route=sample.routes?.map(it=>label[it.route]+' '+it.toDom).join(' · ')||'—'
+ for(const text of [run.version,index<2?'首次':'复测',n<5?'首轮':'重复',label[sample.name],sample.p95,sample.max,sample.long,route])row.insertCell().textContent=text
+}))
+
+const data=/*SCREENS*/[]
+const [group,view,theme,scale,toggle,old,now,player,wipe,caption,full]=['group','view','theme','scale','toggle','old','now','player','wipe','caption','full'].map(id=>document.getElementById(id))
+const options=(el,values)=>{el.replaceChildren(...Array.from(new Set(values),v=>new Option(v,v)))}
+options(group,data.map(x=>x.section))
+function slide(value){
+ wipe.value=value
+ old.style.clipPath='inset(0 '+(100-value)+'% 0 0)'
+ toggle.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.x===String(value))))
+}
+function render(){
+ const item=data.find(x=>x.section===group.value&&x.label===view.value&&(!x.theme||x.theme===theme.value&&x.scale===scale.value))
+ theme.hidden=scale.hidden=!item.theme
+ toggle.hidden=wipe.hidden=old.hidden=!item.prev
+ now.hidden=!!item.video
+ player.pause();player.hidden=!item.video
+ if(item.video)player.src=item.file
+ else{now.src=item.file;now.alt=item.label+' · Workspace'}
+ if(item.prev){old.src=item.prev;slide(0)}
+ full.href=item.file
+ caption.textContent=item.label+(item.prev?'　拖动滑条，左侧为改前，右侧为改后。':item.video?'　点击播放查看实际操作。':'　Workspace 本机实拍')
+}
+function selectGroup(){options(view,data.filter(x=>x.section===group.value).map(x=>x.label));render()}
+group.onchange=selectGroup
+theme.onchange=scale.onchange=view.onchange=render
+wipe.oninput=()=>slide(wipe.value)
+toggle.onclick=e=>{if(e.target.dataset.x)slide(e.target.dataset.x)}
+selectGroup()
+</script></html>

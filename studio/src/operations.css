@@ -1,0 +1,80 @@
+.p6-shell .br.bo-scope{display:contents}
+.br .bo-dialog{position:fixed;inset:0;max-width:none;max-height:none;padding:0;overflow:hidden;margin:auto;border:1px solid var(--line);border-radius:20px;color:var(--ink);background:var(--surface);box-shadow:0 24px 80px #081e1b30;font:430 14px/1.6 var(--sans);-webkit-app-region:no-drag}
+.bo-dialog::backdrop{background:#081e1b64}
+.br .bo-launch{width:min(1120px,94vw);height:min(794px,92vh)}
+.br .bo-approval{width:min(498px,91vw);height:calc(100vh - 48px);margin-right:24px}
+.bo-config,.bo-queue{display:flex;flex-direction:column;height:100%;overflow:hidden}
+.br .bo-dialog :is(h2,h3,p){margin:0;letter-spacing:0;font-family:inherit;color:inherit;overflow-wrap:anywhere}
+.br .bo-dialog h2{font-size:21px;display:flex;align-items:center;gap:11px;margin-right:14px;font-weight:620}
+.br .bo-dialog h2 i{color:var(--accent);width:23px;height:23px}
+.br .bo-dialog h3{font-size:16px;font-weight:620}
+.br .bo-dialog p,.br .bo-dialog small,.bo-note{font:410 13px/1.7 var(--sans);color:var(--muted)}
+.bo-dialog header,.bo-dialog footer,.bo-type,.bo-members,.bo-repo,.bo-presets,.bo-deps{display:flex;align-items:center;gap:8px}
+.bo-dialog header,.bo-config>footer,.bo-note{padding:17px 23px;flex:none}
+.bo-dialog header{border-bottom:1px solid var(--line);gap:5px}
+.bo-dialog header button:last-child,.bo-queue header span{margin-left:auto}
+.bo-queue header button:last-child{margin-left:0}
+.bo-queue header span{margin:0 auto 0 -5px;background:var(--hover);color:var(--accent);border-radius:8px;padding:1px 8px}
+.br .bo-dialog button{background:transparent;box-shadow:none;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 12px;min-height:35px;cursor:pointer;border-radius:9px;font:520 13px/1.5 var(--sans);color:var(--muted);white-space:nowrap;transition:background-color .14s,color .14s}
+.br .bo-dialog button:enabled:hover,.br .bo-dialog button[aria-pressed=true]{background:var(--hover);color:var(--accent)}
+.br .bo-dialog button:enabled:active{transform:translateY(1px)}
+.br .bo-dialog button:disabled{cursor:default;opacity:.57}
+.br .bo-dialog button.bo-primary,.br .bo-dialog button.bo-primary:hover{background:var(--accent);color:var(--on);padding-inline:18px}
+.br .bo-dialog button.bo-primary:enabled:hover{filter:brightness(1.12)}
+.bo-dialog footer{justify-content:flex-end}
+.bo-config>footer,.bo-note{border-top:1px solid var(--line)}
+.bo-config footer span{margin-right:auto;font-size:13px;line-height:1.5;max-height:68px;overflow:auto;overflow-wrap:anywhere}
+.bo-config [role=alert],.br .bo-dialog button.bo-reject,.br .bo-dialog p.bo-risk,.bo-type [data-tone=vermilion]{color:var(--error)}
+.bo-dialog .bo-grid{flex:1;min-height:0;min-width:0;padding:0;margin:0;border:0;display:grid;grid-template-columns:minmax(316px,.82fr) minmax(0,1.38fr)}
+.bo-grid>section,.bo-stream{padding:23px 26px;overflow:auto;overscroll-behavior:contain;min-width:0}
+.bo-grid>section:first-child{border-right:1px solid var(--line);background:var(--base)}
+.bo-grid label{display:grid;gap:7px;font-size:13px;font-weight:540;margin:18px 0 0;min-width:0}
+.bo-grid label.bo-share{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer}
+.bo-grid :is(input:not([type=checkbox]),textarea,select){box-shadow:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%;min-width:0;font:420 13.5px/1.6 var(--sans);padding:8px 10px;border-radius:9px}
+.bo-grid select{text-overflow:ellipsis}
+.bo-grid input[type=checkbox]{height:16px;width:16px;margin:0;accent-color:var(--accent)}
+.bo-grid textarea{resize:vertical;display:block;min-height:64px}
+.bo-grid :is(input,textarea)::placeholder{color:var(--muted);opacity:.89}
+.bo-grid :is(textarea,input,select):enabled:hover{border-color:var(--accent)}
+.br .bo-repo button,.br .bo-members button{background:var(--hover);color:var(--accent)}
+.bo-stages{padding:17px 0;margin:18px 0;border-block:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.br .bo-stages p{margin-top:6px;color:var(--accent);font-weight:540}
+.bo-members,.bo-type{justify-content:space-between;margin-bottom:10px}
+.bo-members small{margin-left:5px}
+.bo-presets,.bo-deps{flex-wrap:wrap;gap:6px}
+.br .bo-presets button,.br .bo-deps button{font-size:12.5px;border:1px solid var(--line);padding:4px 10px;min-height:30px}
+.bo-member,.bo-stream article{margin-top:14px;padding:17px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.bo-member{display:grid;gap:12px;background:var(--base)}
+.bo-member[data-on=false]{background:transparent;border-style:dashed}
+.bo-member label.bo-share{margin:0;font-size:15px}
+.bo-identity,.bo-source{display:grid;grid-template-columns:minmax(98px,26%) 1fr auto;gap:8px}
+.bo-source{grid-template-columns:148px 1fr}
+.br .bo-identity button{padding-inline:8px}
+.br .bo-identity button:enabled:hover{color:var(--error)}
+.bo-deps{font-size:12.5px;color:var(--muted)}
+.bo-deps button{max-width:100%;overflow:hidden}
+.bo-deps small{margin-left:auto}
+.bo-stream{flex:1;min-height:0;padding:0 18px 17px;background:var(--base)}
+.bo-stream article{background:var(--surface)}
+.bo-stream article[data-focus=true]{border-color:var(--accent)}
+.bo-stream button.bo-reject{border-color:var(--line)}
+.bo-stream code,.bo-stream pre{overflow:auto;display:block;max-height:220px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:12.5px/1.6 Consolas,var(--sans);padding:12px;margin:11px 0}
+.bo-stream summary{cursor:pointer;font-size:13px;padding:9px 0;color:var(--accent)}
+.bo-stream footer{padding-top:12px}
+.bo-type{font-size:13px;color:var(--muted)}
+.bo-type b,.bo-clear>span{color:var(--accent);background:var(--hover);padding:3px 8px;border-radius:7px}
+.bo-clear{flex:1;display:flex;align-items:center;flex-direction:column;justify-content:center;padding:30px;text-align:center}
+.bo-clear>span{padding:14px;border-radius:50%;display:grid;margin-bottom:20px}
+.br .bo-clear i{width:28px;height:28px}
+.br .bo-clear p{max-width:275px;margin-top:9px}
+@media(max-width:1100px),(max-height:710px){
+ .bo-dialog header,.bo-config>footer,.bo-note{padding:12px 18px}
+ .bo-grid>section{padding:16px}
+ .bo-member{padding:13px;gap:9px}
+ .bo-grid label{margin-top:13px}
+ .bo-member label.bo-share{margin:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .p6-shell[data-reduced=no] .br .bo-dialog[open],.p6-shell[data-reduced=no] .br .bt-modal[open]{animation:bo-appear .16s var(--br-ease)}
+ @keyframes bo-appear{from{opacity:.6;transform:translateY(5px)}}
+}

@@ -1,0 +1,53 @@
+.p6-shell[data-studio=active] .br .br-column,.br .br-cockpit{background:var(--surface)}
+.p6-shell .br .br-cockpit{position:relative}
+.p6-shell .br .br-cockpit .br-chat{padding:0 clamp(28px,4.1vw,72px) 28px}
+.p6-shell .br .br-cockpit .br-chat>*{max-width:var(--measure)}
+.p6-shell .br .br-cockpit .br-heading{padding:24px 0 20px}
+.p6-shell .br .br-cockpit .br-heading h1{font:600 var(--title)/27px var(--sans);letter-spacing:normal}
+.p6-shell .br .br-cockpit .br-heading button{border:none;background:transparent;color:var(--muted);min-height:32px}
+.p6-shell .br .br-cockpit .br-heading button:hover{color:var(--ink);background:var(--hover)}
+.br .br-chat[data-empty=true] .br-heading{padding-top:clamp(28px,6vh,68px);padding-bottom:4px}
+.br .br-chat[data-empty=true] .br-thread{flex:none;height:auto}
+.br .br-chat[data-empty=true] .br-scroll{padding:0;overflow:visible}
+.p6-shell .br .br-chat[data-empty=true] .br-heading h1{font:610 21px/30px var(--sans)}
+.p6-shell .br .br-empty{display:flex;align-items:center;flex-direction:row;justify-content:flex-start;gap:10px;
+ height:auto;text-align:left;padding:5px 0 24px;font:400 var(--body)/20px var(--sans);color:var(--muted)}
+.p6-shell .br .br-empty strong{color:var(--ink);font-weight:490}
+.p6-shell .br .br-cockpit .br-composer{margin-top:16px;border-radius:var(--round);padding:16px;border:1px solid var(--edge);
+ background:var(--surface);box-shadow:none;transition:border-color var(--fast);font-size:14px}
+.p6-shell .br .br-cockpit .br-chat[data-empty=true] .br-composer{margin-top:0;border:0;background:var(--inspector);padding:20px}
+.p6-shell .br .br-cockpit .br-composer:focus-within{outline:2px solid var(--brand);outline-offset:0}
+.p6-shell .br .br-chat[data-empty=true] .br-composer textarea{height:clamp(108px,19vh,208px);min-height:104px;font:400 16px/1.84 var(--sans);color:var(--ink);padding:0}
+.p6-shell .br .br-cockpit .br-composer .br-actions{padding-top:8px;gap:10px}
+.p6-shell .br .br-cockpit .br-actions button{min-height:34px;border-radius:var(--radius);font:500 13px/20px var(--sans)}
+.p6-shell .br .br-actions button:not(.br-primary,.br-stop){color:var(--ink)}
+.p6-shell .br .br-cockpit .br-inspector{padding:var(--gutter) var(--space5);width:var(--inspectorWidth);background:var(--inspector)}
+.p6-shell .br .br-cockpit .br-inspector .dt-section-title{margin:0 0 20px}
+.p6-shell .br .br-cockpit .br-inspector .wk-fold{margin:0;padding:0;border:0}
+.p6-shell .br .br-inspector .wk-fold+.wk-fold{margin-top:20px}
+.p6-shell .br .br-inspector .wk-fold:nth-child(5){border-top:1px solid var(--line);padding-top:15px}
+.p6-shell .br .br-inspector .wk-fold .br-subhead{margin:0 0 7px;min-height:26px;gap:5px}
+.p6-shell .br .br-inspector .wk-fold .br-subhead button{color:var(--muted);gap:4px;font:450 13px/20px var(--sans);min-height:26px}
+.p6-shell .br .br-inspector .wk-fold .br-subhead strong{font-weight:500}
+.p6-shell .br .br-inspector .wk-fold .br-subhead button:hover{color:var(--ink)}
+.p6-shell .br .br-inspector .wk-fold .br-subhead [data-icon] svg{width:13px}
+.p6-shell .br .wk-fold [aria-expanded] i[data-icon=down]{transition:transform var(--normal) var(--curve)}
+.p6-shell .br .wk-fold .br-subhead [aria-expanded=false] i[data-icon=down]{transform:rotate(-90deg)}
+.p6-shell .br .br-inspector .wk-fold .br-model,.p6-shell .br .br-inspector .wk-fold .br-folder{
+ border:none;background:none;box-shadow:none;color:var(--ink);padding:6px 4px;font-size:14px;border-radius:var(--radius)
+}
+.p6-shell .br .br-inspector .wk-fold :is(.br-folder,.br-model):hover{background:var(--hover)}
+.p6-shell .br .br-inspector .br-model small{font:400 12px/20px var(--sans)}
+.p6-shell .br .br-inspector .br-model b{font-weight:560}
+.p6-shell .br .br-inspector .br-faint{font:400 13px/20px var(--sans)}
+.p6-shell .br .br-inspector .wk-fold>div:not(.br-subhead):not([hidden]){animation:none}
+.dt-inspector-grip{right:calc(var(--inspectorWidth) - 6px)}
+.br .br-scroll .br-author b{color:var(--ink)}
+.br .br-scroll .br-author{font:400 var(--small)/20px var(--sans)}
+.br .br-scroll .br-user{background:var(--inspector);border-radius:6px}
+@media(max-width:1200px){.p6-shell .br .br-cockpit .br-chat{padding-inline:24px}}
+@media(max-height:740px){
+ .p6-shell .br .br-cockpit .br-inspector{padding:15px}
+ .p6-shell .br .br-inspector .wk-fold+.wk-fold{margin-top:10px}
+ .p6-shell .br .br-cockpit .br-inspector .dt-section-title{margin-bottom:12px}
+}

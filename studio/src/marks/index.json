@@ -1,0 +1,168 @@
+{
+  "antigravity": {
+    "day": {
+      "name": "antigravity.svg",
+      "sha256": "5702c3b196363948b950b853f98d773c6cb37d34bef6dff8e54dd742a5101c1f",
+      "url": "https://antigravity.google/assets/brand/logos/antigravity-symbol-full-color.svg",
+      "member": ""
+    },
+    "note": "Google Antigravity 媒体资源，仅附于同名工具的兼容入口。"
+  },
+  "gemini": {
+    "day": {
+      "name": "gemini.png",
+      "sha256": "81cede6427ce0435ee492be395161044038c7cfdc9e0640c68174b06a9499efd",
+      "url": "https://www.gstatic.com/images/branding/productlogos/gemini_2025/v1/web-96dp/logo_gemini_2025_color_2x_web_96dp.png",
+      "member": ""
+    },
+    "note": "Google 官方 Gemini 产品图标，限 Gemini CLI 兼容项并列展示。非独立 CLI 标识。"
+  },
+  "claude": {
+    "day": {
+      "name": "claude.svg",
+      "sha256": "6d53db4be375e899c937c26cf16684a80d6e869b1928d72b37748bef2560e219",
+      "url": "https://www.anthropic.com/press-kit",
+      "member": "Claude Spark - Clay.svg"
+    },
+    "note": "Anthropic 官方媒体包 Claude Spark，仅标识 Claude 系列，非第三方服务商认证。"
+  },
+  "openai": {
+    "day": {
+      "name": "openai.svg",
+      "sha256": "75c1e9fffa5e8c437bec1d67197a73992bca45d166c6ff23215185dea8fae92a",
+      "url": "https://assets.ctfassets.net/kftzwdyauwt9/1HZOG40P2AQ264b9J2jklX/c16adce3ceff2f2c98669a1c5e100dd9/OpenAI-logos.zip",
+      "member": "OAI_OpenAI-Blossom_Black.svg"
+    },
+    "note": "OpenAI Blossom 依品牌规范完整保留净空，用于标明 Codex 所属提供方。",
+    "night": {
+      "name": "openai-dark.svg",
+      "sha256": "01d158767c4eec0e47bd617e67759c33da0accd1438be1a8d29dfdb99ce87285",
+      "url": "https://assets.ctfassets.net/kftzwdyauwt9/1HZOG40P2AQ264b9J2jklX/c16adce3ceff2f2c98669a1c5e100dd9/OpenAI-logos.zip",
+      "member": "OAI_OpenAI-Blossom_White.svg"
+    }
+  },
+  "cursor": {
+    "day": {
+      "name": "cursor.svg",
+      "sha256": "c483c02f78eb2619778fdd959e72a9adfac4844854472cd2653d4cbfd60e4d71",
+      "url": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+      "member": "CUBE_2D_LIGHT.svg"
+    },
+    "note": "Cursor 官方 2D Cube，按主题使用原件。",
+    "night": {
+      "name": "cursor-dark.svg",
+      "sha256": "cd0e3e5d8991a4cdd4577f8896cd063105207665165c73e25a1ff918dd367eb7",
+      "url": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+      "member": "CUBE_2D_DARK.svg"
+    }
+  },
+  "opencode": {
+    "day": {
+      "name": "opencode.svg",
+      "sha256": "0192e1384d474d2d2d4fef81c02bf6aa0d75d2d47b28a529e86c01a1664c842a",
+      "url": "https://opencode.ai/brand/files/opencode-logo-light.svg",
+      "member": ""
+    },
+    "note": "OpenCode 品牌页正反色原件。",
+    "night": {
+      "name": "opencode-dark.svg",
+      "sha256": "c6e736136fe3c57f98ea73228907c6ac7cc1ced6216ddef1feb637d84737a2b5",
+      "url": "https://opencode.ai/brand/files/opencode-logo-dark.svg",
+      "member": ""
+    },
+    "license": "opencode.txt",
+    "licenseURL": "https://raw.githubusercontent.com/anomalyco/opencode/dev/LICENSE"
+  },
+  "openclaw": {
+    "day": {
+      "name": "openclaw.svg",
+      "sha256": "74e1fb7542675f68aafe502576f7c857c3f3620d07095e910515e3c05d62ab2e",
+      "url": "https://raw.githubusercontent.com/openclaw/openclaw/main/ui/public/favicon.svg",
+      "member": ""
+    },
+    "note": "OpenClaw 项目控制台图标。",
+    "license": "openclaw.txt",
+    "licenseURL": "https://raw.githubusercontent.com/openclaw/openclaw/main/LICENSE"
+  },
+  "pi": {
+    "day": {
+      "name": "pi.svg",
+      "sha256": "6d88e263d766447efcdb9b21ed64725310f72e79dca009b49859e2c7a0161de1",
+      "url": "https://raw.githubusercontent.com/badlogic/pi-mono/main/apps/roam-mac/App/AppIcon.icon/Assets/pi-logo.svg",
+      "member": ""
+    },
+    "note": "Pi 项目图标。",
+    "license": "pi.txt",
+    "licenseURL": "https://raw.githubusercontent.com/badlogic/pi-mono/main/LICENSE"
+  },
+  "kimi": {
+    "day": {
+      "name": "kimi.png",
+      "sha256": "dbd00e2ad61ea8832ef0b024662a4a8a5d1b66f0599d5d42e1c9688b9d4cfdf6",
+      "url": "https://raw.githubusercontent.com/MoonshotAI/kimi-cli/main/web/public/logo.png",
+      "member": ""
+    },
+    "note": "MoonshotAI/Kimi CLI 官方仓库 Web 标记，沿用该项目来源和 Apache 2.0 声明。",
+    "license": "kimi.txt",
+    "licenseURL": "https://raw.githubusercontent.com/MoonshotAI/kimi-cli/main/LICENSE"
+  },
+  "hermes": {
+    "day": {
+      "name": "hermes.png",
+      "sha256": "65b3c46504401c7342a89b9076c199a8cb9ddc33a19a3962208ca4ab17b5bc5c",
+      "url": "https://raw.githubusercontent.com/NousResearch/hermes-agent/main/apps/desktop/assets/appx/Square44x44Logo.scale-200.png",
+      "member": ""
+    },
+    "note": "Nous Research 官方 Windows 图标。",
+    "license": "hermes.txt",
+    "licenseURL": "https://raw.githubusercontent.com/NousResearch/hermes-agent/main/LICENSE"
+  },
+  "minimax": {
+    "day": {
+      "name": "minimax.png",
+      "sha256": "f6cc2d2bc6e9881493ffbe89d15bfbe26a5a5adb511afa882da22638efac9521",
+      "url": "https://raw.githubusercontent.com/MiniMax-AI/MiniMax-M2/main/figures/MiniMaxLogo-Light.png",
+      "member": ""
+    },
+    "note": "MiniMax 官方项目完整横标，限详情页。保留项目特别条款。",
+    "wide": true,
+    "license": "minimax.txt",
+    "licenseURL": "https://raw.githubusercontent.com/MiniMax-AI/MiniMax-M2/main/LICENSE"
+  },
+  "deepseek": {
+    "day": {
+      "name": "deepseek.svg",
+      "sha256": "ac13bdc805820c46bf0faf053aa5d31f72b051794abfe1dd72a682f09de2966b",
+      "url": "https://raw.githubusercontent.com/deepseek-ai/DeepSeek-V2/main/figures/logo.svg",
+      "member": ""
+    },
+    "note": "DeepSeek 官方仓库完整横标，限详情页。",
+    "wide": true,
+    "license": "deepseek.txt",
+    "licenseURL": "https://raw.githubusercontent.com/deepseek-ai/DeepSeek-V2/main/LICENSE-CODE"
+  },
+  "aider": {
+    "day": {
+      "name": "aider.svg",
+      "sha256": "c2012ba0a3141ef162f6bc6f4cc8cb4ab19444dba0408c975f58ceeda4ed79b1",
+      "url": "https://raw.githubusercontent.com/Aider-AI/aider/main/aider/website/assets/logo.svg",
+      "member": ""
+    },
+    "note": "Aider 项目官网完整横标，限详情页。",
+    "wide": true,
+    "license": "aider.txt",
+    "licenseURL": "https://raw.githubusercontent.com/Aider-AI/aider/main/LICENSE.txt"
+  },
+  "zai": {
+    "day": {
+      "name": "zai.svg",
+      "sha256": "e60742a0b37f805e654249dedb7b6ca11c785a60a2dd9ae33864668dce217693",
+      "url": "https://raw.githubusercontent.com/zai-org/GLM-4.5/main/resources/logo.svg",
+      "member": ""
+    },
+    "note": "Z.ai GLM-4.5 官方项目横标，仅匹配对应模型。",
+    "wide": true,
+    "license": "zai.txt",
+    "licenseURL": "https://raw.githubusercontent.com/zai-org/GLM-4.5/main/LICENSE"
+  }
+}

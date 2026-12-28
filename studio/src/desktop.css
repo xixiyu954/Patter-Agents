@@ -1,0 +1,121 @@
+/* Shared chrome · use reserved native caption area on every route. */
+.p6-shell[data-studio=active] :is(.br,.ps){
+ --bar:var(--toolbar);--railNow:var(--railWidth);
+ background:var(--surface);font:400 14px/1.52 var(--sans);color:var(--ink);
+ font-variant-numeric:tabular-nums;font-synthesis:none;text-rendering:optimizeLegibility;
+}
+.p6-shell[data-studio=active] :is(.br,.ps) :is(h1,h2,h3,strong,b){font-synthesis:weight}
+.p6-shell[data-studio=active] :is(.br,.ps) i[data-icon]{display:inline-grid;place-items:center;vertical-align:middle;flex:none;font-style:normal}
+.p6-shell[data-studio=active] :is(.br,.ps) i[data-icon] svg{width:var(--glyph);height:var(--glyph);display:block}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar]{
+ position:relative;flex:none;align-items:center;display:flex;gap:var(--space2);box-sizing:border-box;
+ height:var(--toolbar);min-height:var(--toolbar);margin:0;background:var(--surface);border:0;border-bottom:1px solid var(--line);
+ padding:0 max(156px,calc(100vw - env(titlebar-area-width,100vw) + 12px)) 0 var(--gutter);color:var(--ink);-webkit-app-region:drag
+}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] button,
+.p6-shell .br .br-brand button{-webkit-app-region:no-drag}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] button:not([data-control=choice]){
+ border:0;border-radius:var(--radius);height:var(--control);min-height:var(--control);padding:0 9px;gap:6px;
+ background:none;box-shadow:none;color:var(--muted);font:450 var(--body)/20px var(--sans);white-space:nowrap
+}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] :is(.wk-place,.br-trail,.br-trail b,h1){
+ font:610 var(--copy)/22px var(--sans);color:var(--ink);letter-spacing:0;white-space:nowrap;order:0
+}
+.p6-shell[data-studio=active] .ps [data-control=toolbar] .wk-place{order:-3;margin-right:6px}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] :is(#blank,.wk-back){padding-left:12px;position:relative}
+.p6-shell [data-control=toolbar] :is(#blank,.wk-back)::before{content:'';position:absolute;top:9px;left:0;height:14px;width:1px;background:var(--line)}
+.p6-shell[data-studio=active] :is(.ps,.br) [data-control=toolbar] button:not([data-control=choice]):hover:enabled{background:var(--hover);color:var(--ink)}
+.p6-shell[data-studio=active] :is(.ps,.br) [data-control=toolbar] button[data-pending=true]{color:var(--accent);background:var(--tint)}
+.p6-shell[data-studio=active] [data-control=toolbar] kbd{font:400 11px var(--sans);color:var(--muted);border:1px solid var(--line);background:none;box-shadow:none;border-radius:4px;padding:1px 4px}
+.p6-shell[data-studio=active] :is(.ps,.br) button:focus-visible{outline:var(--focus) solid var(--brand);outline-offset:2px}
+.p6-shell[data-studio=active] :is(.ps,.br) button:not(:disabled){cursor:pointer}
+.p6-shell[data-studio=active] :is(.br,.ps) button{transition:background-color var(--fast) var(--curve),color var(--fast) var(--curve),transform var(--fast) var(--curve)}
+.p6-shell[data-studio=active] :is(.br,.ps) button:enabled:active{scale:none;transform:scale(.976)}
+.p6-shell[data-studio=active] :is(.br,.ps) button[data-control=navigation]:active{transform:none}
+.p6-shell[data-studio=active] :is(.br,.ps) :is(.primary,.br-primary,.bf-primary,.bp-primary,.bc-primary,.tx-btn.primary,[data-control=primary]):enabled{
+ background:var(--fill);color:var(--white);box-shadow:none;border-color:transparent;border-radius:var(--radius)
+}
+.p6-shell[data-studio=active] :is(.br,.ps) :is(.primary,.br-primary,.bf-primary,.bp-primary,.bc-primary,.tx-btn.primary,[data-control=primary]):enabled:hover{background:var(--highlight);color:var(--white)}
+.p6-shell[data-studio=active] :is(.br,.ps) :is(.primary,.br-primary,.tx-btn.primary,[data-control=primary]):disabled{background:var(--subtle);color:var(--muted);opacity:.78;border-color:transparent;box-shadow:none}
+.p6-shell[data-studio=active] .br .br-rail{
+ width:var(--railNow);background:var(--panel);gap:2px;padding:0 10px 12px;border-right:1px solid var(--line);
+ overflow:auto;scrollbar-gutter:auto;scrollbar-width:none;box-shadow:none
+}
+.p6-shell[data-studio=active] .br-home+.ps{left:var(--railNow);--rail:0px}
+.p6-shell[data-studio=active] .br-home:has(.br-rail[data-folded=true])+.ps{left:var(--railSlim)}
+.p6-shell[data-studio=active] .br .br-rail .br-brand{
+ height:var(--toolbar);margin:0 4px 4px;display:flex;align-items:center;gap:9px;justify-content:start;color:var(--ink)
+}
+.p6-shell .br .br-brand .dt-seal{width:28px;height:28px;color:var(--brand);flex:none}
+.p6-shell .br.night .dt-seal{color:var(--fill)}
+.p6-shell[data-studio=active] .br .br-rail .br-brand span{font:650 16px/1.2 var(--sans);letter-spacing:.045em}
+.p6-shell[data-studio=active] .br .br-rail .br-brand button{
+ display:inline-flex;width:30px;min-height:30px;padding:0;margin:0 1px 0 auto;background:none;justify-content:center;border:0;color:var(--muted);border-radius:var(--radius)
+}
+.p6-shell[data-studio=active] .br .br-rail .br-brand button:hover{background:var(--select)}
+.br .dt-category{padding:17px 11px 6px;font:500 12px/17px var(--sans);color:var(--muted);letter-spacing:.03em}
+.br .br-brand+.dt-category{padding-top:8px}
+.p6-shell[data-studio=active] .br .br-rail button[data-control=navigation]{
+ display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;padding:0 var(--space3);border:0;min-height:34px;height:34px;
+ border-radius:var(--radius);font:430 14px/20px var(--sans);position:relative;overflow:visible;background:transparent;color:var(--ink)
+}
+.p6-shell[data-studio=active] .br .br-rail [data-control=navigation] [data-icon]{color:var(--muted)}
+.p6-shell[data-studio=active] .br .br-rail [data-control=navigation]:hover{background:var(--hover)}
+.p6-shell[data-studio=active] .br .br-rail button[aria-current=page]{background:var(--select);font-weight:580}
+.p6-shell[data-studio=active] .br .br-rail [aria-current=page] [data-icon]{color:var(--accent)}
+.br .br-rail [aria-current=page] [data-cursor]{position:absolute;left:0;top:calc(50% - 8px);height:16px;width:3px;border-radius:2px;background:var(--brand);pointer-events:none;z-index:2}
+.p6-shell .br .br-rail>.br-space{min-height:12px}
+.p6-shell .br .br-rail [data-destination=settings]::before{content:'';height:1px;position:absolute;inset:-6px 4px auto;background:var(--line)}
+.p6-shell[data-studio=active] .br .br-rail[data-folded=true]{width:var(--railSlim);padding-inline:9px}
+.p6-shell .br .br-rail[data-folded=true] :is(.dt-seal,.dt-category){display:none}
+.p6-shell[data-studio=active] .br .br-rail[data-folded=true] button[data-control=navigation]{justify-content:center;height:38px}
+.p6-shell[data-studio=active] .br .br-rail[data-folded=true] .br-brand button{margin-inline:auto}
+@media(max-width:1160px){
+ .p6-shell[data-studio=active] :is(.br,.ps){--railNow:var(--railSlim)}
+ .p6-shell[data-studio=active] .br .br-rail .br-brand{justify-content:center}
+ .p6-shell[data-studio=active] .br .br-rail .br-brand button,.p6-shell .br .br-rail :is(.br-brand span,.dt-category){display:none}
+ .p6-shell[data-studio=active] .br .br-rail button[data-control=navigation]{justify-content:center;width:100%;min-height:36px;padding:0}
+ .p6-shell[data-studio=active] .br .br-rail button[data-control=navigation] span{display:none}
+ .p6-shell[data-studio=active] .br .br-rail .br-brand .dt-seal{display:block}
+}
+@media(max-height:780px){
+ .p6-shell .br .dt-category{padding-block:5px 2px}
+ .p6-shell[data-studio=active] .br .br-rail button[data-control=navigation]{min-height:30px;height:30px}
+ .p6-shell[data-studio=active] .br .br-rail{padding-bottom:4px}
+}
+@media(max-height:705px){.br .dt-category{height:10px;font-size:0;padding:0}}
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-section-title{font:600 var(--copy)/22px var(--sans);letter-spacing:normal;margin:0;color:var(--ink)}
+/* The sliding selection is a single composited plate. */
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment[data-control=segmented]{
+ display:grid;position:relative;isolation:isolate;grid-template-columns:repeat(var(--slots),minmax(0,1fr));padding:3px;align-items:center;
+ gap:0;min-height:32px;background:var(--select);border:0;border-radius:8px;box-shadow:none;overflow:visible
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment[data-control=segmented]::before{
+ content:"";position:absolute;z-index:-1;left:3px;top:3px;bottom:3px;border-radius:5px;
+ width:calc((100% - 6px) / var(--slots));transform:translateX(calc(100% * var(--idx)));transition:transform var(--normal) var(--curve);
+ background:var(--surface);box-shadow:0 1px 2px #1c242816
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment button[data-control=choice]{
+ border:0;display:flex;align-items:center;justify-content:center;padding-inline:6px;white-space:nowrap;min-height:26px;height:26px;
+ min-width:0;background:transparent;box-shadow:none;color:var(--muted);font:450 var(--body)/18px var(--sans);border-radius:5px
+}
+.p6-shell[data-studio=active] :is(.ps,.br) .dt-segment button[data-control=choice]:is(:hover,[aria-pressed=true]){color:var(--ink);font-weight:570}
+.p6-shell .br [data-control=divider]{position:absolute;top:0;bottom:0;width:12px;cursor:col-resize;touch-action:none;z-index:2;background:none}
+.p6-shell .br [data-control=divider]::after{content:"";position:absolute;top:0;bottom:0;left:5px;width:2px;opacity:0;background:var(--brand);transition:opacity var(--fast)}
+.p6-shell .br [data-control=divider]:is(:hover,:focus-visible,:active)::after,.br [data-resizing] [data-control=divider]::after{opacity:1}
+.p6-shell .br [data-control=divider]::before{content:"";position:absolute;top:calc(50% - 14px);left:4px;width:3px;height:28px;border-radius:2px;background:var(--line)}
+.p6-shell .br [data-resizing]{user-select:none}
+.p6-shell[data-studio=active] :is(.ps,.br) dialog{border-radius:12px;border:1px solid var(--line);box-shadow:var(--shadow)}
+.p6-shell[data-studio=active] :is(.ps,.br) dialog::backdrop{background:var(--mask);backdrop-filter:none}
+@media(prefers-reduced-motion:no-preference){
+ .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(.ps,.br):not([data-reduced=yes]) dialog[open]{transition:opacity var(--normal) var(--curve),transform var(--normal) var(--curve);opacity:1;transform:none;animation:none}
+ @starting-style{
+  .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(.ps,.br):not([data-reduced=yes]) dialog[open]{opacity:0;transform:translateY(5px) scale(.988)}
+ }
+ .p6-shell:not([data-reduced=yes]) .dt-loading{animation:dt-enter 180ms var(--curve)}
+}
+@keyframes dt-enter{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){
+ .p6-shell[data-studio=active] :is(.ps,.br) *,.p6-shell[data-studio=active] :is(.ps,.br) *::before,.p6-shell[data-studio=active] :is(.ps,.br) *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;scale:none!important}
+}
+.p6-shell[data-studio=active][data-reduced=yes] :is(.ps,.br) button:enabled:active{transform:none}

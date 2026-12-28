@@ -1,0 +1,105 @@
+.p6-shell .ps .ps-sheet:has(.sl-library){
+ display:flex;flex-direction:column;width:min(784px,94vw);max-width:94vw;
+ height:min(558px,90dvh);max-height:90dvh;overflow:hidden;overscroll-behavior:contain;
+ padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px
+}
+.ps .ps-sheet:has(.sl-library)>.heading{
+ flex:none;min-height:60px;display:flex;align-items:center;justify-content:space-between;
+ padding:10px 14px 10px 22px;border-bottom:1px solid var(--line)
+}
+.ps .ps-sheet:has(.sl-library)>.heading h2{
+ font:600 20px/28px var(--sans);letter-spacing:normal;margin:0
+}
+.ps .ps-sheet:has(.sl-library) #body{margin:0;min-height:0;flex:1;overflow:hidden}
+:is(.ps,.sl-sheet) .sl-library{
+ height:100%;display:grid;grid-template-columns:222px minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+ color:var(--ink);font:400 14px/22px var(--sans);letter-spacing:normal
+}
+:is(.ps,.sl-sheet) .sl-library :is(button,input,textarea){
+ font:inherit;color:inherit;min-width:0;border-radius:8px;border:0;background:none;
+ letter-spacing:normal;padding:0;box-shadow:none
+}
+:is(.ps,.sl-sheet) .sl-library button{min-height:34px;gap:7px;padding:0 10px;transition:none;font-weight:500}
+.p6-shell :is(.ps,.sl-sheet) .sl-library button:enabled:active{scale:none;transform:none}
+:is(.ps,.sl-sheet) .sl-library button:hover:enabled{background:var(--subtle);color:var(--ink)}
+:is(.ps,.sl-sheet) .sl-library button:disabled{cursor:default;color:var(--muted)}
+:is(.ps,.sl-sheet) .sl-library :is(button,input,textarea,.sl-reading):focus-visible{
+ outline:2px solid var(--brand);outline-offset:2px
+}
+:is(.ps,.sl-sheet) .sl-library :is(textarea,input)::placeholder{color:var(--muted);opacity:1}
+:is(.ps,.sl-sheet) .sl-library ::selection{background:var(--accent);color:var(--on)}
+:is(.ps,.sl-sheet) .sl-library small{color:var(--muted);font:400 12px/18px var(--sans)}
+:is(.ps,.sl-sheet) .sl-library h3{margin:0;font:600 17px/24px var(--sans)}
+:is(.ps,.sl-sheet) .sl-library :is(.sl-sidebar,.sl-stage,.sl-field,.sl-review){
+ display:flex;flex-direction:column;min-height:0;min-width:0
+}
+:is(.ps,.sl-sheet) .sl-library .sl-sidebar{
+ background:var(--base);border-right:1px solid var(--line);padding:18px 12px 16px;gap:14px
+}
+:is(.ps,.sl-sheet) .sl-library .sl-filter{
+ flex:none;margin:0 3px;height:36px;display:flex;align-items:center;gap:8px;
+ background:var(--surface);border-radius:8px;border:1px solid var(--line);padding:0 9px
+}
+:is(.ps,.sl-sheet) .sl-filter i svg,:is(.ps,.sl-sheet) .sl-top i svg{width:16px;height:16px}
+:is(.ps,.sl-sheet) .sl-library .sl-filter:focus-within{outline:2px solid var(--brand);outline-offset:1px}
+:is(.ps,.sl-sheet) .sl-library .sl-filter input{flex:1;color:var(--ink);height:100%;outline:none}
+:is(.ps,.sl-sheet) .sl-library .sl-filter input:focus-visible{outline:none}
+:is(.ps,.sl-sheet) .sl-options{display:flex;flex-direction:column;gap:4px;padding:4px;margin:-4px;min-height:0;overflow:auto}
+:is(.ps,.sl-sheet) .sl-library .sl-choice{
+ display:flex;gap:12px;justify-content:flex-start;text-align:left;padding:11px 10px;flex:none
+}
+:is(.ps,.sl-sheet) .sl-choice i{color:var(--muted)}
+:is(.ps,.sl-sheet) .sl-choice strong,:is(.ps,.sl-sheet) .sl-choice small{display:block}
+:is(.ps,.sl-sheet) .sl-choice strong{font-weight:600}
+:is(.ps,.sl-sheet) .sl-library .sl-choice[aria-pressed=true]{color:var(--accent);background:var(--tint)}
+:is(.ps,.sl-sheet) .sl-library .sl-choice[aria-pressed=true] :is(i,small){color:inherit}
+:is(.ps,.sl-sheet) .sl-library .sl-choice[aria-pressed=true]:hover{color:var(--accent);background:var(--tint)}
+:is(.ps,.sl-sheet) .sl-dot{background:var(--accent);margin-left:auto;width:6px;height:6px;border-radius:50%}
+:is(.ps,.sl-sheet) .sl-hint{margin-top:auto;padding-inline:8px;max-width:180px}
+:is(.ps,.sl-sheet) .sl-library :is(.sl-top,.sl-actions,.sl-label){
+ display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none
+}
+:is(.ps,.sl-sheet) .sl-library .sl-top{margin:16px 20px 8px 24px}
+:is(.ps,.sl-sheet) .sl-library .sl-text{color:var(--accent);font-size:13px;min-height:30px;padding-inline:8px}
+:is(.ps,.sl-sheet) .sl-library .sl-text:hover:enabled{background:var(--tint);color:var(--accent)}
+:is(.ps,.sl-sheet) .sl-label .sl-text{min-height:26px}
+:is(.ps,.sl-sheet) .sl-edit,:is(.ps,.sl-sheet) .sl-review{
+ flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 24px 16px
+}
+:is(.ps,.sl-sheet) .sl-edit{display:flex;flex-direction:column;gap:12px}
+:is(.ps,.sl-sheet) .sl-library .sl-field{gap:5px;flex:1;min-height:92px}
+:is(.ps,.sl-sheet) .sl-library .sl-field label,:is(.ps,.sl-sheet) .sl-library .sl-review-tip{
+ color:var(--ink);font:500 13px/26px var(--sans);margin:0;flex:none
+}
+:is(.ps,.sl-sheet) .sl-library .sl-field label small{margin-left:4px}
+/* The older shared editor styles use textarea:not(#goal). Keep this override local. */
+:is(.ps #panel,.br .sl-sheet) .sl-library textarea,:is(.ps,.sl-sheet) .sl-reading{
+ margin:0;line-height:22px;
+ flex:1;color:var(--ink);background:var(--surface);border-radius:8px;border:1px solid var(--line);
+ padding:8px 10px;width:100%;min-height:0;resize:none;user-select:text;
+ overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;overscroll-behavior:contain
+}
+:is(.ps #panel,.br .sl-sheet) .sl-library textarea:hover{border-color:var(--edge)}
+:is(.ps,.sl-sheet) .sl-library .sl-review-tip{margin-bottom:6px;color:var(--muted)}
+:is(.ps,.sl-sheet) .sl-reading{font:400 14px/24px var(--sans);padding:14px 16px}
+:is(.ps,.sl-sheet) .sl-reading mark{background:var(--tint);color:var(--accent)}
+:is(.ps,.sl-sheet) .sl-library .sl-actions{padding:14px 24px;border-top:1px solid var(--line)}
+:is(.ps,.sl-sheet) .sl-actions small{margin-right:auto}
+:is(.ps,.sl-sheet) .sl-library .sl-actions button{
+ border:1px solid var(--line);font-weight:500;padding-inline:14px;min-height:36px
+}
+:is(.ps,.sl-sheet) .sl-library .sl-actions .sl-apply{color:var(--white);background:var(--fill);border-color:transparent}
+:is(.ps,.sl-sheet) .sl-library .sl-actions .sl-apply:hover:enabled{color:var(--white);background:var(--highlight)}
+:is(.ps,.sl-sheet) .sl-library .sl-actions .sl-apply:disabled{color:var(--muted);background:var(--subtle)}
+:is(.ps,.sl-sheet) .sl-empty{display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center}
+:is(.ps,.sl-sheet) .sl-empty svg{width:30px;height:30px;color:var(--muted)}
+@media(max-height:640px){
+ :is(.ps,.sl-sheet) .sl-library .sl-top{margin-block:10px 6px}
+ :is(.ps,.sl-sheet) .sl-library .sl-actions{padding-block:10px}
+ :is(.ps,.sl-sheet) .sl-edit{gap:6px;padding-bottom:10px}
+ :is(.ps,.sl-sheet) .sl-library .sl-field{min-height:85px}
+}
+@media(forced-colors:active){
+ :is(.ps,.sl-sheet) .sl-library .sl-choice[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}
+ :is(.ps,.sl-sheet) .sl-reading mark{background:Highlight;color:HighlightText}
+}

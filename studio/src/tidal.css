@@ -1,0 +1,243 @@
+/* The window owns one movie. Keep the rim clear so the same crest is
+   visible on both sides of the glass, including on an ultrawide display. */
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] {
+ --marine:#062039;--fresnel:inset 0 1px 0 #fff9,inset 1px 0 0 #ffffff48,inset -1px -1px 0 #a2dfff55,0 1px 4px #061b3724;
+ --lens:linear-gradient(164deg,#fff7,#ffffff24 26%,#b1ebff17 66%,#fff4);
+
+ --mist:blur(4px) saturate(1.19);
+ --ice:#fff;--depth:rgb(5 27 49 / .51);
+}
+html[data-optics=light][data-glass=on][data-seascape] .p6-shell[data-studio=active]{--mist:none;--depth:#062039b8}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active][data-studio-skin=night] {--depth:rgb(3 13 31/.67)}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] {
+ --rim-depth:4px;--radius-window:24px;
+ border-radius:var(--radius-window);margin:8px 0 8px 8px;width:calc(var(--railNow) - 8px);
+ padding-inline:11px;box-shadow:0 4px 12px #10173114;isolation:isolate;
+ background:transparent;
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal][data-folded=true]{width:calc(var(--railSlim) - 8px);padding-inline:7px}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]::before,
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]::after {
+ content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]::before {
+ background:linear-gradient(158deg,#f6ffff24,transparent 36%,#071f3240 85%),var(--depth);
+ backdrop-filter:var(--mist);box-shadow:inset 0 0 0 1px #e5f7ff8a,inset 0 2px 9px #fff4,inset 0 -1px 4px #83cfff5c;
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]::after {
+ padding:var(--rim-depth);
+ background:linear-gradient(136deg,#fff9,transparent 15% 75%,#ffffff73);
+ mask:linear-gradient(black,black) content-box,linear-gradient(black,black);
+ mask-composite:exclude;opacity:.55;box-shadow:var(--fresnel);
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] :is(.br-brand,button[data-control=navigation][data-destination],button[data-control=navigation] [data-icon],.br-brand button){
+ color:white;text-shadow:0 1px 3px #03172555
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] .br-brand{padding-inline:5px;margin:2px 0 5px}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] .br-brand button{background:#ffffff16;box-shadow:var(--fresnel)}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] .dt-category{color:#e2f4ff;font-weight:550;letter-spacing:.095em}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] button[data-control=navigation][aria-current=page] {color:white;font-weight:660}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] button[data-control=navigation][aria-current=page] [data-cursor]{
+ background:var(--lens),#b8e8ff1a;box-shadow:var(--fresnel),inset 0 0 4px #e3fdff50;overflow:hidden
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] [data-destination=settings]::before{background:#f0faff45}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] button[data-destination]:hover:not([aria-current]){
+ background-color:#e2f7ff26;
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] button:focus-visible{outline:2px solid white;outline-offset:1px;box-shadow:0 0 0 4px #032c4d}
+@media(max-width:1160px){html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]{padding-inline:7px}}
+@media(prefers-reduced-motion:no-preference) {
+ html[data-glass=on] .p6-shell[data-studio=active]:not([data-reduced=yes]) .br .br-rail[data-crystal] button[data-destination] {
+  transition:transform .25s cubic-bezier(.18,.77,.21,1),background-color .16s ease-out
+ }
+ html[data-glass=on] .p6-shell[data-studio=active]:not([data-reduced=yes]) .br .br-rail[data-crystal] button[data-destination]:active{
+  transform:scale(.965);transition-duration:.065s
+ }
+}
+
+/* The shell is the sole picture plane. Sibling studio & cockpit panes share
+   fixed window coordinates. All text entry surfaces stay opaque. */
+html[data-seascape] .p6-shell[data-studio=active] {
+ --still:#f7fbfc;--ice-ink:#102436;--ice-sub:#445b68;
+ --frost-panel:rgb(241 250 252 / .88);--frost-bar:rgb(235 247 250 / .76);
+ --frost-edge:inset 0 1px 1px #fff9, inset 1px 0 0 #ffffff60,inset 0 -1px 0 #c2ecff60,0 10px 24px #0b213318;
+ --frost-glow:#ffcd93;--frost-deep:#39210b;
+ --focus-accent:#007291;
+}
+html[data-seascape] .p6-shell[data-studio=active][data-studio-skin=night] {
+ --still:#112435;--ice-ink:#f5fbff;--ice-sub:#c5d9e2;
+ --frost-panel:rgb(9 28 43 / .84);--frost-bar:rgb(9 28 43 / .78);
+ --frost-edge:inset 0 1px 1px #d7f5ff55, inset 1px 0 0 #d3eaff33,inset 0 -1px 0 #8bafbf55,0 10px 24px #0016242b;
+ --focus-accent:#81ddf9
+}
+html[data-seascape] .p6-shell[data-studio=active] :is(.br.br-home,.ps[data-step="0"],.br[data-view=cockpit],.br.tx-shell,.br.ah-shell,.br[data-view]) {
+ background:transparent;
+ --brand:var(--focus-accent);--accent:var(--focus-accent);
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps[data-step="0"] :is(#ps-main,#compose,#compose .wk-grid,#compose .wk-grid .wk-write),
+html[data-seascape] .p6-shell[data-studio=active] .br[data-view=cockpit] :is(.br-column,.br-content,.br-cockpit,.br-chat[data-empty=true]),
+html[data-seascape] .p6-shell[data-studio=active] .br[data-view=cockpit] .br-cockpit .br-chat[data-empty=true] {
+ background:transparent
+}
+html[data-seascape] .p6-shell[data-studio=active] .br[data-view=cockpit] .br-cockpit .br-chat[data-empty=false]{background:var(--surface)}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-grid .wk-write,
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true]{padding-top:clamp(36px,17vh,200px)}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose[data-expanded=true] .wk-grid .wk-write{padding-top:24px}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose[data-expanded=false] .wk-write .paper{flex:0 1 354px;min-height:266px}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .pt-cover.dt-editor-title[data-photo=yes],
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .pt-cover.br-heading[data-photo=yes]{
+ height:auto;min-height:48px;align-items:center;overflow:visible;border:none;background:none;border-radius:0;box-shadow:none;
+ padding:0 3px;margin-bottom:18px
+}
+html[data-seascape] .p6-shell[data-studio=active] :is(.ps,.br) .pt-cover[data-photo=yes]::before {display:none}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .pt-cover.dt-editor-title[data-photo=yes] h1,
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .pt-cover[data-photo=yes] h1 {
+ font:630 30px/42px var(--sans);letter-spacing:.01em;position:relative;isolation:isolate;text-shadow:0 1px 5px #0215229c
+}
+.pt-cover[data-photo=yes] h1:before{display:none}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-grid .wk-checks,
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-inspector[data-crystal] {
+ background:var(--frost-panel);color:var(--ice-ink);margin:24px 18px 24px 0;max-height:calc(100dvh - 102px);
+ height:auto;min-height:0;align-self:start;overflow:auto;scrollbar-width:thin;box-sizing:border-box;
+ border-radius:22px;border:1px solid #c7eafa45;box-shadow:var(--frost-edge);padding:20px 16px;
+ --muted:var(--ice-sub);--ink:var(--ice-ink);--line:color-mix(in srgb,var(--ink) 13%,transparent);
+ --subtle:color-mix(in srgb,var(--surface) 52%,transparent)
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-grid .wk-checks{
+ width:calc(100% - 18px);margin-left:0;align-self:start
+}
+.p6-shell[data-studio=active] .ps #compose .wk-checks .wk-check-title h2{margin:18px 0 9px 2px;font-size:16px}
+.p6-shell[data-studio=active] .ps #compose .wk-checks button[data-control=inspection]{min-height:57px;padding-inline:3px}
+.p6-shell[data-studio=active] .ps #compose .wk-checks .dt-fineprint{padding:10px 12px;margin-top:9px}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose[data-expanded] .wk-write .paper,
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat .br-composer{
+ border-radius:22px;border:1px solid color-mix(in srgb,var(--surface) 39%,transparent);
+ background:var(--still);--surface:var(--still);--ink:var(--ice-ink);--muted:var(--ice-sub);
+ --subtle:color-mix(in srgb,var(--ink) 5%,var(--surface));
+ box-shadow:0 12px 38px #02172722,0 2px 6px #0217240d,inset 0 1px 0 #ffffff28
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose[data-expanded] .wk-write .paper:has(#goal:focus-visible),
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat .br-composer:has(textarea:focus-visible){
+ box-shadow:0 0 0 1px var(--focus-accent),0 0 0 4px #b7f0fe48,0 14px 46px #0014241f
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .paper .tools #plan:enabled,
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-actions .br-primary:enabled{
+ background:var(--frost-glow);color:var(--frost-deep);box-shadow:inset 0 0 0 1px #b971261c
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .paper .tools #plan:enabled:hover,
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-actions .br-primary:enabled:hover{background:#ffbd70}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .meta[data-crystal=status],
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-recent{
+ background:#031b3282;box-shadow:inset 0 1px #ffffff38;color:white;border-radius:15px;
+ --ink:#fff;--muted:#e4f1f6;--accent:#ffdaab;padding:8px 16px;margin-top:12px
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .meta[data-crystal=status] :is(span,button,kbd){color:white}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-chat[data-empty=true] .br-thread{height:0;overflow:hidden}
+@media(max-height:770px){
+ html[data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-grid .wk-write,
+ html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true]{padding-top:clamp(20px,7vh,50px)}
+}
+
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]{
+ background:transparent;--depth:rgb(4 23 40/.37);--mist:blur(5px) saturate(1.18)
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]::before{
+ background:linear-gradient(90deg,#031f3680 12%,#071d3375 52%,#091a2726 90%),linear-gradient(154deg,#cbedff18,#01132422)
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]::after{
+ --rim-depth:2px;background:linear-gradient(125deg,#e1f9ffab,transparent 18% 78%,#f0feffb0),linear-gradient(to left,#d2fbff52,transparent 2px);
+ opacity:.8
+}
+.pt-condensation{display:block;position:absolute;inset:2px;z-index:0;pointer-events:none!important;overflow:hidden;border-radius:inherit;contain:strict}
+.pt-condensation canvas{display:block;width:100%;height:100%;pointer-events:none}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] :is(.br,.ps) [data-crystal=toolbar]{
+ background:var(--frost-bar);backdrop-filter:var(--mist);box-shadow:inset 0 -1px 0 #ffffff42;border-bottom:0
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] :is(.br,.ps) [data-crystal=toolbar] :is(.ps-search,[data-testid=br-command]){
+ background:color-mix(in srgb,var(--surface) 43%,transparent);box-shadow:var(--frost-edge)
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .tx-bar{
+ background:var(--frost-panel);
+ box-shadow:inset 0 1px 0 #ffffff58
+}
+html[data-glass=on][data-seascape][data-optics=full] .p6-shell[data-studio=active] .ps #compose .wk-grid .wk-checks,
+html[data-glass=on][data-seascape][data-optics=full] .p6-shell[data-studio=active] .br .br-cockpit .br-inspector[data-crystal],
+html[data-glass=on][data-seascape][data-optics=full] .p6-shell[data-studio=active] .ps #compose .meta[data-crystal=status]{
+ backdrop-filter:blur(9px) saturate(1.2)
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .ps #compose .pt-cover.dt-editor-title[data-photo=yes] button,
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-heading.pt-cover[data-photo=yes] button{
+ backdrop-filter:var(--mist);background:linear-gradient(153deg,#b4deff33,#ffffff0a 65%,#eafaff33),#0a253c6b;
+ color:white;box-shadow:var(--fresnel),inset 0 0 5px #cfefff44;text-shadow:0 1px 3px #012032
+}
+html[data-optics=light][data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal]::before{
+ backdrop-filter:none;background:#09263aba
+}
+html[data-glass=off][data-seascape] .p6-shell[data-studio=active] {--frost-panel:var(--still)}
+.p6-shell[data-studio=active] .br .br-cockpit .br-composer .pt-input-tools {
+ display:flex;align-items:center;gap:6px;padding:0 0 12px;margin-bottom:8px;border-bottom:1px solid var(--line);flex-wrap:wrap
+}
+.p6-shell[data-studio=active] .br .br-composer .pt-input-tools>button {
+ display:inline-flex;align-items:center;gap:6px;border:none;background:var(--subtle);color:var(--ink);font:510 13px/20px var(--sans);padding:6px 11px;border-radius:18px
+}
+.p6-shell[data-studio=active] .br .br-composer .pt-input-tools>button [data-icon]{color:var(--accent)}
+.p6-shell[data-studio=active] .br .br-composer .pt-input-tools>button:hover{background:var(--tint)}
+.p6-shell[data-studio=active] .br .br-composer .pt-work-folder span,
+.p6-shell[data-studio=active] .ps #compose .dt-props #folderName {max-width:clamp(78px,11vw,165px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] [data-testid=hf-open]{
+ color:white;text-shadow:0 1px 4px #061727;background:#071c3475;box-shadow:var(--fresnel);padding:5px 14px;border-radius:22px
+}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .hf-strip {border:0}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat .br-composer textarea{color:var(--ink);background:var(--surface)}
+html[data-seascape] .p6-shell[data-studio=active] :is(.ps,.br) :is(.cp-controls,.dt-segment){--tint:color-mix(in srgb,var(--brand) 12%,var(--surface))}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-rail[data-crystal] .dt-seal{color:#0c8694}
+@media(prefers-reduced-motion:no-preference){
+ html[data-glass=on][data-optics=full] .p6-shell[data-studio=active]:not([data-reduced=yes]) .br-rail [data-cursor]::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;
+  background:radial-gradient(ellipse at 22% 86%,#c0eeff72,transparent 57%);
+  animation:pt-lens-settle .78s cubic-bezier(.22,.72,.24,1) 1
+ }
+ @keyframes pt-lens-settle{0%{opacity:0;transform:translateX(-12px)}40%{opacity:1}100%{opacity:0;transform:translateX(15px)}}
+}
+
+/* Give the active text its own dark surround instead of a heading-wide scrim. */
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .pt-cover[data-photo=yes] h1{
+ flex:0 1 auto;width:max-content;min-width:0;overflow:visible
+}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .hf-bar{
+ border-top:0;gap:6px;margin-top:0;padding:0 1px 14px;min-height:0
+}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .hf-bar:has(>[data-testid=hf-open]:only-of-type){
+ justify-content:flex-end
+}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .dt-inspector-grip{
+ right:calc(var(--inspectorWidth) - 7px)
+}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .dt-inspector-grip:not(:focus-visible):not(:hover):not(:active)::before{
+ opacity:0
+}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-inspector[data-crystal] {margin-left:8px}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] .pt-cover.br-heading{margin-bottom:12px}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .wk-grid .wk-checks .cs-status{margin:0;padding:0 2px 16px}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-chat[data-empty=true] [data-testid=hf-open]{color:#fff;background:#051e36aa}
+html[data-seascape] .p6-shell[data-studio=active] :is(.br,.ps) .cs-status .cs-heading h2{font:610 16px/24px var(--sans)}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-rail .br-brand button[data-destination=fold]{border-radius:50%}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .meta[data-crystal=status]{border-radius:24px;background:linear-gradient(106deg,#0a243eb8,#0b2e426e,#0c2538a1);box-shadow:var(--fresnel);text-shadow:0 1px 3px #001626c9}
+html[data-seascape] .p6-shell[data-studio=active] :is(.ps,.br) .pt-input-tools>button{flex:none}
+html[data-seascape] .p6-shell[data-studio=active] .br .br-cockpit .br-composer .pt-input-tools>button{font-weight:480}
+
+.pt-scene-source{position:fixed;inset:0;width:100vw;height:100vh;opacity:0;object-fit:cover;pointer-events:none;z-index:-1;user-select:none}
+html[data-glass=on][data-seascape][data-optics=full] .p6-shell[data-studio=active] .ps #compose .meta.qg-surface[data-crystal=status]{
+ backdrop-filter:none;box-shadow:none;background:transparent;min-height:42px
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] .ps #compose .meta.qg-surface[data-crystal=status] .qg-panel::before {
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:linear-gradient(105deg,#02182a94,transparent 27%,transparent 63%,#001c3378)
+}
+html[data-seascape] .p6-shell[data-studio=active] .ps #compose .meta[data-crystal=status]>button {font-weight:580;color:white}
+html[data-seascape] .p6-shell[data-studio=active] :is(.br,.ps) :is(.pt-cover,.meta) button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(forced-colors:active){
+ html[data-seascape] .p6-shell[data-studio=active] :is(.br,.ps){background:Canvas!important}
+ html[data-seascape] .p6-shell[data-studio=active] :is(.br,.ps) :is(h1,.meta){color:CanvasText!important;text-shadow:none!important}
+}

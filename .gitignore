@@ -62,3 +62,10 @@ Desktop.ini
 !.vscode/extensions.json
 *.swp
 *~
+
+/studio/build/
+/studio/base/
+
+# Locally installed design skills are not part of the portable application.
+/.agents/skills/
+/.claude/skills/

@@ -1,0 +1,28 @@
+/* Stage 5 Suzhou contract layer (route d): loaded AFTER the v5.0.0
+   bundle CSS in the generated renderer-v55 entry only. Bridges Suzhou
+   semantic tokens onto the existing --pt-* variables; does not delete
+   or override legacy theme rules (stage 7 owns full migration). */
+:root {
+  --patter-canvas: #f8fbfa;
+  --patter-surface-soft: #eef4f2;
+  --patter-surface-glass: #e1ece8;
+  --patter-primary: #2c7a74;
+  --patter-primary-highlight: #3b948d;
+  --patter-text-primary: #182e2c;
+  --patter-text-secondary: #4a6461;
+  --patter-vermilion: #c44d3c;
+  --patter-glass-border: rgba(44, 122, 116, 0.16);
+  --patter-glass-blur: 14px;
+  --sz-canvas: var(--patter-canvas);
+  --sz-surface: var(--patter-surface-soft);
+  --sz-primary: var(--patter-primary);
+  --sz-text: var(--patter-text-primary);
+  --sz-text-muted: var(--patter-text-secondary);
+  --sz-danger: var(--patter-vermilion);
+  --sz-border: var(--patter-glass-border);
+  --z-stage5-panel: 35;
+}
+.patter-stage5-root { font-family: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .patter-stage5-root * { animation: none !important; transition: none !important; }
+}

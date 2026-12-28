@@ -1,0 +1,84 @@
+/* Auxiliary workspaces share flat materials and the same spacing rhythm. */
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] #blank{background:none;color:var(--muted);font-weight:450}
+.p6-shell[data-studio=active] :is(.br,.ps) [data-control=toolbar] #blank:hover{background:var(--hover)}
+.p6-shell .br .br-rail .br-brand button{flex:none}
+.p6-shell[data-studio=active] .br .br-rail [data-control=navigation] [data-icon]{width:var(--glyph);height:var(--glyph)}
+.p6-shell .br .br-rail .br-brand{padding-inline:3px}
+.p6-shell .br .dt-category{padding-left:12px}
+.p6-shell[data-studio=active] .br .br-brand [data-destination=fold]:active{transform:none}
+.p6-shell[data-studio=active] .br .br-content{animation:none}
+.p6-shell[data-studio=active] :is(.ps,.br) :is(.bp-body,.bf-board,.bt-split,.bb-board,.ah-board,.ah-aside,.ah-roles,.cx-panel,.cx-list,.cx-current,.bx-body,.sl-content,.lv-index-pane){border-radius:0;box-shadow:none}
+.p6-shell[data-studio=active] .br :is(.bp-root,.bf-page,.ah-main,.bt-root,.bb-root,.bc-root){font-family:var(--sans);background:var(--surface)}
+.p6-shell[data-studio=active] .br :is(.bp-root,.bf-page,.ah-main,.bt-root,.bb-root,.bc-root) :is(h1,h2){font:600 18px/27px var(--sans);letter-spacing:0;color:var(--ink)}
+.p6-shell[data-studio=active] :is(.ps,.br) :is(.ah-main,.bf-page,.bp-root,.bt-root,.bb-root,.cx-dialog,.wk-command,.sl-library,.lv-shell) :is(button,input:not([type=checkbox],[type=radio]),select,textarea){border-radius:var(--radius);box-shadow:none;font-family:var(--sans)}
+.p6-shell .br .bf-welcome .bf-intro{padding:25px 10px 20px;align-items:flex-start;text-align:left;background:none}
+.p6-shell .br .bf-welcome .bf-intro h2{font-size:19px}
+.p6-shell .br .bf-welcome .bf-intro p{font:400 14px/22px var(--sans)}
+.p6-shell .br .bf-welcome .bf-choices{padding-top:12px;gap:0}
+.p6-shell .br .bf-welcome .bf-choices .bf-choice{background:none;border-radius:0;border:0;border-top:1px solid var(--line);padding:15px 12px}
+.p6-shell .br .bf-welcome .bf-choices .bf-choice:hover{background:var(--hover)}
+.p6-shell .br .br-cockpit .br-inspector :is(.br-model,.br-folder){font-size:13px}
+.p6-shell .br .br-inspector .br-subhead span[data-state=ready]{color:var(--ok)}
+.p6-shell .br .br-inspector .br-subhead span[data-state=ready]::before{background:var(--ok)}
+.p6-shell .br .bp-pane,.p6-shell .br .bp-nav{padding-block:18px}
+.p6-shell .br .bp-body .bp-nav{background:var(--inspector);border-radius:0}
+.p6-shell .br .bp-body .bp-nav button[aria-current=page]{background:var(--select);color:var(--ink)}
+.p6-shell .br .ah-main .ah-head{background:var(--surface)}
+.p6-shell .br .ah-main .ah-rain{display:none}
+.p6-shell .br .ah-main .ah-room-head{padding-block:12px}
+.p6-shell .br .ah-main .ah-board{background:var(--inspector)}
+.p6-shell .br .ah-main .ah-roles{border-right:1px solid var(--line)}
+.p6-shell .br .ah-main .ah-aside{border-left:1px solid var(--line)}
+.p6-shell .br .tx-route>.dt-mark{margin-right:1px}
+.p6-shell .br .tx-frame .tx-list .tx-routes{scrollbar-gutter:auto}
+.p6-shell .br .tx-frame .tx-list .tx-routes .tx-route>div{min-width:0}
+.p6-shell .br .tx-route>div b,.p6-shell .br .tx-route>div small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.p6-shell .br .tx-details .tx-row .tx-btn:not(.primary,.danger){border-color:transparent;background:var(--subtle);color:var(--ink)}
+.p6-shell .br .tx-details .tx-row .tx-btn:not(.primary,.danger):hover{background:var(--select)}
+.p6-shell .br .tx-frame .tx-bar .tx-info strong{font-weight:560}
+.p6-shell .br .tx-bar .tx-info{color:var(--ink)}
+.p6-shell .ps #compose .wk-grid .wk-checks{border-radius:0}
+.p6-shell .ps #compose .wk-checks .wk-check-title h2{margin:0 8px 12px}
+.p6-shell .ps #compose .wk-checks .dt-fineprint{margin-top:auto}
+.p6-shell .ps #compose .wk-grid .wk-write .dt-editor-title label{font-weight:610}
+.p6-shell .ps .wk-checks button[data-control=inspection] span:nth-child(2){min-width:0}
+.p6-shell .ps .wk-checks button[data-control=inspection] span small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p6-shell .br .bp-root .bp-body,.p6-shell .br .bt-root .bt-split{border-top:1px solid var(--line);border-bottom:0}
+.p6-shell .br .bc-tally{font-size:12px}
+.p6-shell .br .bc-table .bc-columns{font-size:12px}
+.p6-shell .br .tx-top .tx-btn [data-icon]{color:var(--muted)}
+.p6-shell :is(.br,.ps) :is(textarea,input)::selection{background:color-mix(in srgb,var(--brand) 21%,transparent)}
+.p6-shell[data-studio=active] .br .bp-root{max-width:none;padding:0}
+.p6-shell[data-studio=active] .br .bp-layout{gap:0;border-top:1px solid var(--line)}
+.p6-shell[data-studio=active] .br .bp-top{padding:12px 24px}
+.p6-shell[data-studio=active] .br .bp-layout .bp-nav{background:var(--inspector);padding:16px 12px;margin:0;border-right:1px solid var(--line)}
+.p6-shell[data-studio=active] .br .bp-nav [aria-current=page]{color:var(--ink);background:var(--select)}
+.p6-shell[data-studio=active] .br .bp-root .bp-body{border:0}
+.p6-shell[data-studio=active] .br .bp-body .bp-pane{padding:24px clamp(22px,4vw,66px)}
+.p6-shell .br .bp-root .bp-swatch.bp-paper .dt-theme{--sample-paper:#fff;--sample-panel:#f1f3f5;--sample-brand:#b64024;color:#343a40}
+.p6-shell .br .bp-root .bp-swatch.bp-ink .dt-theme{--sample-paper:#212326;--sample-panel:#181a1c;--sample-brand:#fc9070;color:#e6eaef}
+.p6-shell[data-studio=active] .br .bf-page{padding:0}
+.p6-shell[data-studio=active] .br .bf-page .bf-bar{padding:8px 20px;min-height:50px;border-bottom:1px solid var(--line)}
+.p6-shell[data-studio=active] .br .bf-page .bf-board{border:0}
+.p6-shell[data-studio=active] .br .bf-page .bf-rail{background:var(--inspector)}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome{display:flex;justify-content:center;gap:20px;align-items:center}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome .bf-intro{margin:0;padding:0;justify-content:flex-start;align-items:flex-start;width:min(100%,610px)}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome .bf-choices{padding:16px 0 0;gap:12px}
+.p6-shell[data-studio=active] .br .bf-page .bf-welcome button.bf-choice{border:0;box-shadow:none;border-radius:var(--radius)}
+.p6-shell .br .bf-intro p{color:var(--muted)}
+.p6-shell[data-studio=active] .br .bf-rail .bf-scroll:empty{min-height:20px}
+.p6-shell .br .bp-top .bp-search{height:34px;border:0;background:var(--subtle);border-radius:var(--radius)}
+.p6-shell .bp-background.bp-fixed{cursor:default;opacity:.88}
+.p6-shell .bp-background.bp-fixed small{margin-left:auto;color:var(--muted);font-size:11px}
+.p6-shell[data-studio=active] .br .tx-top .dt-segment{background:var(--subtle)}
+.p6-shell .br .bc-find:focus-within,.p6-shell .br .bp-search:focus-within{outline:2px solid var(--brand);outline-offset:1px}
+.p6-shell .br .tx-details .tx-topic+p{font-size:13px}
+.p6-shell .br .tx-frame .tx-bar .tx-info small{white-space:normal}
+.p6-shell .br .tx-wrap .tx-details .tx-topic p{line-height:20px}
+.p6-shell .br .br-inspector button.br-model .dt-mark{flex-basis:24px}
+.p6-shell .br .br-inspector button.br-model>span:not(.dt-mark){flex:1;min-width:0}
+.p6-shell[data-studio=active] .br .br-rail button[data-control=navigation] [data-icon]{position:relative}
+@media(max-width:1160px){.p6-shell[data-studio=active] .br .br-rail .br-brand button[data-destination=fold]{display:none}}
+@media(prefers-reduced-motion:reduce){.p6-shell[data-studio=active] :is(.ps,.br) button:enabled:active{transform:none!important}}
+
+.p6-shell .br .tx-tools button[aria-busy=true]{opacity:1;color:var(--accent)}

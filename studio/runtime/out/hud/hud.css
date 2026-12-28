@@ -1,0 +1,43 @@
+/* Stage 5 HUD: Suzhou contract layer over --pt-* fallbacks (independent
+   window, does not load the main bundle CSS). */
+:root {
+  --pt-surface: #f8fbfa;
+  --pt-ink: #182e2c;
+  --pt-ink-muted: #4a6461;
+  --pt-line: rgba(44, 122, 116, 0.16);
+  --pt-accent: #2c7a74;
+  --pt-danger: #c44d3c;
+  --pt-warning: #b7791f;
+  --pt-success: #2c7a74;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: transparent; font-family: "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif; }
+.hud {
+  -webkit-app-region: drag;
+  display: flex; align-items: center; gap: 10px;
+  margin: 6px; padding: 10px 12px;
+  border: 1px solid var(--pt-line); border-radius: 16px;
+  background: color-mix(in srgb, var(--pt-surface) 92%, transparent);
+  color: var(--pt-ink);
+  box-shadow: 0 8px 24px rgba(24, 46, 44, 0.14);
+  backdrop-filter: blur(14px);
+  user-select: none;
+}
+.hud[hidden] { display: none; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pt-success); }
+.dot.paused { background: var(--pt-warning); }
+.dot.stopped { background: var(--pt-danger); }
+.main { flex: 1; min-width: 0; }
+.row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mode { flex: none; padding: 1px 6px; border-radius: 4px; background: rgba(44, 122, 116, 0.1); color: var(--pt-ink-muted); font-size: 10px; text-transform: uppercase; }
+.target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pt-ink-muted); font-size: 11px; font-weight: 400; }
+.message { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pt-ink-muted); font-size: 11px; }
+.actions { -webkit-app-region: no-drag; display: flex; flex: none; gap: 6px; }
+.actions button {
+  border: 1px solid var(--pt-line); border-radius: 8px; padding: 4px 10px;
+  background: var(--pt-surface); color: var(--pt-ink); font-size: 12px; cursor: pointer;
+}
+.actions button:disabled { opacity: 0.4; cursor: default; }
+.actions button.stop { border-color: transparent; background: var(--pt-danger); color: #fff; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
