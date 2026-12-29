@@ -55,7 +55,7 @@ function discover(){
    const lines=text.split('\n');text=lines.pop()
    for(const line of lines)reply(line)
   })
-  send('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'patter-studio',version:'9.4.0'}},1)
+  send('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'patter-studio',version:'9.4.1'}},1)
  })
 }
 module.exports={probe}

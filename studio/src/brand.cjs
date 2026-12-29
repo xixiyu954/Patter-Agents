@@ -11,7 +11,7 @@ module.exports=function brand(file,icon,exeName='Patter-Studio.exe'){
  vi.setProductVersion(9,4,0,0,1033)
  vi.setStringValues({lang:1033,codepage:1200},{
   CompanyName:'Patter',FileDescription:'Patter 淅语 · 工作室',ProductName:'Patter 淅语',
-  ProductVersion:'9.4.0',FileVersion:'9.4.0.0',OriginalFilename:exeName,InternalName:exeName
+  ProductVersion:'9.4.1',FileVersion:'9.4.1.0',OriginalFilename:exeName,InternalName:exeName
  })
  vi.outputToResourceEntries(resources.entries)
  resources.outputResource(exe)

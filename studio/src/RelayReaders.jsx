@@ -1,9 +1,8 @@
 'use strict'
 const {handoffSections,replaceSection,filterRows,compareDocs}=require('./features/workbench/reader.cjs')
 const documents=['交接单','决策','记忆']
-const stamp=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 
-module.exports=function relayReaders(React,{Btn,Section,Icon,Mark,tid}){
+module.exports=function relayReaders(React,{Btn,Section,Icon,Mark,tid,Checklist}){
  const {useState,useRef,useMemo}=React
  function Search({id,label,value,set}){
   return <div className="rw-search"><Icon n="search"/>
@@ -38,32 +37,12 @@ module.exports=function relayReaders(React,{Btn,Section,Icon,Mark,tid}){
     onChange={e=>edit('handoff',e.target.value)}/></label>:parts.map((p,i)=>
      <label key={i}>{p.label}<textarea {...tid('part-'+i)} rows={2} value={editing?.i===i?editing.text:p.value}
       placeholder={placeholders[i]} onChange={e=>change(i,e.target.value)}/></label>)}
+   {!error&&<Checklist m={m}/>}
+   {data.needsIntake&&<small className="rw-reason">尚未抽查接手现场。保存改动后原快照将不再匹配。建议先完成抽查，确需中途换人时可继续保存并重新交接。</small>}
    {error&&<p className="rw-validation" role="status">{error}</p>}
    <div className="rw-actions"><Btn id="save" primary disabled={!changed||!!error} onClick={()=>run('handoff',{body:value,expected:draft.original})}>保存交接单</Btn>
     <small>{changed?'修改尚未保存':data.handoffReady?'已更新，可以交接':'请写下本轮变化'}</small></div>
    {data.guide&&<pre>{data.guide}</pre>}
-  </Section>
- }
- function Inbox({m}){
-  const [query,search]=useState(''),[to,select]=useState('')
-  const {data}=m
-  const rows=filterRows(data.messages,query).filter(msg=>!to||msg.To===to)
-  return <Section title="传话记录" tag={rows.length+' / '+data.messages.length+' 条'}>
-   {data.messages.length>0&&<div className="rw-filters"><Search id="find-message" label="查找传话或节点" value={query} set={search}/>
-    <select {...tid('inbox-for')} aria-label="按收件人筛选" value={to} onChange={e=>select(e.target.value)}>
-     <option value="">全部收件人</option>{Array.from(new Set(data.messages.map(row=>row.To))).map(a=><option key={a}>{a}</option>)}
-    </select></div>}
-   {!rows.length&&<div className="rw-blank">{data.messages.length?<><span>没有匹配的传话</span>
-    <Btn id="reset-inbox" onClick={()=>{search('');select('')}}>清除筛选</Btn></>:'还没有传话'}</div>}
-   {rows.map(msg=>{
-    const i=data.messages.indexOf(msg)
-    return <div key={i} className="rw-record">
-     <div className="rw-line"><span className="rw-writer"><Mark agent={msg.From} size={18}/><b>{msg.From}</b><Icon n="arrow"/><Mark agent={msg.To} size={18}/>{msg.To}</span></div>
-     <p>{msg.Payload}</p><div className="rw-line"><small>{msg.NodeId} · {stamp(msg.At)}</small>
-      <Btn id={'copy-'+i} icon="copy" onClick={()=>m.copy(msg.Payload,'传话已复制，尚未发送。')}>复制原文</Btn></div>
-    </div>
-   })}
-   {data.messages.length>=40&&<small>仅检索最近 40 条本地传话。</small>}
   </Section>
  }
  function Archive({m}){
@@ -101,5 +80,5 @@ module.exports=function relayReaders(React,{Btn,Section,Icon,Mark,tid}){
    {pane||<div className="rw-blank"><Icon n="history"/><b>选择快照查看历史内容</b><p>可以对照当前项目的三个文档，不会改写文件。</p></div>}
   </div>
  }
- return {Archive,Inbox,HandoffEditor,Search}
+ return {Archive,HandoffEditor,Search}
 }

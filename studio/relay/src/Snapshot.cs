@@ -169,8 +169,8 @@ namespace Relay
                 if(check!=null)check(relative,text);
                 string heading="";
                 if(relative.EndsWith(".md",StringComparison.OrdinalIgnoreCase))
-                    heading=text.Substring(0,Math.Min(4096,text.Length)).TrimStart('\uFEFF').Split('\r','\n').FirstOrDefault(s=>s.StartsWith("# ")) ?? "";
-                data.Add(new FileData { Relative=relative, Bytes=bytes.Length, Digest=Digest(bytes), Heading=heading.Substring(0,Math.Min(100,heading.Length)) });
+                    heading=RelayText.Prefix(text,4096).TrimStart('\uFEFF').Split('\r','\n').FirstOrDefault(s=>s.StartsWith("# ")) ?? "";
+                data.Add(new FileData { Relative=relative, Bytes=bytes.Length, Digest=Digest(bytes), Heading=RelayText.Prefix(heading,100) });
             }
             return data;
         }
@@ -235,6 +235,58 @@ namespace Relay
             CheckRoot(root);
             SafePath(Path.Combine(root,".git",RefName(branch)));
             using(var repo=new Repository(root))Publish(repo,branch,repo.Lookup<Commit>(sha));
+        }
+
+        // Handoff text is untrusted. Look up exact paths in a frozen Git tree only,
+        // never resolve them relative to the worktree or load their blob contents.
+        internal static string[] ListedArtifacts(string root, string sha, string handoff)
+        {
+            int missed;
+            return ListedArtifacts(root,sha,handoff,out missed);
+        }
+
+        internal static string[] ListedArtifacts(string root, string sha, string handoff, out int missed)
+        {
+            missed = 0;
+            if (String.IsNullOrWhiteSpace(handoff) || String.IsNullOrWhiteSpace(root) ||
+                sha == null || sha.Length != 40 || !sha.All(Uri.IsHexDigit)) return new string[0];
+            var paths = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            bool listing = false;
+            foreach (string raw in handoff.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')) {
+                string line = raw.Trim();
+                if (!listing) { listing = System.Text.RegularExpressions.Regex.IsMatch(line, @"^##[ \t]+改动文件$"); continue; }
+                if (System.Text.RegularExpressions.Regex.IsMatch(line, @"^##[ \t]+未解决$")) break;
+                if (line.Length > 1 && "-*+•".IndexOf(line[0]) >= 0 && Char.IsWhiteSpace(line[1]))
+                    line = line.Substring(2).TrimStart();
+                if (line.Length >= 2 && line[0] == '`' && line[line.Length - 1] == '`')
+                    line = line.Substring(1, line.Length - 2);
+                string path = line.Replace('\\', '/');
+                if (path.Length == 0 || !seen.Add(path)) continue;
+                // Keep a count of unmatched declarations. Never send rejected paths as files.
+                missed++;
+                if (path.Length > 800 || path.Any(Char.IsControl) ||
+                    path.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || path.IndexOf(':') >= 0 ||
+                    PrivateFolder(path) || path.Split('/').Any(part => part.Length == 0 ||
+                        part.EndsWith(".", StringComparison.Ordinal) || part.EndsWith(" ", StringComparison.Ordinal) ||
+                        part.Equals(".workbench", StringComparison.OrdinalIgnoreCase) || PrivateFile(part))) continue;
+                paths.Add(path);
+            }
+            if (seen.Count == 1 && (seen.Contains("无") || seen.Contains("无改动") || seen.Contains("暂无"))) missed = 0;
+            if (paths.Count == 0) return new string[0];
+            CheckRoot(root);
+            using (var repo = new Repository(Full(root))) {
+                Commit commit = repo.Lookup<Commit>(new ObjectId(sha));
+                if (commit == null) return new string[0];
+                Tree tree = commit.Tree;
+                var matches = paths.Where(path => {
+                    TreeEntry entry = tree[path];
+                    return entry != null && entry.TargetType == TreeEntryTargetType.Blob &&
+                        (entry.Mode == Mode.NonExecutableFile || entry.Mode == Mode.ExecutableFile);
+                }).ToArray();
+                missed = Math.Max(0,missed - matches.Length);
+                return matches;
+            }
         }
 
         internal static string Read(string root, string sha, string path)

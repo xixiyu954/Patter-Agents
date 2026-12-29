@@ -5,7 +5,7 @@ const {ranked,remember,routeMemory}=require('./workspace-model.cjs')
 const nav=[
  ['home','home','工作室','目标 草稿 输入','起草任务，预览分工与依赖。','Ctrl 1'],
  ['cockpit','compass','驾驶舱','对话 消息','查看当前会话并继续对话。','Ctrl 2'],
- ['fleet','ship','舰队','工作树 并行','查看任务、审批和文件差异。','Ctrl 3'],
+ ['fleet','ship','舰队','工作树 并行 协作','在同一视图中管理任务分支、接力与审批。','Ctrl 3'],
  ['cabin','pulse','中转台','通道 网关 模型 API','查看通道和余额，管理本机网关。','Ctrl 4'],
  ['settings','gear','应用设置','偏好 配置 网络','查找工作台、站点与网络配置。','Ctrl 5'],
  ['records','history','输出记录','断流 续写 恢复 中转台','检查本机已保留的正文与断点。'],
@@ -13,7 +13,6 @@ const nav=[
  ['templates','shelf','从模板起稿','示例 脚本 研发 调研 排查','填写目标，核对预览后再插入草稿。'],
  ['desk','shelf','资料库','记忆 搜索','查看保存的项目记忆和资料。'],
  ['history','inbox','会话记录','历史 对话','找回已有会话。'],
- ['project','split','接力工作台','切换 并排 窗口 交接单','在独立页面打开接力工作台，保留草稿。','Ctrl 6'],
  ['hub','hub','协作中心 · Agent Hub','分工 交接','组织协作角色，检查分工依赖和交接。'],
  ['board','grid','项目看板','任务','查看或创建本地待办。'],
  ['agents','group','智能体与技能','Agent CLI 技能管理','查看智能体安装状态和技能。'],
@@ -27,7 +26,7 @@ const commands=[
  ['pocket:chat','search','查找与收藏','会话工具 消息 搜索 引用','在已载入的消息中查找、收藏或引用。'],
  ['pocket:memory','shelf','项目记忆','会话工具 提炼 偏好 项目规则','逐条确认项目规则，按草稿关键词匹配。'],
  ['pocket:artifacts','box','成果预览','会话工具 代码 文件 版本 artifacts','浏览当前会话的代码、文稿和不同版本。'],
- ['project-relay','split','项目接力','Relay Agent HUD 反重力 Antigravity Codex Claude Code 传话 阻塞 共享记忆','在 Agent HUD 中查看任务分支、传话、冻结进度或接手。'],
+ ['project-relay','split','舰队 · 项目接力','Relay Agent HUD 反重力 Antigravity Codex Claude Code 传话 阻塞 共享记忆','查看接力路径、传话和阻塞。','Ctrl 6'],
  ['handoff','split','交接会话','换人 接手 导入 JSONL Codex Claude','预览需要交给下一位的内容，确认后再发送。'],
  ['context','tune','推理与上下文','深度','调整推理深度与上下文预算。'],
  ['folder','folder','选择工作区','目录 项目','打开工作区目录选择器。'],
@@ -68,7 +67,7 @@ module.exports=function createWorkspace(React,Icon){
    if(document.activeElement!==input.current)input.current.focus({preventScroll:true})
    return ()=>{el.close();if(prior?.isConnected&&document.activeElement!==prior)prior.focus({preventScroll:true})}
   },[])
-  const local=actions.filter(x=>(!(x.id.startsWith('pocket:')||x.id==='project-relay')||route==='home'||route==='cockpit')&&(x.id!=='context'||route==='home')&&(x.id!=='handoff'||(pAvailable&&!disabled)))
+  const local=actions.filter(x=>(!(x.id.startsWith('pocket:'))||route==='home'||route==='cockpit')&&(x.id!=='context'||route==='home')&&(x.id!=='handoff'||(pAvailable&&!disabled)))
   const optionList=[...pages,...local,...localTools]
   const recent=work.recent
   const found=ranked(optionList,q,recent)
@@ -135,7 +134,7 @@ module.exports=function createWorkspace(React,Icon){
   const open=()=>launch.current?.()
   const previous=work.stack.at(-1)
   const navigate=(id,back=false)=>{
-   if(id==='project-relay'){p.openProjectRelay?.();return}
+   if(id==='project'||id==='project-relay'){require('./features/workbench/fleet-route.cjs').request(p.workspaceSlot);id='fleet'}
    if(id.startsWith('pocket:')){openPocket?.({tab:id.slice(7)});return}
    if(id==='handoff'){p.openHandoff?.();return}
    if(id==='theme'){p.toggleTheme();return}

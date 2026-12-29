@@ -31,10 +31,11 @@ module.exports = (hook,replaceRange) => {
   // One observer owns polling and cancels in-flight updates on unmount.
   replaceRange("const syncFleetAndHarness = async () => {","React.useEffect(() => {\n            const prefill = props.prefill;",`
         const monitor = React.useRef(null);
+        const [fleetStale, setFleetStale] = React.useState(false);
         const syncFleetAndHarness = () => monitor.current?.refresh(true);
         React.useEffect(() => {
             mounted.current = true;
-            const connection = Fleet.observe(bridge?.ecosystem, document, setSessions, setHarness);
+            const connection = Fleet.observe(bridge?.ecosystem, document, setSessions, setHarness, setFleetStale);
             monitor.current = connection;
             return () => {
                 monitor.current = null;
@@ -56,10 +57,10 @@ module.exports = (hook,replaceRange) => {
   hook(endPage, `;
 
         return jsx(Fleet, {
-            sessions, activeSession, focusedWorker, runningCount, reviewCount, retrying,
+            sessions, activeSession, focusedWorker, runningCount, reviewCount, retrying, fleetStale,
             workerSource, splitLayout, setSplitLayout, subTab, setSubTab,
             renderHarness, renderReport, renderDesign, renderInspector, openQuickLauncher,
-            workspace: props.workspacePath,
+            workspace: props.workspacePath, workspaceSlot:props.workspaceSlot,
             onPlan: props.bridgePlan, onConfig: props.bridgeConfig, onBoard: props.onSquadReturn,
             approvals: props.pendingApprovalCount, openApprovals: props.onOpenApprovals,
             retry: handleRetry, abort: handleAbortFleet, refresh: () => monitor.current?.refresh(),

@@ -34,7 +34,7 @@ function same(a,b) {
   return keys.length === Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k) && same(a[k],b[k]))
 }
 
-function observeFleet(api, page, setSessions, setHarness) {
+function observeFleet(api, page, setSessions, setHarness, setStale = () => {}) {
   let fleet, harness, pending, timer, unsubscribe, closed = false
   let version = 0, fleetRev = 0, harnessRev = 0
   const visible = () => !closed && !page.hidden
@@ -54,6 +54,7 @@ function observeFleet(api, page, setSessions, setHarness) {
     const next = state?.fleet?.sessions
     if (Array.isArray(next)) {
       fleetRev++
+      setStale(false)
       if (!same(fleet,next)) {
         fleet = next
         setSessions([...fleet].reverse())
@@ -79,7 +80,10 @@ function observeFleet(api, page, setSessions, setHarness) {
       (async()=>api.fleetList?.())(), (async()=>api.harnessGet?.())()
     ]).then(([list, gate])=>{
       if (!visible() || current !== version) return
-      if (f === fleetRev && list.status === 'fulfilled') apply({fleet:list.value})
+      if (f === fleetRev && api.fleetList) {
+        if (list.status === 'fulfilled' && Array.isArray(list.value?.sessions)) apply({fleet:list.value})
+        else setStale(true)
+      }
       if (h === harnessRev && gate.status === 'fulfilled') apply({harness:gate.value})
       pending = null
       schedule()

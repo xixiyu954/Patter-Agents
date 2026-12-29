@@ -4,7 +4,7 @@ const hudModel=require('./agent-hud-model.cjs')
 const {overview}=require('./features/workbench/view-model.cjs')
 // A change of view may unmount the HUD. Keep drafts for this Patter window
 // only. A new project still has to pass the controller's path and revision checks.
-const projectCaches=new WeakMap()
+const {forSlot}=require('./features/workbench/fleet-route.cjs')
 
 module.exports=function createAgentHud(React,Icon,BrandMark){
  const {useState,useRef,useLayoutEffect,useEffect}=React
@@ -62,7 +62,7 @@ module.exports=function createAgentHud(React,Icon,BrandMark){
   const full=open==='page'
   const Surface=full?'section':'dialog'
   const status=useChannelStatus(p)
-  const [tab,setTab]=useState(()=>{if(full)return 'workbench';try{return hudModel.validTab(localStorage.getItem('patter.agentHud.tab'))}catch{return 'overview'}})
+  const [tab,setTab]=useState(()=>{if(full)return 'workbench';try{const saved=hudModel.validTab(localStorage.getItem('patter.agentHud.tab'));return p.route==='fleet'&&saved==='workbench'?'overview':saved}catch{return 'overview'}})
   const [query,search]=useState('')
   const [scope,filter]=useState('all')
   const [large,enlarge]=useState(()=>{try{return localStorage.getItem('patter.hud.large')==='1'}catch{return false}})
@@ -192,12 +192,12 @@ module.exports=function createAgentHud(React,Icon,BrandMark){
      </div>}
      <div ref={body} className="pp-scroll hud-body" id="agent-hud-panel" role="tabpanel" aria-label={tabs.find(([id])=>id===tab)?.[1]||'Agent HUD 内容'}>
      {notice&&!['requests','workbench'].includes(tab)&&<p className="hud-notice" role="status">{notice}</p>}
-     {tab==='workbench'&&<Workbench cache={relayCache} body={body} repo={p.repo}/>}
+     {tab==='workbench'&&(p.route==='fleet'?<div className="hud-empty"><b>接力与成员任务已在舰队中打开</b><Button id="fleet-current" onClick={()=>{closeAndRestore();forSlot(p.workspaceSlot).open?.()}}>定位当前任务</Button></div>:<Workbench cache={relayCache} body={body} repo={p.repo}/>)}
      {tab==='overview'&&<div className="hud-overview">
       <div className="hud-stats"><Stat jump={()=>sessionsOf('running')} label="运行中" value={data.active.filter(x=>x.state==='running').length}/><Stat jump={()=>setTab('requests')} label="待确认" value={data.pending}/><Stat jump={()=>sessionsOf('all')} label="近期会话" value={data.sessions.length}/><Stat jump={()=>setTab('usage')} label="额度窗口" value={data.quota.filter(x=>x.known).length||'—'} detail={data.quota.some(x=>x.known)?'已读取':status.cockpitStale?'快照过期':p.channel?.local&&!status.cockpit?'尚未读取':'未提供'}/></div>
       <section className="hud-relay-link" data-blocked={relay.blocked||undefined}><HudIcon n="branch"/>
        <div><b title={relay.title}>{relay.title}</b><small title={relay.detail}>{relay.detail}</small></div>
-       <Button id="relay" onClick={()=>setTab('workbench')}>打开接力<HudIcon n="small"/></Button>
+       <Button id="relay" onClick={()=>{if(p.route==='fleet'){closeAndRestore();forSlot(p.workspaceSlot).open?.()}else setTab('workbench')}}>打开接力<HudIcon n="small"/></Button>
       </section>
       <div className="hud-panes"><section className="hud-card hud-current"><div className="hud-card-head"><span><small>当前会话</small><b>{data.current?.title||'尚未选择会话'}</b></span><Button n="arrow" kind="quiet" onClick={()=>data.current&&openSession(data.current.id)} disabled={!data.current}>回到会话</Button></div>
        <div className="hud-current-meta"><AgentBadge status={status} agent={data.agent} model={data.model}/><span className="hud-project"><HudIcon n="folder"/><b>{data.project}</b><small>{p.repo||'未绑定工作区'}</small></span></div>
@@ -252,11 +252,12 @@ module.exports=function createAgentHud(React,Icon,BrandMark){
    </div>
   </Surface>
  }
- return function AgentHud(props){
+ function AgentHud(props){
   const fallback=useRef({})
   const slot=props.p.workspaceSlot||fallback
-  if(!projectCaches.has(slot))projectCaches.set(slot,{current:{}})
-  const relayCache=projectCaches.get(slot)
+  const relayCache=forSlot(slot).cache
   return <Hud relayCache={relayCache} key={JSON.stringify([props.p.repo||'',currentId(props.p)])} {...props}/>
  }
+ AgentHud.Icon=HudIcon
+ return AgentHud
 }

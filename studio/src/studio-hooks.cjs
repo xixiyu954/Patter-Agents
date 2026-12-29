@@ -59,7 +59,7 @@ module.exports=hook=>{
         const dockTabs = [`)
  hook('"data-tab": activeTab,','"data-tab": activeTab, "data-studio": "active","data-bridge":bridgeRoute||undefined,"data-reduced":bridgeReduced?"yes":"no", "data-studio-skin":studioNight?"night":"day",')
  hook('function createP6OrcaFleetView(host) {','function createP6OrcaFleetView(host) { const {StudioReview}=PatterHome.createStudio(host.React);')
- hook('prefill: fleetPrefill,',`prefill: fleetPrefill,reviewFlow,studio:true,studioNight,studioTheme,
+ hook('prefill: fleetPrefill,',`prefill: fleetPrefill,workspaceSlot,reviewFlow,studio:true,studioNight,studioTheme,
                     bridgePlan:()=>returnHome(),bridgeConfig:group=>navigate("ops",true,group),
                     onStudioReturn:(reviewPrefs,rows,step)=>{
                         setStudioPlan(s=>s&&({...s,reviewPrefs,rows:s.rows.map(r=>{

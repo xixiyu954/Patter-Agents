@@ -110,6 +110,30 @@ internal static class RegressionTests
         File.WriteAllText(log,originalLog.Replace("{\"Id\":","{\"Kind\":\"forged\",\"Id\":"));
         Reject(()=>Project.Existing(copy.Root),"日志重复字段");
 
+        var chain=NewProject("pending");
+        chain.Begin("Antigravity","完整传话检索","");
+        chain.Message("Claude Code","越过四十条的首条传话");
+        for(int i=0;i<42;i++)chain.Message("Codex","消息编号 "+i.ToString("000"));
+        var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+        string firstPage=serializer.Serialize(chain.Lookup("project","","",0));
+        string secondPage=serializer.Serialize(chain.Lookup("project","","",40));
+        Expect(!firstPage.Contains("首条传话")&&secondPage.Contains("首条传话")&&secondPage.Contains("\"total\":43"),"历史分页");
+        Expect(serializer.Serialize(chain.Lookup("branch","首条 传话","Claude Code",0)).Contains("越过四十条"),"历史检索");
+        chain.Write(0,chain.Docs[0],Handoff);
+        chain.Transfer("Codex","switch","阶段交接","检查证据","");
+        Expect(chain.Packet.Contains("省略 34 条") && !chain.Packet.Contains("消息编号 033") &&
+            chain.Packet.Contains("消息编号 034") && chain.Packet.Contains("消息编号 041") &&
+            !chain.Packet.Contains("首条传话"),"长消息截取与接收人隔离");
+        Console.WriteLine("PASS 43-message search + pagination + 8 latest scoped excerpts");
+        var notes=NewProject("markdown");
+        notes.Begin("Codex","多行记忆","");
+        notes.Append(2,"~~~js\n// 保持格式\n~~~");
+        notes.Append(2,"代码块之后");
+        notes.Append(1,"协议要求\n## 补充条件\n- 不得改变格式");
+        notes.Reindex();
+        Expect(notes.Summary.Contains("代码块之后") && notes.Summary.Contains("## 补充条件"),"多行记忆和决策原文");
+        Console.WriteLine("PASS fenced memory + multiline decision context");
+
         Console.WriteLine("PASS regression fixes catch audit findings");
     }
 }

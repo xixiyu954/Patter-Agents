@@ -20,6 +20,7 @@ internal sealed class Request {
     public string evidence {get;set;}
     public string summary {get;set;}
     public string hash {get;set;}
+    public string mailIds {get;set;}
     public string sha {get;set;}
     public string notePath {get;set;}
     public long client {get;set;}
@@ -28,12 +29,12 @@ internal sealed class Request {
     public int minWidth {get;set;}
     public string placement {get;set;}
     public int? percent {get;set;}
+    public string scope {get;set;}
+    public string refId {get;set;}
+    public int offset {get;set;}
+    public string picks {get;set;}
 }
 internal static class RelayHost {
-    static string Tail(string text,int limit) {
-        if(String.IsNullOrEmpty(text))return "";
-        return text.Length>limit?"…"+text.Substring(text.Length-limit):text;
-    }
     static object Node(WorkflowNode node) {
         if(node==null)return null;
         return new {node.Id,node.ParentId,node.Agent,node.Title,node.Status,node.Progress,node.Blocker,node.Summary,node.UpdatedAt,
@@ -45,18 +46,44 @@ internal static class RelayHost {
         var diff=Enumerable.Range(0,3).Select(i=>review?String.Join("\n",p.Changes(i)):"").ToArray();
         string original;
         bool ready=p.State.Baseline.TryGetValue("HANDOFF.md",out original) && original.Trim()!=docs[0].Trim();
-        var events=p.Events;
+        var events=p.Events.Where(e=>e.Kind!="reply_link" && e.Kind!="memory_source").ToArray();
+        var mail=p.Mail();
+        string intakePacket="",packet="",summary;
+        bool packetChanged=false,summaryChanged=false;
+        if(p.State.Phase=="working" && p.Active.HumanConfirmed && !String.IsNullOrEmpty(p.Active.PacketHash)) {
+            intakePacket=p.ReviewText(false,out packetChanged);
+        }
+        var counts=Project.Agents.ToDictionary(agent=>agent,agent=>mail.Count(m=>m.To==agent&&m.InBranch&&!m.Handled));
+        var history=p.History().Take(40).ToArray();
+        bool incoming=review||(p.Active!=null && p.Active.Status=="queued");
+        if(incoming){
+            packet=p.ReviewText(false,out packetChanged);
+            summary=p.ReviewText(true,out summaryChanged);
+        }else summary=p.Summary;
+        var frozen=incoming && history.Any(line=>line.StartsWith(p.State.Snapshot+" "))
+            ? Snapshot.Read(p.Root,p.State.Snapshot,".workbench/HANDOFF.md") : "";
+        var hashes=review?p.State.ReviewHashes:p.State.ApprovedHashes;
+        bool reviewChanged=incoming && (packetChanged || summaryChanged || frozen!=docs[0] || !(history.FirstOrDefault()??"").StartsWith(p.State.Snapshot+" ") ||
+            !new[]{"HANDOFF.md","DECISIONS.md","MEMORY_POOL.md"}.Select((name,i)=>hashes.ContainsKey(name)&&hashes[name]==Project.Hash(docs[i])).All(v=>v));
+        int unmatched=0;
+        var artifacts=incoming ? Snapshot.ListedArtifacts(p.Root,p.State.Snapshot,frozen,out unmatched) : new string[0];
         return new {
             root=p.Root, branch=p.State.Branch, revision=p.ViewRevision, phase=p.State.Phase, owner=p.State.Owner,
             handoffReady=ready,archive=archive,windows=windows,placement=placement,excerpt=excerpt,
-            history=p.History().Take(40).Select(line=>new {sha=line.Substring(0,40),name=line.Substring(41).Replace("Relay snapshot · ","")}),
+            history=history.Select(line=>new {sha=line.Substring(0,40),name=line.Substring(41).Replace("Relay snapshot · ","")}),
+            artifacts=artifacts,unmatchedArtifacts=unmatched,frozenHandoff=frozen,reviewChanged=reviewChanged,eventCount=events.Length,
+            events=events.Reverse().Take(180).Select(e=>new {e.Id,e.Kind,e.At,e.NodeId,e.From,e.To,e.Payload}),
             closing=p.State.Closing, snapshot=p.State.Snapshot, canFinish=p.CanFinish, goal=p.Flow.Goal,
             active=Node(p.Active), count=p.Flow.Nodes.Count,
-            nodes=p.Flow.Nodes.AsEnumerable().Reverse().Take(120).Reverse().Select(n=>new {n.Id,n.ParentId,n.Agent,n.Status,n.Title,n.Progress,n.Blocker,n.Summary}),
-            messages=events.Reverse().Where(e=>e.Kind=="message").Take(40).Select(e=>new {e.From,e.To,e.At,e.NodeId,e.Payload}),
+            nodes=p.Flow.Nodes.AsEnumerable().Reverse().Take(120).Reverse().Select(n=>new {n.Id,n.ParentId,n.Agent,n.Status,n.Title,n.Progress,n.Blocker,n.Summary,n.UpdatedAt,n.Evidence,n.NextSteps}),
+            messages=mail.Take(40),messageCount=mail.Count,pendingFor=counts,needsIntake=p.NeedsIntake,intakePacket=intakePacket,
+            pendingCount=p.Active==null?0:counts[p.Active.Agent],
+            pendingByNode=mail.Where(m=>p.Active!=null && m.InBranch && !m.Handled && m.To==p.Active.Agent)
+                .GroupBy(m=>m.NodeId).ToDictionary(g=>g.Key,g=>g.Count()),
+            pendingPreview=mail.Count>40&&p.Active!=null?mail.Where(m=>m.InBranch&&!m.Handled&&m.To==p.Active.Agent).Take(40):null,
             lastCheck=events.LastOrDefault(e=>e.NodeId==p.Flow.ActiveId && (e.Kind=="check_passed"||e.Kind=="check_failed")),
-            handoff=docs[0],decisions=Tail(docs[1],12000),memory=Tail(docs[2],12000),
-            summary=Tail(p.Summary,16000),packet=review || (p.Active!=null && p.Active.Status=="queued")?p.Packet:"",
+            handoff=docs[0],decisions=RelayText.Tail(docs[1],12000),memory=RelayText.Tail(docs[2],12000),effectiveMemory=RelayText.Tail(p.EffectiveMemory(),12000),
+            summary=RelayText.Prefix(summary,64000),summaryStale=p.SummaryStale,packet=packet,packetChanged=packetChanged,
             diff=diff,guide=guide,
             demo=File.Exists(Path.Combine(p.Root,"RELAY-DEMO.txt"))
         };
@@ -102,6 +129,8 @@ internal static class RelayHost {
         if(p.ViewRevision!=a.revision)throw new InvalidOperationException("项目记录或共享文档已更新，请刷新后核对。");
         string guide=null;
         switch(a.action) {
+            case "lookup":return p.Lookup(a.scope,a.body,a.agent,a.offset,a.refId,a.hash,a.picks,a.mailIds);
+            case "handle":case "reopen":p.Receipt(a.refId,a.action=="handle");break;
             case "index":p.Reindex();break;
             case "snapshot":
                 if(String.IsNullOrEmpty(a.sha)||a.sha.Length!=40)throw new InvalidOperationException("请选择有效的快照。");
@@ -123,13 +152,14 @@ internal static class RelayHost {
             case "progress":p.Progress(a.percent??-1,a.body);break;
             case "block":p.Block(a.body);break;
             case "resolve":p.Resolve();break;
-            case "message":p.Message(a.agent,a.body);break;
+            case "message":p.Message(a.agent,a.body,a.refId);break;
             case "decision":p.Append(1,a.body);break;
-            case "memory":p.Append(2,a.body);break;
+            case "memory":if(a.refId==null)p.Append(2,a.body);else p.CiteMail(a.refId,a.body);break;
+            case "correct":p.CorrectMemory(a.hash,a.body);break;
             case "handoff":p.Write(0,a.expected,a.body);break;
-            case "transfer":p.Transfer(a.agent,a.reason,a.summary,a.steps,a.evidence??"");break;
-            case "finish":p.Finish(a.evidence);break;
-            case "freeze":p.Freeze();break;
+            case "transfer":p.Transfer(a.agent,a.reason,a.summary,a.steps,a.evidence??"",a.picks,a.mailIds);break;
+            case "finish":p.Finish(a.evidence,a.picks);break;
+            case "freeze":p.Freeze(a.picks);break;
             case "release":p.Release();break;
             case "revise":p.Revise();break;
             case "verify":p.Verify();break;

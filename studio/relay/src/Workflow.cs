@@ -151,29 +151,36 @@ namespace Relay
             });
         }
         private static string WorkflowInbox(string agent){ ValidateAgent(agent);return "MESSAGES/"+agent.ToLowerInvariant().Replace(" ","-")+".md"; }
-        public void Message(string agent,string body) {
+        public void Message(string agent,string body,string refId=null) {
             Change(()=>{
-                RequireOwner();ValidateAgent(agent);Require(agent!=State.Owner,"请选择另一位接收者。");TextCheck(body,"传话",4000);
+                RequireOwner();ProtectIntake();ValidateAgent(agent);Require(agent!=State.Owner,"请选择另一位接收者。");TextCheck(body,"传话",4000);
+                bool reply=!String.IsNullOrEmpty(refId);
+                if(reply)Require(Mail().Any(m=>m.Id==refId && m.InBranch && m.To==State.Owner && m.From==agent),"请回复本分支的原发送者。");
                 string name=WorkflowInbox(agent);
                 string text=File.Exists(Local(name))? ReadText(Local(name)):"";
-                string next=text+"\n## "+Active.Id+" · "+State.Owner+" → "+agent+" · "+Now()+"\n\n"+body+"\n";
+                string next=text+"\n## "+Active.Id+" · "+State.Owner+" → "+agent+" · "+Now()+(reply?" · 回复 #"+refId:"")+"\n\n"+body+"\n";
                 TextCheck(next,"收件箱",500000);
                 pending[name]=next;Log("message",State.Owner,agent,body);
+                if(reply)Log("reply_link",State.Owner,agent,events.Last().Id+" "+refId);
             });
         }
         private static List<string> Lines(string text) {
             return (text??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Where(s=>s.Trim().Length>0).ToList();
         }
         private Dictionary<string,string> DocHashes() { return Names.Select((n,i)=>new{k=n,v=Hash(docs[i])}).ToDictionary(k=>k.k,k=>k.v); }
-        public string Freeze() { return Capture("","checkpoint","","","",false); }
-        public string Finish(string evidence) { return Capture("","completed","","",evidence,true); }
-        public string Transfer(string target,string reason,string summary,string steps,string evidence) {
-            ValidateAgent(target);return Capture(target,reason,summary,steps,evidence,false);
+        public string Freeze(string picks=null) { return Capture("","checkpoint","","","",false,picks); }
+        public string Finish(string evidence,string picks=null) { return Capture("","completed","","",evidence,true,picks); }
+        public string Transfer(string target,string reason,string summary,string steps,string evidence,string picks=null,string mailIds=null) {
+            ValidateAgent(target);return Capture(target,reason,summary,steps,evidence,false,picks,mailIds);
         }
-        private string Capture(string target,string reason,string summary,string steps,string evidence,bool closing) {
+        private string Capture(string target,string reason,string summary,string steps,string evidence,bool closing,string picks,string mailIds=null) {
             Change(()=>{
                 RequireOwner();
                 var source=Active;
+                var selected=ResolvePicks(picks,Notes());
+                string recipient=target==""?source.Agent:target;
+                var incoming=Incoming(recipient);
+                string excerpt=Excerpt(selected,incoming,SelectMail(incoming,mailIds),recipient);
                 for(int i=0;i<docs.Length;i++)CheckDoc(i,docs[i]);
                 Require(State.Baseline[Names[0]].Trim()!=docs[0].Trim(),"请先更新交接单，写明已完成与未解决事项。");
                 if(closing) {
@@ -200,7 +207,7 @@ namespace Relay
                 }
                 Active.Reason=reason; Active.HumanConfirmed=false;
                 Log("handoff",source.Agent,target,reason+" · "+State.Snapshot);
-                WriteBundle(data,source);
+                WriteBundle(data,source,selected,excerpt);
             });
             return State.Snapshot;
         }
@@ -255,7 +262,6 @@ namespace Relay
         private static string RenderIndex(List<Snapshot.FileData> data) {
             return "# 上下文索引 · "+data.Count+" 个文件\n\n"+String.Join("\n",data.Select(d=>"- "+d.Relative+"   "+d.Digest.Substring(0,12)+"  "+d.Heading));
         }
-        private static string Tail(string value) {return value.Length>1000?"…"+value.Substring(value.Length-1000):value;}
         private string ChangesSinceLast(List<Snapshot.FileData> data) {
             if(String.IsNullOrEmpty(State.PacketId))return "首份基线。后续冻结会列出新增、修改和移除的文件。";
             string file=Local("ARCHIVE/"+State.PacketId+".index.json");
@@ -273,7 +279,26 @@ namespace Relay
             foreach(var removed in old.Keys.OrderBy(x=>x))changes.Add("- "+removed);
             return "与上次冻结相比有 "+changes.Count+" 处文件变动"+(changes.Count>80?"（前 80 处）":"")+"\n"+String.Join("\n",changes.Take(80));
         }
-        private string Context(WorkflowNode source,List<Snapshot.FileData> data) {
+        // Keep the incoming node's original steps as history. Only an explicit
+        // transfer uses that new child's plan. Local checkpoints use today's list.
+        private string RemainingSteps() {
+            if(Active.Status=="queued")return String.Join("\n",Active.NextSteps);
+            var parts=Regex.Split(docs[0].Replace("\r\n","\n"),@"(?m)^##[ \t]+下一步[ \t]*$");
+            if(parts.Length!=2)return "请核对交接单中的下一步。";
+            string body=parts[1];
+            if(Regex.IsMatch(body,@"(?m)^\s*(?:~{3}|\x60{3})"))return body.Trim();
+            var rows=new List<string>();
+            foreach(var line in body.Split('\n')){
+                if(String.IsNullOrWhiteSpace(line))continue;
+                var m=Regex.Match(line,@"^(\s*)((?:[-*+]|\d+[.)])\s+)?(?:\[([ xX])\]\s+)?(.+?)\s*$");
+                if(!m.Success||(m.Groups[1].Length>0&&m.Groups[2].Length==0))return body.Trim();
+                if(m.Groups[3].Value.Trim().Length!=0)continue;
+                string prefix=m.Groups[2].Value;
+                rows.Add((prefix.Length>0&&Char.IsDigit(prefix[0])?prefix:"")+m.Groups[4].Value);
+            }
+            return String.Join("\n",rows);
+        }
+        private string Context(WorkflowNode source,List<Snapshot.FileData> data,List<RelayNote> picked) {
             var groups=data.GroupBy(d=>d.Relative.Split('/')[0]).OrderByDescending(g=>g.Count()).Take(12).Select(g=>g.Key+" ("+g.Count()+")");
             var docsList=data.Where(d=>!String.IsNullOrWhiteSpace(d.Heading) && !d.Relative.StartsWith(".workbench/"))
                 .Take(12).Select(d=>"- "+d.Relative+"   "+d.Heading);
@@ -291,33 +316,34 @@ namespace Relay
             sb.AppendLine("\n## Current State · 当前进度").AppendLine(source.Agent+" · "+source.Progress+"%").AppendLine(source.Summary);
             if(!String.IsNullOrWhiteSpace(source.Blocker))sb.AppendLine("阻塞  "+source.Blocker);
             sb.AppendLine(docs[0]).AppendLine(String.Join("\n",checks)).AppendLine(ChangesSinceLast(data));
-            sb.AppendLine("\n## Important Discoveries · 决策与记忆摘录").AppendLine(Tail(docs[1])).AppendLine(Tail(docs[2]));
-            sb.AppendLine("\n## Next Steps · 接下来").AppendLine(Active.NextSteps.Count>0?String.Join("\n",Active.NextSteps):"见交接单下一步");
+            sb.AppendLine("\n## Important Discoveries · 决策与记忆摘录").AppendLine(Discoveries(picked));
+            string steps=RemainingSteps();
+            sb.AppendLine("\n## Next Steps · 接下来").AppendLine(steps.Length>0?steps:"清单已全部勾选。");
             sb.AppendLine("\n## Context to Preserve · 原始依据").AppendLine(State.Branch+" · "+data.Count+" 份文件")
                 .AppendLine(String.Join(" · ",groups)).AppendLine(String.Join("\n",docsList))
                 .AppendLine("请先验证证据。完整文件索引见 CONTEXT_INDEX.md，决策和记忆以原件为准。");
             return sb.ToString();
         }
-        private void StoreContext(List<Snapshot.FileData> data,WorkflowNode source) {
+        private void StoreContext(List<Snapshot.FileData> data,WorkflowNode source,List<RelayNote> picked) {
             pending["CONTEXT_INDEX.md"]=RenderIndex(data);
             pending["CONTEXT_INDEX.json"]=json.Serialize(data);
-            pending["CONTEXT_SUMMARY.md"]=Context(source,data);
+            pending["CONTEXT_SUMMARY.md"]=Context(source,data,picked);
+            State.SummaryBasis=SummaryBasis();
         }
         public void Reindex() {
             Change(()=>{
                 RequireOwner();
                 var data=Snapshot.Inspect(root,CheckFile);
                 Snapshot.Match(root,data);
-                StoreContext(data,Active);
                 Log("index",State.Owner,"","更新本地索引和摘要");
+                StoreContext(data,Active,new List<RelayNote>());
             });
         }
-        private void WriteBundle(List<Snapshot.FileData> data,WorkflowNode source) {
-            StoreContext(data,source);
+        private void WriteBundle(List<Snapshot.FileData> data,WorkflowNode source,List<RelayNote> selected,string excerpt) {
+            StoreContext(data,source,selected);
             State.ManifestHash=Hash(pending["CONTEXT_INDEX.json"]);
             State.SummaryHash=Hash(pending["CONTEXT_SUMMARY.md"]);
             State.PacketId=Active.Id+"-"+NewId();
-            var recent=events.Where(e=>e.Kind=="message" && e.To==Active.Agent && e.NodeId==source.Id).Reverse().Take(8).Reverse();
             var s=new StringBuilder();
             s.AppendLine("# "+source.Title);
             s.AppendLine("\n"+source.Id+" · "+source.Agent+"  →  "+(Active.Status=="queued"?Active.Agent:"本人审核")+"   /   "+source.Progress+"%");
@@ -327,8 +353,9 @@ namespace Relay
             foreach(var check in events.Where(e=>e.NodeId==source.Id && e.Kind.StartsWith("check_")).Reverse().Take(3))
                 s.AppendLine((check.Kind=="check_passed"?"抽查通过  ":"抽查不符  ")+check.Payload);
             s.AppendLine("\n"+docs[0]);
-            if(Active.NextSteps.Count>0)s.AppendLine("\n## 接手清单\n"+String.Join("\n",Active.NextSteps));
-            if(recent.Any())s.AppendLine("\n## 本轮传话摘录\n"+String.Join("\n",recent.Select(e=>e.From+" → "+e.To+"  "+e.Payload)));
+            string steps=RemainingSteps();
+            if(steps.Length>0)s.AppendLine("\n## 接手清单\n"+steps);
+            if(excerpt.Length>0)s.AppendLine("\n"+excerpt);
             s.AppendLine("\n先抽查一项已完成的任务，再继续。完整记录见 .workbench 下的 DECISIONS.md、MEMORY_POOL.md、MESSAGES、EVENTS.jsonl 及 CONTEXT_INDEX.json。");
             string packet=s.ToString();ScanSensitive(packet);
             Active.PacketHash=Hash(packet);

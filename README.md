@@ -4,9 +4,17 @@
 
 淅语是一款本地优先的 Windows 多智能体工作台。你可以在工作室拆解需求，确认任务依赖和分工后再派发。遇到额度用尽、会话太长或需要换人复核时，用交接单和本地 Git 快照留住改动、卡点与验证结果。
 
-**[下载 Windows x64 安装包 · 9.4.0 · 395 MiB](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.0/Patter-Studio-9.4.0-Setup-x64.exe)**　·　[备用下载](https://patter-releases.chenovo495666.workers.dev/download)　·　[SHA-256](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.0/Patter-Studio-9.4.0-Setup-x64.exe.sha256)　·　[发行说明](https://github.com/xixiyu954/Patter-Agents/releases/tag/v9.4.0)
+**[下载 Windows x64 安装包 · 9.4.1 · 395 MiB](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.1/Patter-Studio-9.4.1-Setup-x64.exe)**　·　[备用下载](https://patter-releases.chenovo495666.workers.dev/download)　·　[SHA-256](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.1/Patter-Studio-9.4.1-Setup-x64.exe.sha256)　·　[发行说明](https://github.com/xixiyu954/Patter-Agents/releases/tag/v9.4.1)
 
 ![淅语工作室。输入一条会话搜索需求，右侧可读取额度，下方选择先规划或直接派发。](studio/docs/studio-940.png)
+
+## 舰队与项目接力 · 9.4.1
+
+按 **Ctrl + 3** 打开「舰队」，在同一个项目查看任务依赖和接力路径。按 **Ctrl + 6** 可直接进入接力任务，选择「试用三人接力示例」体验下图的分叉。示例使用本机演示数据，无需登录或选择自己的仓库。
+
+![Atlas 演示项目的分支图。Antigravity 交接后，Codex 已完成，Claude Code 的大文件验证停在 68%。](studio/docs/fleet-941.png)
+
+点「需处理」找到阻塞与待接手的节点。双击节点可查看进度和交付依据，按来源查找传话，将已核对的原话引用到项目记忆。任务页会定期复核共享记录，客户端现场仍需本人确认。
 
 ## 先试一次规划
 
@@ -33,22 +41,19 @@
 
 ## 接手一项做到 68% 的任务
 
-按 <kbd>Ctrl</kbd> + <kbd>6</kbd> 打开「项目接力」，首次进入时点「体验独立示例」。示例运行在本机，无需登录第三方客户端，也不用选择自己的代码仓库。
-
-![淅语项目接力工作台。上方显示大文件验证的卡点，下方可查看任务分支并更新进度。](studio/docs/workbench-940.png)
-
-在 **Atlas 示例** 里，Antigravity 发起了批量导出任务，Codex 完成了实现，Claude Code 的大文件验证停在了 68%。小批量导出已经通过，还缺一份 10 万行的脱敏样本。
+在 **Atlas 示例** 里，Codex 的实现和 Claude Code 的大文件验证属于同一上游的两个分支。小批量导出已经通过，还缺一份 10 万行的脱敏样本。
 
 接手的人需要知道哪些内容已经验过，才能决定下一步做什么。
 
-1. **看进度。** 在「任务」里展开分支，找到 N-003，查看当前执行者、已完成的工作和阻塞原因。
-2. **留证据。** 在「交接单」写下已完成的工作、改过的文件、未解决的问题和下一步。在「快照」里对照上次记录，确认这次验证的范围。
-3. **交给下一位。** 先暂停当前任务。选择接手者，核对差异与交接内容。领取后复制开工指令，在目标客户端检查目录和分支，再由你发送。
+1. **看进度。** 点「当前 N-003」回到 Claude Code 的任务，查看当前执行者、已完成的工作和阻塞原因。
+2. **选内容。** 在「传话」核对来源和回复，在「记忆」保留已验证的经验。选择交接时要带走的传话和重点，检查预览。
+3. **留证据。** 在「交接单」写下已完成的工作、改过的文件、未解决的问题和下一步。在「快照」里对照上次记录，确认这次验证的范围。
+4. **交给下一位。** 先暂停当前任务。选择接手者，核对差异与交接内容。领取后复制开工指令，在目标客户端检查目录和分支，再由你发送。
 
 在这个例子里，接手者可以直接准备脱敏样本、复核导出行数与顺序。确认结果并解除阻塞后，再提交结项。
 
 <details>
-<summary>查看实机截图 · 两次交接之间改了什么？</summary>
+<summary>查看 9.4.0 的快照对比示例 · 两次交接之间改了什么？</summary>
 
 ![本地快照对比，逐行显示交接单中新增和删除的验证事项](studio/docs/relay-diff-940.png)
 
@@ -63,7 +68,7 @@
 | 把需求变成可执行的计划 | 工作室 | 加入文件和项目目录，按 **Ctrl + Enter** 预览任务依赖、执行范围与工时预算，确认后再派发。 |
 | 同时尝试两种实现 | 驾驶舱 | 在同一项目并排打开两个会话，各自保留草稿，按通道支持情况调整模型与推理深度。 |
 | 查看谁在做、哪里卡住了 | 舰队与看板 | 按执行状态跟踪分工与依赖，核对成果与验收证据。 |
-| 换智能体或交给别人复核 | 项目接力 | 用交接单、项目记忆和快照保留上下文。可查找已打开的客户端窗口，切换、并排和还原。 |
+| 换智能体或交给别人复核 | 舰队 → 项目接力 | 用交接单、项目记忆和快照保留上下文。可查找已打开的客户端窗口，切换、并排和还原。 |
 | 判断还能用哪个通道 | 中转台、司库与 Agent HUD | 查看通道、额度池和请求记录。驾驶舱可读取本机额度快照，联网刷新前需确认。服务未提供的额度保留为未知。 |
 | 找回上次的资料和决定 | 会话记录与资料库 | 检索对话、复用已有资料，把需要长期保留的决定写进项目记忆。 |
 
@@ -71,14 +76,14 @@
 
 ## 安装与数据
 
-- **环境**　Windows x64。项目接力需要 .NET Framework 4.8。安装包和应用尚未签名，下载后请比对[校验文件](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.0/Patter-Studio-9.4.0-Setup-x64.exe.sha256)。
+- **环境**　Windows x64。项目接力需要 .NET Framework 4.8。安装包和应用尚未签名，下载后请比对[校验文件](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.1/Patter-Studio-9.4.1-Setup-x64.exe.sha256)。
 - **安装**　选择当前用户可写的专用目录。升级前先退出应用并备份程序旁的 `Preview-Data`。卸载保留这份资料。便携版或其他目录中的资料不会自动迁移。
 - **更新**　使用 [GitHub Releases](https://github.com/xixiyu954/Patter-Agents/releases/latest) 或 [Cloudflare 下载站](https://patter-releases.chenovo495666.workers.dev/) 手动下载安装。
 
 在下载目录打开 PowerShell，运行以下命令即可查看安装包的 SHA-256。
 
 ```powershell
-Get-FileHash .\Patter-Studio-9.4.0-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\Patter-Studio-9.4.1-Setup-x64.exe -Algorithm SHA256
 ```
 
 ## 项目、账号与权限

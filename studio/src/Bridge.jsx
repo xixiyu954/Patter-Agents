@@ -52,10 +52,10 @@ exports.createBridge=function createBridge(React,render){
   useEffect(()=>{
    const handle=e=>{
     if(e.defaultPrevented||e.isComposing||!e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||document.querySelector('dialog[open],[role=dialog][aria-modal=true],.p6-modal-backdrop,#p6-channel-popover,.p6-approval-drawer'))return
-    const name=({1:'home',2:'cockpit',3:'fleet',4:'cabin',5:'settings',6:'project',b:'fold'})[e.key.toLowerCase()]
+    const name=({1:'home',2:'cockpit',3:'fleet',4:'cabin',5:'settings',6:'fleet',b:'fold'})[e.key.toLowerCase()]
     if(!name||e.repeat)return
     const button=nav.current?.querySelector('[data-destination="'+name+'"]')
-    if(button){e.preventDefault();button.click()}
+    if(button){e.preventDefault();if(e.key==='6')require('./features/workbench/fleet-route.cjs').request(p.workspaceSlot);button.click()}
    }
    window.addEventListener('keydown',handle)
    return ()=>window.removeEventListener('keydown',handle)
@@ -65,7 +65,7 @@ exports.createBridge=function createBridge(React,render){
   const link=(id,n,text,fn,tag=ids[id]||'br-'+id)=><Button kind="navigation" data-destination={id} data-testid={tag} aria-label={text} aria-current={id===(p.destination||p.route)?'page':undefined} aria-keyshortcuts={shortcuts[id]?'Control+'+shortcuts[id]:undefined} title={id==='cabin'&&relay?text+' · '+relay:text} onClick={()=>{p.track?.(id);fn()}}>{id===(p.destination||p.route)&&<i aria-hidden="true" data-cursor=""/>}<Icon n={n}/><span>{text}</span>{!folded&&shortcuts[id]&&<kbd aria-hidden="true" className="pp-key">Ctrl {shortcuts[id]}</kbd>}{id==='cabin'&&relay&&<i className="br-led" aria-label={relay} data-warning={relay==='有中断记录'?'yes':'no'}/>}</Button>
   return <nav ref={nav} className="br-rail" data-crystal="sidebar" data-folded={folded} aria-label="工作台导航">
    <i ref={rain} className="pt-condensation" aria-hidden="true"/>
-   <div className="br-brand" title="Patter 淅语 · 9.4.0"><Seal/><span>淅语</span>
+   <div className="br-brand" title="Patter 淅语 · 9.4.1"><Seal/><span>淅语</span>
     <Button data-testid="br-fold" data-destination="fold" title={(folded?'展开导航':'收起导航')+' · Ctrl B'} aria-label={folded?'展开导航':'收起导航'} aria-expanded={!folded} onClick={collapse}><Icon n="side"/></Button>
    </div>
    <div className="dt-category">创作</div>
@@ -76,7 +76,6 @@ exports.createBridge=function createBridge(React,render){
    <div className="dt-category">协作</div>
    {link('fleet','ship','舰队',()=>p.navigate('ops'))}
    {link('board','grid','看板',()=>p.navigate('kanban'))}
-   {link('project','relay','项目接力',studio?p.project:()=>p.sheet('project'),'nav-project-relay')}
    {link('hub','hub','协作中心',studio?p.hub:()=>p.sheet('hub'))}
    <div className="dt-category">运行与工具</div>
    {link('agents','group','智能体',()=>p.navigate('skills'))}
@@ -300,7 +299,7 @@ exports.createBridge=function createBridge(React,render){
   const ws=useWorkspace({...p,openProjectRelay:()=>setHudOpen('workbench')},p.route,true,item=>toolsRef.current?.(item))
   const access=useAccess(p,p.sheet)
   useEffect(()=>{heading.current?.focus({preventScroll:true})},[p.route])
-  return <div className={'br '+(p.night?'night':'day')} data-view={p.route}>
+  return <div className={'br '+(p.route==='fleet'?'rw-shell ':'')+(p.night?'night':'day')} data-view={p.route}>
    <AgentHud p={p} openQuota={access.openQuota} open={hudOpen} close={()=>setHudOpen(false)}/>
    <Rail p={{...p,track:ws.track}}/>
    {ws.palette}

@@ -22,7 +22,7 @@ function compile(resources,testing){
  execFileSync(path.join(framework,'csc.exe'),['/nologo','/warnaserror+','/codepage:65001','/platform:x64','/optimize+','/target:exe',
   '/reference:'+path.join(framework,'System.Web.Extensions.dll'),'/reference:'+path.join(dest,names[0]),
   '/out:'+output,...entries,
-  ...['Project','Workflow','Snapshot','Desktop'].map(name=>path.join(source,'src',name+'.cs'))],{stdio:'inherit',windowsHide:true})
+  ...['Project','Workflow','Snapshot','Desktop','RelayContext'].map(name=>path.join(source,'src',name+'.cs'))],{stdio:'inherit',windowsHide:true})
  if(testing)return output
  return Object.fromEntries([...names,'RelayHost.exe'].map(n=>[n,sum(path.join(dest,n))]))
 }

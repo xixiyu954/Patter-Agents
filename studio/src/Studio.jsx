@@ -174,7 +174,7 @@ exports.createStudio=function(React){
    if(id.startsWith('tool:'))openTool(+id.slice(5))
    else if(['flows','lab','desk'].includes(id))showDesk(id==='desk'?'library':id)
    else show(id)
-  }},['cabin','hub','project'].includes(sheet)?sheet:'home',!editing,pocket.open)
+  }},['cabin','hub'].includes(sheet)?sheet:'home',!editing,pocket.open)
   const starterMemory=ws.work.starters
   const knownPlan=plan&&plan.goal===goal&&plan.repo===repo&&plan.session===session
   const runCheck=fn=>{close();requestAnimationFrame(fn)}
@@ -194,23 +194,7 @@ exports.createStudio=function(React){
   </section>
   const panel=id=>{if(editing)setStage('compose');show(id)}
   const navProps={...p,track:ws.track,route:'home',home:()=>{close();if(editing)goBack();else requestAnimationFrame(()=>field.current?.focus())},
-    desk:()=>showDesk(),tools:()=>openTool(),help:()=>show('help'),hub:()=>panel('hub'),project:()=>panel('project'),cabin:()=>panel('cabin')}
-  if(sheet==='project'&&!editing)return <div className={'br rw-shell '+(night?'night':'day')} data-view="project" data-reduced={read('motion','normal')==='reduced'?'yes':'no'}>
-   <Nav p={{...navProps,destination:'project'}}/>
-   {ws.palette}
-   {access.panel}
-   <div className="br-column">
-    <div className="br-header">
-     <span className="br-trail"><b>项目接力</b></span>{ws.back}<div className="br-space"/>
-     <div className="sk-commands" role="group" aria-label="接力工作台操作">
-      <button data-testid="relay-command" onClick={ws.open}><Icon n="search"/>快速操作 <kbd>Ctrl K</kbd></button>
-      <button onClick={p.approvals}><Icon n="shield"/>{p.pending?'待审批 '+p.pending:'审批'}</button>
-      {quick('theme',night?'sun':'moon','',toggleTheme,{title:night?'切换浅色':'切换深色','aria-label':'切换主题'})}
-     </div>
-    </div>
-    <AgentHud p={p} open="page" close={navProps.home} openQuota={access.openQuota}/>
-   </div>
-  </div>
+    desk:()=>showDesk(),tools:()=>openTool(),help:()=>show('help'),hub:()=>panel('hub'),cabin:()=>panel('cabin')}
   if(sheet==='cabin'&&!editing)return <div className={'br tx-shell '+(night?'night':'day')} data-reduced={read('motion','normal')==='reduced'?'yes':'no'}>
    <Nav p={{...navProps,destination:'cabin'}}/>
    {ws.palette}
@@ -311,7 +295,7 @@ exports.createStudio=function(React){
    {sheet&&<Sheet key={sheet} name={sheet} title={titles[sheet]} close={close}>
     {sheet==='tools'?<Tools initial={tool} select={selectTool} cache={cache} repo={repo} draft={draft} changeSkin={toggleTheme} night={night} close={close} getReply={p.getReply} insert={toolInsert} canInsert={!disabled&&!editing}/>:sheet==='desk'?<DeskView openTool={openTool} {...{repo,draft,plan,editing,disabled,restore,notes,setNotes}} initial={tab} insert={add}/>:sheet==='settings'?settings:sheet==='templates'?<StarterLibrary {...{draft,add,close,disabled}} range={selection.current||[draft.length,draft.length]} memory={starterMemory}/>:
     sheet==='new'?<><p>新建空白会话，当前草稿保留在原会话中。未保存的分工将清除。</p><div className="ps-confirm"><button onClick={close}>继续编辑</button><button className="primary" disabled={p.creating} onClick={newTask}>{p.creating?"正在新建…":"确认新建"}</button></div></>:
-    sheet==='help'?<><p>Enter 换行，Ctrl + Enter 先规划，Ctrl + K 搜索操作。用 ↑ ↓ 选择，Shift + Enter 预览，Esc 收起。Alt + ← 返回上个页面。</p><p>从模板起稿时，可先预览替换范围。插入后按 Ctrl + Z 撤销。中转台按 / 搜索列表，Ctrl + F 查找正文。</p><p>直接派发会使用当前通道。舰队需要已初始化的 Git 仓库，启动及工作树创建分别审批。</p><p>资料库保存记忆和工作流。打开工具台处理语音、本地推理、协作和快照，验证室可单独执行回归检查。<br/>按 Ctrl + 6 打开项目接力，查看分支、传话或审核交接单。<br/>版本 9.4.0 · Windows x64<br/>数据保存在程序旁的 Preview-Data 文件夹。</p></>:
+    sheet==='help'?<><p>Enter 换行，Ctrl + Enter 先规划，Ctrl + K 搜索操作。用 ↑ ↓ 选择，Shift + Enter 预览，Esc 收起。Alt + ← 返回上个页面。</p><p>从模板起稿时，可先预览替换范围。插入后按 Ctrl + Z 撤销。中转台按 / 搜索列表，Ctrl + F 查找正文。</p><p>直接派发会使用当前通道。舰队需要已初始化的 Git 仓库，启动及工作树创建分别审批。</p><p>资料库保存记忆和工作流。打开工具台处理语音、本地推理、协作和快照，验证室可单独执行回归检查。<br/>按 Ctrl + 6 进入舰队协作，查看分支、传话或审核交接单。<br/>版本 9.4.1 · Windows x64<br/>数据保存在程序旁的 Preview-Data 文件夹。</p></>:
     sheet==='preflight'?checks:null}
    </Sheet>}
   </Frame></>

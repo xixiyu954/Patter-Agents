@@ -1,6 +1,9 @@
 'use strict'
 const { searchFleet, observeFleet, visiblePanes } = require('./fleet-state.cjs')
 const {linked}=require('./squad-model.cjs')
+const {projectTree,groupRows,workerState,dependencies,transferBrief}=require('./features/workbench/topology.cjs')
+const {createHook,nameOf,agents,pathKey}=require('./features/workbench/view-model.cjs')
+const {forSlot}=require('./features/workbench/fleet-route.cjs')
 const icons = {
   search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6',
   close:'M6 6l12 12M6 18 18 6',
@@ -30,6 +33,11 @@ exports.createFleet = function createFleet(React) {
   const {useState,useRef,useMemo,useLayoutEffect} = React
   const Icon=require('./Desktop.jsx').glyphs(React,icons,null,'bf-icon')
   const {Button}=require('./Desktop.jsx').kit(React)
+  const Mark=require('./BrandMark.jsx')(React)
+  const HudIcon=require('./AgentHud.jsx')(React,require('./Bridge.jsx').BridgeIcon(React),Mark).Icon
+  const Relay=require('./Workbench.jsx')(React,HudIcon,Mark).Content
+  const FleetMap=require('./FleetMap.jsx')(React,{Icon,Mark,HudIcon})
+  const useWorkbench=createHook(React)
   function Launchers({p,empty}) {
     return <div className={empty?'bf-choices':'bf-actions'}>
       {[['split','分工协作','各自完成一部分任务'],['race','多模型赛马','用同一目标对比方案']].map(([mode,title,hint])=>
@@ -56,17 +64,97 @@ exports.createFleet = function createFleet(React) {
     const meta=p.status(worker)
     return <span className="bf-status" data-tone={meta.tone}>{worker.status==='running'?'运行中':meta.label}</span>
   }
-  function Rail({p,rows,term,filter,find,choose,clear,preview}) {
+  function Branches({m,shape,onPick,openMail,fold,filtered,showing}){
+    const data=m.data
+    function navigate(e,row){
+     if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.nativeEvent.isComposing)return
+     const i=shape.rows.indexOf(row)
+     let next
+     switch(e.key){
+      case 'Home':next=0;break
+      case 'End':next=shape.rows.length-1;break
+      case 'ArrowDown':next=i+1;break
+      case 'ArrowUp':next=i-1;break
+      case 'ArrowLeft':
+       if(!filtered&&row.size&&!row.closed)fold(row.node.Id)
+       else next=shape.rows.findIndex(r=>r.node.Id===row.node.ParentId)
+       break
+      case 'ArrowRight':
+       if(row.closed)fold(row.node.Id)
+       else if(row.size)next=i+1
+       break
+      default:return
+     }
+     e.preventDefault();e.stopPropagation()
+     if(next>=0)e.currentTarget.closest('.ft-tree').querySelectorAll('.ft-node')[next]?.focus()
+    }
+    return <div className="ft-tree" {...tid('branches')} aria-label="接力分支">
+     {shape.rows.map(row=>{
+      const {node:n,depth,onPath,lines,last}=row
+      const selected=showing&&(m.page==='messages'&&m.mailScope==='origin'?m.origin:(m.page==='flow'&&m.selected)||data.active?.Id)===n.Id
+      const task=(n.Status==='blocked'?n.Blocker:n.Summary)||n.Title
+      return <div key={n.Id} className="ft-leaf" data-tone={row.tone} data-route={onPath} data-active={row.active} data-selected={selected} data-match={row.match} data-children={!!row.size&&!row.closed}
+       style={{'--depth':Math.min(depth,5)}}>
+       <div className="ft-guide" aria-hidden="true">
+        {depth>0&&lines.slice(-5).map((line,index,a)=><i key={index} data-join={index===a.length-1?last?'end':'tee':line?'line':'empty'}/>)}
+       </div>
+       {row.size>0&&!filtered?<button className="ft-twist" aria-label={(row.closed?'展开':'折叠')+n.Id+' 子分支'} {...tid('fold-'+n.Id)}
+        aria-expanded={!row.closed} onClick={()=>fold(n.Id)}><HudIcon n={row.closed?'small':'down'}/></button>:<i className="ft-dot"/>}
+       <button className="ft-node" type="button" data-testid={'relay-node-'+n.Id} aria-pressed={selected} data-pending={row.pending>0}
+        onKeyDown={e=>navigate(e,row)} aria-current={row.active?'step':undefined}
+        title={[n.Id,n.Title,task,n.ParentId?'上游 '+n.ParentId:''].filter(Boolean).join(' · ')} onClick={()=>onPick(n.Id)}>
+        <span><Mark id={n.Agent.toLowerCase().replace(' ','-')} name={n.Agent} size={19}/><b>{n.Agent}</b><em>{row.label}</em></span>
+        <strong>{n.Status==='blocked'||n.Status==='passed'||n.Status==='done'?task:n.Title}</strong>
+        <small>{n.Id}{row.active?' · 当前':''}
+         <progress max="100" value={n.Progress} aria-label={n.Id+' 进度'}/>{n.Progress}%</small>
+        {(row.missing||depth>5)&&<span className="ft-parent">上游 {n.ParentId}{row.missing?' · 未载入':''}</span>}
+        {row.closed&&row.size>0&&<span className="ft-hidden">{row.hidesActive?'含当前 · ':''}另 {row.size} 项{row.hiddenPending?' · '+row.hiddenPending+' 条待办':''}</span>}
+       </button>
+       {row.pending>0&&<button className="ft-incoming" {...tid('incoming-'+n.Id)} aria-label={n.Id+' 发给 '+data.active?.Agent+' 的待处理传话 '+row.pending+' 条'}
+        title={'查看从 '+n.Id+' 发给 '+data.active?.Agent+' 的待处理传话'} onClick={()=>openMail(n.Id)}><HudIcon n="message"/>{row.pending>99?'99+':row.pending}</button>}
+      </div>
+     })}
+     {data.count>data.nodes.length&&<small>仅显示最近 {data.nodes.length} / {data.count} 个节点</small>}
+    </div>
+  }
+  function Rail({p,rows,term,filter,find,choose,clear,preview,m,showing,onPick,openRelay,openMail,collapsed,closeRail,mapPin}) {
     const field=useRef(null)
     const filtered=term.trim() || filter!=='all'
     const [refreshing,setRefreshing]=useState(false)
+    const data=m.stale||m.mismatch?null:m.data
+    const [folded,fold]=useState(new Set())
+    const [pathKey,setPathKey]=useState('')
+    const pathOnly=!!data&&pathKey===data.key
+    const focus=(showing&&m.page==='flow'&&m.selected)||data?.active?.Id
+    const shape=useMemo(()=>projectTree(data,{term,filter,folded,pathOnly,focus}),[data,term,filter,folded,pathOnly,focus])
+    const toggle=id=>fold(prev=>{const s=new Set(prev);if(s.has(id))s.delete(id);else s.add(id);return s})
+    const listed=pathOnly?[]:rows
+    const groups=groupRows(listed,data)
+    function locate(){setPathKey('');clear();fold(new Set());openRelay()}
+    useLayoutEffect(()=>{
+     fold(new Set());setPathKey('')
+    },[data?.key])
+    useLayoutEffect(()=>{if(filter!=='all'||mapPin||!showing)setPathKey('')},[filter,mapPin,showing])
+    useLayoutEffect(()=>{
+     if(!showing||filtered)return
+     const rail=field.current?.closest('.bf-rail')
+     fold(prev=>{
+      if(!prev.size)return prev
+      const next=new Set(prev)
+      for(const n of shape.detail.slice(0,-1))next.delete(n.Id)
+      return next.size===prev.size?prev:next
+     })
+     const frame=requestAnimationFrame(()=>rail?.querySelector(mapPin?'.bf-worker[aria-pressed=true]':'[data-selected=true]')?.scrollIntoView({block:'nearest'}))
+     return ()=>cancelAnimationFrame(frame)
+    },[focus,data?.key,showing,filtered,pathOnly,m.page,m.origin,collapsed,mapPin])
     async function reload() {
       setRefreshing(true)
-      try {await p.refresh()} finally {setRefreshing(false)}
+      try {await Promise.all([p.refresh(),m.run('status')])} finally {setRefreshing(false)}
     }
-    return <aside className="bf-rail" aria-label="舰队任务与成员">
+    return <aside className="bf-rail" aria-label="舰队任务与成员" data-collapsed={collapsed}>
       <div className="bf-controls">
-        <div className="bf-rail-title"><strong>任务列表</strong><span aria-live="polite">{rows.length}</span>
+        <div className="bf-rail-title"><strong>任务分支</strong><span aria-live="polite">{listed.reduce((n,r)=>n+r.workers.length,0)+shape.matches.size}</span>
+          <button className="bf-square ft-mobile" onClick={closeRail} aria-label="收起任务分支"><Icon n="close"/></button>
           <button className="bf-square" onClick={reload} disabled={refreshing} aria-label="刷新任务" title="刷新任务"><Icon n="refresh"/></button>
         </div>
         <div className="bf-search">
@@ -77,38 +165,56 @@ exports.createFleet = function createFleet(React) {
           {term&&<button aria-label="清除搜索" className="bf-square" {...tid('clear')} onClick={()=>{find('',filter);field.current.focus()}}><Icon n="close"/></button>}
         </div>
         <div className="bf-filters" role="group" aria-label="按成员状态筛选">
-          {filters.map(([key,name])=><button key={key} {...tid('filter-'+key)} aria-pressed={key===filter} onClick={()=>find(term,key)}>{name}</button>)}
+          {filters.map(([key,name])=><button key={key} {...tid('filter-'+key)} aria-pressed={key===filter} onClick={()=>find(term,key)}>{key==='review'?'需处理':name}</button>)}
         </div>
+        {data?.nodes?.length>1&&<div className="ft-scope">
+         <button {...tid('path-only')} aria-pressed={pathOnly} onClick={()=>{clear();setPathKey(pathOnly?'':data.key)}} title="只显示所选节点和它的上游"><Icon n="branch"/>{pathOnly?'显示全部':'只看路径'}</button>
+         <button {...tid('locate')} onClick={locate} title="回到当前任务并展开路径">{data.active?.Id?'当前 '+data.active.Id:'定位当前'}<Icon n="arrow"/></button>
+        </div>}
+        {p.fleetStale&&<div className="ft-offline" role="status" {...tid('offline')}>成员同步中断 · 显示上次记录<button onClick={reload} disabled={refreshing}>重试</button></div>}
       </div>
       <div className="bf-scroll">
-        {rows.length===0&&filtered&&<div className="bf-message" role="status"><Icon n="search"/>
+        {!data&&!filtered&&!showing&&<button className="ft-open" onClick={openRelay}><Icon n="folder"/>{m.data?'核对接力项目':'打开协作项目'}<Icon n="arrow"/></button>}
+        {!data&&!filtered&&showing&&!rows.length&&<div className="ft-empty"><Icon n="branch"/><b>{m.data?'需要核对项目':'还没有任务分支'}</b>
+         <span>{m.data?'核对目录和草稿后查看任务。':'打开项目或从示例开始，任务关系和当前卡点会显示在这里。'}</span></div>}
+        {listed.length===0&&!shape.rows.length&&filtered&&<div className="bf-message" role="status"><Icon n="search"/>
           <strong>没有符合条件的任务</strong>
           <button className="bf-link" onClick={()=>{clear();field.current.focus()}}>清除筛选</button>
         </div>}
-        {rows.map(({session,workers})=>{
-          const active=p.activeSession?.fleetId===session.fleetId
+        {groups.map(group=>group.relay&&filtered&&!shape.rows.length&&!group.rows.length?null:<section className="ft-group" key={group.id}>
+         <div className="ft-project" title={group.path}>
+          <Icon n="folder"/><b>{group.relay?(data.demo?'Atlas · 示例':nameOf(data)):group.path?p.repoBase(group.path):'目录待确认'}</b>
+          {group.relay&&data.nodes.length<=1&&<button {...tid('locate')} title="回到当前任务并展开路径" onClick={locate}>定位当前</button>}
+          {group.relay&&!filtered&&!pathOnly&&data.nodes.length>1&&<button {...tid('expand-all')} onClick={()=>fold(folded.size?new Set():new Set(data.nodes.filter(n=>!n.ParentId||!data.nodes.some(x=>x.Id===n.ParentId)).map(n=>n.Id)))}>{folded.size?'展开全部':'收起全部'}</button>}
+         </div>
+         {group.relay&&<Branches m={m} shape={shape} onPick={onPick} openMail={openMail} fold={toggle} filtered={filtered||pathOnly} showing={showing&&!mapPin}/>}
+         {group.rows.map(({session,workers})=>{
+          const active=!showing&&p.activeSession?.fleetId===session.fleetId
           return <div className="bf-group" key={session.fleetId}>
             <button className="bf-session" {...tid('session')} data-fleet-id={session.fleetId} title={session.goal}
               aria-pressed={active} onClick={()=>choose(session,workers[0])}>
-              <span><Icon n={session.dispatchMode==='race'?'race':'split'}/>{p.repoBase(session.repoRoot)}<small>{workers.length} 人</small></span>
+              <span><Icon n={session.dispatchMode==='race'?'race':'split'}/>{session.dispatchMode==='race'?'赛马':'分工'}<small>{workers.length} 人</small></span>
               <strong>{session.goal}</strong>
             </button>
-            {(active||filtered)&&workers.map(w=>
+            {(active||filtered||showing)&&workers.map(w=>
               <button key={w.workerId} {...tid('worker')} data-fleet-id={session.fleetId} data-worker-id={w.workerId}
-                className="bf-worker" aria-pressed={active&&p.focusedWorker?.workerId===w.workerId} title={w.title+' · '+(w.branchName||p.engine(w.engine))}
+                className="bf-worker" aria-pressed={active&&p.focusedWorker?.workerId===w.workerId||mapPin===JSON.stringify([session.fleetId,w.workerId])} title={w.title+' · '+(w.branchName||p.engine(w.engine))}
                 onClick={()=>choose(session,w)}>
                 <span><strong>{w.title}</strong><small>{p.engine(w.engine)} · {w.resolvedModelId||w.modelId||'默认模型'}</small></span>
-                <Status worker={w} p={p}/>
+                <span className="ft-status" data-tone={workerState(w).tone}>{workerState(w).label}</span>
               </button>)}
           </div>
-        })}
+         })}
+        </section>)}
       </div>
-      {!p.sessions.length&&<div className="bf-environment">
+      {!p.sessions.length&&!data&&<div className="bf-environment">
         <strong>执行环境</strong>
         <span title={p.workspace}><Icon n="folder"/>{p.workspace?p.repoBase(p.workspace):'启动时选择仓库'}</span>
         <button className="bf-link" {...tid('design')} onClick={preview}><Icon n="preview"/>本机预览<Icon n="arrow"/></button>
         <button className="bf-link" {...tid('config')} onClick={()=>p.onConfig("agents")}><Icon n="channel"/>配置执行通道<Icon n="arrow"/></button>
       </div>}
+      {data&&<div className="ft-source"><span data-warn={!!m.watchError}>{m.watchError||'本机共享记录 · '+new Date(m.checkedAt||Date.now()).toLocaleTimeString('zh-CN',{hour12:false})}</span>
+       <small>外部客户端状态未知 · 由本人确认</small></div>}
     </aside>
   }
   function Output({p,worker:w,focus,inspect,multi}) {
@@ -148,7 +254,41 @@ exports.createFleet = function createFleet(React) {
       </div>
     </article>
   }
-  function Detail({p,workers,choose,view,setView}) {
+  function WorkerRoute({p,worker,choose,m,relay}){
+    const session=p.activeSession
+    const upstream=dependencies(session,worker)
+    const [open,expand]=useState(false)
+    const [target,sendTo]=useState('')
+    const matches=!!m.data&&pathKey(m.data.root)===pathKey(session.repoRoot)
+    const note=transferBrief(m.data,session,worker)
+    const targets=agents.filter(a=>a!==m.data?.owner)
+    const to=targets.includes(target)?target:targets[0]
+    const dirty=m.draft.replyTo||m.draft.message
+    const blocked=m.busy||m.mismatch||m.stale
+    return <section className="ft-bridge" aria-label="任务关系与接力">
+      <div className="ft-upstream">
+       <Icon n="branch"/><span>{upstream.length?'前置任务':'独立任务'}</span>
+       {upstream.map(({id,title,worker:w,blocked})=><button key={id} className="ft-up" disabled={!w} data-blocked={blocked}
+         title={title} onClick={()=>choose(session,w,'output',true)}>{title} · {w?workerState(w).label:'未载入'}</button>)}
+       <button {...tid('forward')} onClick={()=>expand(!open)} aria-expanded={open}><HudIcon n="message"/>{open?'收起':'接力传话'}</button>
+      </div>
+      {open&&<div className="ft-brief">
+       {!matches?<><p>先在接力中确认同一项目目录，再带入任务。选择其他目录不会带入内容。</p>
+        <button className="bf-btn" disabled={!session.repoRoot||!!m.data?.docked||m.busy} onClick={()=>{relay();m.run('choose',{initial:session.repoRoot})}}>选择项目 · {p.repoBase(session.repoRoot||'')}</button></>:
+        blocked||!m.working?<><p>请先在本项目核对目录、草稿和当前写者。</p><button className="bf-btn" onClick={relay}>查看接力</button></>:
+        dirty?<><p>已有未保存的传话，保留原草稿。</p><button className="bf-btn" onClick={()=>relay(true)}>查看原草稿</button></>:
+        !note?<p>任务信息过长或可能包含敏感字段，请核对后手动整理。</p>:
+        <><pre>{note}</pre><div>
+         <label>{m.data.owner} 转给 <select {...tid('forward-to')} value={to} onChange={e=>sendTo(e.target.value)}>{targets.map(a=><option key={a}>{a}</option>)}</select></label>
+         <button className="bf-btn bf-primary" {...tid('forward-save')} onClick={()=>{
+           if(m.busy||m.stale||m.mismatch||m.draft.message||m.draft.replyTo)return
+           m.edit('recipient',to);m.edit('message',note);relay(true)
+         }}>放入传话草稿</button><small>仅带入以上字段，未发送</small>
+        </div></>}
+      </div>}
+    </section>
+  }
+  function Detail({p,workers,choose,view,setView,m,relay}) {
     const session=p.activeSession, worker=p.focusedWorker
     const tabs=[['output','执行输出'],['diff','差异与审阅'],['report','交付报告'],['design','本机预览']]
     const squad=useMemo(()=>linked(session.fleetId),[session.fleetId])
@@ -164,6 +304,7 @@ exports.createFleet = function createFleet(React) {
         {session.canRetry&&<button className="bf-btn" disabled={p.retrying} onClick={p.retry}>{p.retrying?'重试中…':'重试失败项'}</button>}
         {p.runningCount>0&&<button className="bf-btn bf-danger" onClick={p.abort}><Icon n="stop"/>全舰中止</button>}
       </div>
+      {worker&&<WorkerRoute key={worker.workerId} p={p} worker={worker} choose={choose} m={m} relay={relay}/>}
       <div className="bf-tabs">
         {tabs.map(([id,name])=><button key={id} {...tid(id)} aria-pressed={id===view} onClick={()=>setView(id)}>{name}</button>)}
         {view==='output'&&<div className="bf-toggle" role="group" aria-label="分屏布局">
@@ -183,41 +324,145 @@ exports.createFleet = function createFleet(React) {
   function Fleet(p) {
     const [term,setTerm]=useState(''), [filter,setFilter]=useState('all')
     const [view,setView]=useState('output')
-    const rows=useMemo(()=>searchFleet(p.sessions,term,filter),[p.sessions,term,filter])
+    const body=useRef(null),fallback=useRef({})
+    const route=forSlot(p.workspaceSlot||fallback)
+    const m=useWorkbench(route.cache,p.workspace,body)
+    const [mode,setMode]=useState(()=>route.target||route.last||'auto')
+    const [collapsed,collapse]=useState(true)
+    const [mapProject,setMapProject]=useState('')
+    const [mapPin,setMapPin]=useState('')
+    useLayoutEffect(()=>{
+     if(m.page!=='flow'||m.mailSource||m.mismatch||m.stale||m.data?.key!==mapProject){
+      setMapProject('');setMapPin('')
+     }
+    },[m.page,m.mailSource,m.mismatch,m.stale,m.data?.key,mapProject])
+    const showing=mode==='relay'||mode==='auto'&&(!p.sessions.length||!!m.data)
+    const rows=useMemo(()=>{
+      if(filter!=='review')return searchFleet(p.sessions,term,filter)
+      return searchFleet(p.sessions,term).map(r=>({...r,workers:r.workers.filter(w=>['bad','warn'].includes(workerState(w).tone))})).filter(r=>r.workers.length)
+    },[p.sessions,term,filter])
     const tools=p.subTab==='harness'
     const selected=rows.find(r=>r.session.fleetId===p.activeSession?.fleetId)
     const matches=selected&&(!p.focusedWorker||selected.workers.some(w=>w.workerId===p.focusedWorker.workerId))
     function find(query,next){setTerm(query);setFilter(next)}
     const clear=()=>find('','all')
-    function choose(session,worker,next=view) {
+    function switchTo(target){route.last=target;setMode(target);collapse(true)}
+    function openRelay(){
+      setMapProject('')
+      p.setSubTab('orca')
+      switchTo('relay')
+      m.select('')
+      m.move(m.review||m.queued?'handoff':'flow')
+    }
+    function openMail(origin){
+      setMapProject('')
+      switchTo('relay')
+      m.move('messages','origin',origin)
+    }
+    function onPick(id){
+      setMapPin('')
+      switchTo('relay')
+      m.move('flow')
+      if(m.selected!==id)m.select(id)
+    }
+    useLayoutEffect(()=>{
+      route.target=''
+      route.open=openRelay
+      return ()=>{route.open=null}
+    })
+    const previous=useRef(new Set(p.sessions.map(s=>s.fleetId)))
+    const launching=useRef(false)
+    React.useEffect(()=>{
+      if(p.dialog)launching.current=true
+      if(launching.current&&p.sessions.some(s=>!previous.current.has(s.fleetId))){
+        switchTo('task');launching.current=false
+      }
+      previous.current=new Set(p.sessions.map(s=>s.fleetId))
+    },[p.sessions,p.dialog])
+    React.useEffect(()=>{
+      if(!m.data||tools)return
+      const sync=()=>{
+        if(!document.hidden&&!document.querySelector('dialog[open],[aria-modal=true],.p6-approval-drawer'))m.observe()
+      }
+      const timer=setInterval(sync,8000)
+      document.addEventListener('visibilitychange',sync)
+      return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',sync)}
+    },[m.data?.key,tools])
+    function choose(session,worker,next=view,reset=false) {
+      setMapProject('')
+      if(reset)clear()
+      switchTo('task')
       p.select(session,worker)
       setView(next)
     }
-    return <div data-testid="bridge-fleet" className="bf-page">
+    const workers=p.sessions.flatMap(s=>s.workers||[])
+    const live=workers.filter(w=>workerState(w).tone==='live').length
+    const completed=workers.filter(w=>workerState(w).tone==='ok').length
+    const current=m.data&&!m.stale&&!m.mismatch?m.data:null
+    const mapping=!!current&&current.key===mapProject&&showing&&m.page==='flow'&&!m.mailSource
+    function toggleMap(){
+     setMapPin('')
+     setMapProject(mapping?'':current.key)
+     switchTo('relay')
+     m.move('flow')
+    }
+    const diagram=mapping?<FleetMap key={current.key} pin={mapPin} setPin={setMapPin} p={p} m={m} openMail={openMail} choose={choose}
+     leave={toggleMap} inspect={id=>{setMapProject('');onPick(id)}}/>:null
+    const finished=(current?.nodes||[]).filter(n=>['passed','done'].includes(n.Status)).length
+    const attention=workers.filter(w=>['bad','warn'].includes(workerState(w).tone)).length+(m.data&&!m.stale&&!m.mismatch?projectTree(m.data).needed.size:0)
+    return <div data-testid="bridge-fleet" className="bf-page ft-page">
       <div className="bf-bar">
-        <h1>舰队</h1>
+        <h1>多智能体协作</h1>
         <div className="bf-sections">
           <button {...tid('tasks')} aria-pressed={!tools} onClick={()=>p.setSubTab('orca')}><Icon n="list"/>任务</button>
           <button {...tid('harness')} aria-pressed={tools} onClick={()=>p.setSubTab('harness')}><Icon n="harness"/>工程工具</button>
           <button {...tid('ops')} onClick={()=>p.onConfig("station")}><Icon n="shield"/>工作流与安全</button>
         </div>
-        {!tools&&p.sessions.length>0&&<Launchers p={p}/>}
+        {!tools&&(showing||p.sessions.length>0)&&<Launchers p={p}/>}
       </div>
       {tools?<div className="bf-native bf-tools" {...tid('tools')}>{p.renderHarness()}</div>:
+        <>
+        <div className="ft-overview" aria-label="舰队状态总览">
+         <button {...tid('tree')} className="ft-mobile" onClick={()=>collapse(!collapsed)} aria-expanded={!collapsed}><Icon n="branch"/>分支</button>
+         <button {...tid('attention')} data-urgent={attention>0} aria-pressed={filter==='review'} onClick={()=>{find('',filter==='review'?'all':'review');collapse(false)}}>需处理 <b>{p.fleetStale||m.watchError?'—':attention}</b></button>
+         {p.fleetStale||m.watchError?<button className="ft-lost" title={m.watchError||'成员同步中断'} onClick={()=>{p.refresh();m.run('status')}}>记录未同步 · 重试</button>:<>
+          <span>执行中 <b>{live+(current&&m.working&&!m.blocked?1:0)}</b></span>
+          <span>已交付 <b>{completed+finished}</b></span>
+         </>}
+         <i/>
+         {current?.nodes?.length>0&&<button {...tid('map')} aria-pressed={mapping} onClick={toggleMap} disabled={m.busy} title="浏览接力路径和同目录下的任务依赖"><Icon n="split"/>任务图</button>}
+         {(current||!showing)&&<button {...tid('return-relay')} onClick={openRelay}><Icon n="branch"/>{current?(m.active?.Agent||'项目')+' · '+m.phase:'打开项目接力'}</button>}
+         {current&&<button {...tid('mail')} onClick={()=>{switchTo('relay');m.move('messages',current.pendingCount?'pending':'project')}}><HudIcon n="message"/>{current.pendingCount?'待处理传话 '+current.pendingCount:'全部传话 '+current.messageCount}</button>}
+        </div>
         <div className="bf-board" data-testid="p6-orca-fleet-page">
-          <Rail p={p} rows={rows} term={term} filter={filter} find={find} choose={choose} clear={clear} preview={()=>setView('design')}/>
-          {!p.sessions.length?(view==='design'?<section className="bf-detail">
+          <Rail p={p} rows={rows} term={term} filter={filter} find={find} choose={choose} clear={clear} m={m} showing={showing} onPick={onPick}
+           openRelay={openRelay} openMail={openMail} mapPin={mapping?mapPin:''} collapsed={collapsed} closeRail={()=>collapse(true)} preview={()=>{switchTo('task');setView('design')}}/>
+          {showing?<section className="pp-sheet agent-hud ft-content" data-page="fleet" id="fleet-shared-surface" aria-label="协作详情"
+           onKeyDown={e=>{
+             if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){
+               e.preventDefault()
+               const inside=e.currentTarget.querySelector('input[type=search]')
+               const target=inside||e.currentTarget.closest('.bf-board')?.querySelector('.bf-search input')
+               if(!inside)collapse(false)
+               requestAnimationFrame(()=>target?.focus())
+             }
+           }}>
+            <div className="pp-scroll hud-body" ref={body}>
+             <Relay m={{...m,inFleet:true,plan:p.onPlan,diagram}} body={body} repo={p.workspace}/>
+            </div>
+          </section>:!p.sessions.length?(view==='design'?<section className="bf-detail">
             <div className="bf-task-head"><div><h2>本机预览</h2></div>
-              <button className="bf-btn" {...tid('back')} onClick={()=>setView('output')}>返回舰队</button></div>
+              <button className="bf-btn" {...tid('back')} onClick={()=>{setView('output');openRelay()}}>返回舰队</button></div>
             <div className="bf-native bf-preview">{p.renderDesign()}</div>
           </section>:<Welcome p={p}/>):matches?
-            <Detail key={p.activeSession.fleetId} p={p} workers={selected.workers} choose={choose} view={view} setView={setView}/>:
+            <Detail key={p.activeSession.fleetId} p={p} workers={selected.workers} choose={choose} view={view} setView={setView} m={m}
+             relay={messages=>{if(messages===true){switchTo('relay');m.move('messages')}else openRelay()}}/>:
             <section className="bf-message">
               <Icon n="search"/>
               <strong>{rows.length?'从列表选择任务或成员':'没有符合条件的任务'}</strong>
               <button className="bf-btn" onClick={clear}>查看全部任务</button>
             </section>}
-        </div>}
+        </div></>}
       {p.dialog}
     </div>
   }

@@ -45,6 +45,7 @@ namespace Relay
                 Write(redirect, ".git", "gitdir: " + Path.Combine(root, ".git") + "\n");
                 Reject(() => Snapshot.Init(redirect), "redirected .git file");
                 string first = FilesAndHistory(root, branch);
+                ListedArtifacts(root, first);
                 Failures(root);
                 StagingAndBranches(root, branch, first);
                 Fork(root, branch);
@@ -100,6 +101,38 @@ namespace Relay
                 && Snapshot.Read(root, second, "src/样例.txt") == "第二版", "immutable history");
             Expect(Snapshot.Read(root, second, "missing.md") == "", "absent path");
             return first;
+        }
+
+        static void ListedArtifacts(string root, string first)
+        {
+            string sha;
+            using (var repo = new Repository(root)) {
+                var def = new TreeDefinition();
+                var blob = repo.ObjectDatabase.CreateBlob(new MemoryStream(Encoding.UTF8.GetBytes("src/a.txt")));
+                foreach (string name in new[] { "src/a.txt", "src/测试 A.cs", "src/.env.local", "src/.claude/test",
+                    ".workbench/HANDOFF.md", "logs/private.key", ".ssh/config", "agent.log", "last.txt" })
+                    def.Add(name, blob, Mode.NonExecutableFile);
+                def.Add("run.sh", blob, Mode.ExecutableFile);
+                def.Add("jump", blob, Mode.SymbolicLink);
+                var sig = new Signature("Test", "test@localhost", DateTimeOffset.Now);
+                sha = repo.ObjectDatabase.CreateCommit(sig, sig, "fixture", repo.ObjectDatabase.CreateTree(def), new Commit[0], false).Sha;
+            }
+            string handoff = "## 已完成\nlast.txt\r\n## 改动文件\r\n- `src\\测试 A.cs`\n* src/a.txt\n+ `run.sh`\n"
+                + "src/a.txt\nsrc\njump\n../src/a.txt\n/src/a.txt\nC:\\src\\a.txt\n.git/config\n"
+                + "src/.env.local\nsrc/.claude/test\n.workbench/HANDOFF.md\nlogs/private.key\n.ssh/config\nagent.log\n"
+                + "AGENTS.md\nabsent.txt\n## 未解决\nlast.txt";
+            Expect(Snapshot.ListedArtifacts(root, sha, handoff).SequenceEqual(new[] { "src/测试 A.cs", "src/a.txt", "run.sh" }),
+                "only regular frozen blobs in handoff order, without links or private files");
+            Expect(Snapshot.ListedArtifacts(root, first, handoff).SequenceEqual(new[] { "AGENTS.md" }), "only the selected commit");
+            foreach (string input in new[] { null, "", "src/a.txt", "## 改动文件\n./src/a.txt\nsrc//a.txt\nsrc/../src/a.txt\n\\src\\a.txt\nsrc/a.txt:3\nlast.txt\0" })
+                Expect(Snapshot.ListedArtifacts(root, sha, input).Length == 0, "empty, absent or malformed artifact list");
+            Expect(Snapshot.ListedArtifacts(root, "HEAD", handoff).Length == 0, "no mutable ref");
+            int missed;
+            var mixed="##\t改动文件\n- src/a.txt\nsrc/a.txt\nlogs/private.key\nmissing.cs\njump\n## 未解决\nx";
+            Expect(Snapshot.ListedArtifacts(root, sha, mixed, out missed).SequenceEqual(new[]{"src/a.txt"}) && missed==3,
+                "count unique unmatched entries without exposing restricted paths");
+            Expect(Snapshot.ListedArtifacts(root, sha, "## 改动文件\n无\n## 未解决\nx", out missed).Length==0 && missed==0,
+                "the empty file list placeholder isn't a missing file");
         }
 
         static void Failures(string root)

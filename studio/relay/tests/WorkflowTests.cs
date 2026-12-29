@@ -11,6 +11,7 @@ internal static class WorkflowTests
     internal const string Handoff = "## 已完成\n修复登录\n## 改动文件\nREADME.md\n## 未解决\n回归环境\n## 下一步\n核对错误处理";
     internal static void Run()
     {
+        CheckLongHistory();
         string root = Path.GetFullPath("relay-中文 空格");
         Directory.CreateDirectory(root);
         string wb = Path.Combine(root, ".workbench");
@@ -105,5 +106,23 @@ internal static class WorkflowTests
         Reject(()=>Project.Open(root),"日志篡改");
         File.WriteAllLines(events,lines);Project.Open(root).Verify();
         Console.WriteLine("PASS end-to-end transfer + branch + privacy + tamper checks");
+    }
+    static void CheckLongHistory(){
+        string root=Path.GetFullPath("长历史");
+        Directory.CreateDirectory(root);
+        var project=Project.Open(root);
+        project.Begin("Antigravity","验证归档","");
+        project.Message("Codex","开工前核对长标题");
+        string id=project.Mail().Single().Id;
+        for(int i=0;i<184;i++)project.Progress(45,"完成第 "+i+" 项复核");
+        project=Project.Existing(root);
+        Expect(!project.Events.Reverse().Take(180).Any(e=>e.Id==id),"归档夹具必须跨过首屏限制");
+        var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+        var node=project.Active.Id;
+        string one=serializer.Serialize(project.Lookup("trace_message",node,null,0,id));
+        Expect(one.Contains(id)&&one.Contains("开工前核对长标题"),"漏掉较早传话");
+        string past=serializer.Serialize(project.Lookup("trace_all",node,null,180));
+        Expect(past.Contains(id)&&past.Contains("验证归档")&&!past.Contains("完成第 183 项复核"),"分节点归档分页不正确");
+        Console.WriteLine("Older node history, paging and exact message source passed after 184 updates.");
     }
 }

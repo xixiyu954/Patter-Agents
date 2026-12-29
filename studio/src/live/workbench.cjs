@@ -7,11 +7,12 @@ const {randomUUID,createHash}=require('node:crypto')
 const commands={
  status:[],choose:['initial'],demo:[],start:['agent','body','parent'],pass:['body'],fail:['body'],
  index:[],snapshot:['sha'],note:[],windows:['agent'],focus:['windowId'],dock:['windowId'],restore:[],
- progress:['percent','body'],block:['body'],resolve:[],message:['agent','body'],decision:['body'],memory:['body'],
- handoff:['body','expected'],transfer:['agent','reason','summary','steps','evidence'],finish:['evidence'],freeze:[],
+ progress:['percent','body'],block:['body'],resolve:[],message:['agent','body','refId'],decision:['body'],memory:['body','refId'],
+ handoff:['body','expected'],transfer:['agent','reason','summary','steps','evidence','picks','mailIds'],finish:['evidence','picks'],freeze:['picks'],
+ lookup:['scope','body','offset','agent','hash','refId','picks','mailIds'],handle:['refId'],reopen:['refId'],correct:['hash','body'],
  release:[],revise:[],verify:[],guide:[],stop:[],confirm:['hash']
 }
-const limit={initial:1024,agent:24,parent:32,reason:100,body:4000,expected:16000,steps:3000,summary:1500,evidence:4000,hash:64,sha:40,windowId:36}
+const limit={initial:1024,agent:24,parent:32,reason:100,body:4000,expected:16000,steps:3000,summary:1500,evidence:4000,hash:64,sha:40,windowId:36,scope:16,refId:32,picks:259,mailIds:263}
 const components=['LibGit2Sharp.dll','git2-5853918.dll','RelayHost.exe']
 async function validate(dir,pins){
  for(const name of components) {
@@ -30,18 +31,28 @@ function request(input){
   if(['domain','key','action','revision'].includes(field))continue
   if(!allowed.includes(field))throw Error('请使用工作台提供的操作。')
   const v=input[field]
-  if(field==='percent'?(!Number.isInteger(v)||v<0||v>99):(typeof v!=='string'||v.length>limit[field]||v.includes('\0')||!v.isWellFormed()))
+  if(field==='percent'||field==='offset'?(!Number.isInteger(v)||v<0||v>(field==='offset'?1000000:99)):(typeof v!=='string'||v.length>limit[field]||v.includes('\0')||!v.isWellFormed()))
     throw Error('请检查输入内容和长度。')
   packet[field]=v
  }
  for(const k of allowed){
-  if(k==='initial'||k==='evidence'&&action==='transfer'||action==='start'&&['parent','body'].includes(k))continue
+  if(['initial','picks','mailIds'].includes(k)||action==='lookup'&&['agent','hash','refId'].includes(k)||k==='refId'&&['message','memory'].includes(action)||k==='evidence'&&action==='transfer'||action==='start'&&['parent','body'].includes(k))continue
   if(!Object.hasOwn(packet,k))throw Error('请填写完整内容。')
  }
  // A bookmark can preselect a local folder, never grant access or become an operation root.
  if(packet.initial!==undefined&&(!/^[a-z]:[\\/]/i.test(packet.initial)||packet.initial.slice(3).split(/[\\/]/).some(segment=>!segment||/[. ]$|[:*?"<>|\x00-\x1f]/.test(segment))))
   throw Error('常用路径无效，请重新选择本地项目。')
  if(packet.agent!==undefined&&!['Antigravity','Claude Code','Codex'].includes(packet.agent))throw Error('请选择接手者。')
+ if(action==='lookup'&&(!['notes','memory','project','branch','pending','handled','thread','delivery','versions','origin','trace_all','trace_message','trace_memory','trace_check'].includes(packet.scope)||packet.body.length>200))throw Error('请检查检索范围和关键词。')
+ if(action==='lookup'&&(packet.scope==='origin'||packet.scope.startsWith('trace_'))){
+  if(!/^N-[0-9]{3,12}$/.test(packet.body))throw Error('来源节点无效。')
+  if(packet.refId!==undefined&&packet.scope!=='trace_message')throw Error('只能定位原始传话。')
+ }
+ if(action==='lookup'&&packet.scope==='versions'&&!/^[a-f0-9]{64}$/.test(packet.hash))throw Error('请选择要追溯的有效经验。')
+ if(packet.mailIds!==undefined&&!/^(?:none|[a-f0-9]{32}(?:,[a-f0-9]{32}){0,7})$/.test(packet.mailIds))throw Error('请重新选择随包传话，最多 8 条。')
+ if(action==='correct'&&!/^[a-f0-9]{64}$/.test(packet.hash))throw Error('请重新选择要修正的经验。')
+ if(packet.refId!==undefined&&!/^[a-f0-9]{32}$/.test(packet.refId))throw Error('传话编号无效。')
+ if(packet.picks!==undefined&&!/^[a-f0-9]{64}(,[a-f0-9]{64}){0,3}$/.test(packet.picks))throw Error('本轮重点无效。')
  if(action==='snapshot'&&!/^[a-f0-9]{40}$/.test(packet.sha))throw Error('请选择有效的快照。')
  if(action==='transfer'&&!['quota_reached','switch','stage'].includes(packet.reason))throw Error('请选择切换原因。')
  if(action==='confirm'&&!/^[a-f0-9]{64}$/.test(packet.hash))throw Error('请重新核对接力包。')

@@ -23,6 +23,7 @@ namespace Relay
         public string WorkflowHash { get; set; }
         public string ManifestHash { get; set; }
         public string SummaryHash { get; set; }
+        public string SummaryBasis { get; set; }
         public string PacketId { get; set; }
         public string ContentBaseline { get; set; }
         public string DecisionHash { get; set; }
@@ -257,7 +258,7 @@ namespace Relay
                 var body=ReadText(path);
                 if(String.IsNullOrWhiteSpace(body))continue;
                 TextCheck(body,"收件箱",500000);
-                Log("message","副本",agent,"已导入 .workbench/"+name+"\n"+(body.Length<=4000?body:"最近摘录\n"+Tail(body)));
+                Log("message","副本",agent,"已导入 .workbench/"+name+"\n"+(body.Length<=4000?body:"最近摘录\n"+RelayText.Tail(body,1000)));
             }
         }
         // Stable v1.2 field order, independent of reflection cache and serializer member order.
@@ -333,6 +334,7 @@ namespace Relay
             Change(()=>{
                 RequireOwner();
                 Require(index>=0 && index<Names.Length && docs[index]==expected,"文档已被外部修改，请先保留草稿再刷新。");
+                if(index!=0)ProtectIntake();
                 CheckDoc(index,text);
                 if(index==1)CheckDecisionAppend(expected,text);
                 docs[index]=pending[Names[index]]=text;
@@ -344,6 +346,7 @@ namespace Relay
             Require(index>=0 && index<Names.Length,"未知文档。");
             if (String.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("追加内容不能为空。");
             string current = Docs[index];
+            if(index==2){SaveMemory(current,text,null);return;}
             if (index == 1)
             {
                 int next = MaxDecisionNumber(current) + 1;
@@ -390,10 +393,13 @@ namespace Relay
             string start="请核对当前项目为 "+root+"，分支为 "+State.Branch+"，本轮由 "+State.Owner+" 负责 "+Active.Title+"。\n";
             if(closing)return start+"请暂停新改动，更新 .workbench/HANDOFF.md 的已完成、改动文件、未解决和下一步四栏（800 字符内）。请将经验证的经验写入 .workbench/MEMORY_POOL.md，新决策从 D-"+(MaxDecisionNumber(docs[1])+1).ToString("000")+" 开始另起一行追加至 .workbench/DECISIONS.md，保留已有原文。列出实测结果及未测项，然后停止写入。";
             string inbox=WorkflowInbox(State.Owner);
-            string messageHint=File.Exists(Local(inbox)) && !String.IsNullOrWhiteSpace(ReadText(Local(inbox)))
-                ?" 另有待处理传话，请读 .workbench/"+inbox+"。":"";
+            var mail=Mail();
+            int count=mail.Count(m=>m.InBranch && !m.Handled && m.To==State.Owner);
+            string messageHint=count>0?" 本分支有 "+count+" 条给你的待处理传话。仅核对当前分支的记录，完整列表见 Patter 传话页。历史原件 .workbench/"+inbox+" 不代表本轮待办。":
+                mail.Any(m=>m.To==State.Owner&&!m.InBranch)?" .workbench/"+inbox+" 含其他分支或导入的历史记录，请勿当成本轮待办。":"";
             return start+"先读 AGENTS.md、.workbench/HANDOFF.md、.workbench/DECISIONS.md、.workbench/MEMORY_POOL.md。"+messageHint+
-                (String.IsNullOrEmpty(Active.PacketHash)?"":"核对 .workbench/RELAY_PACKET.md 与冻结摘要 .workbench/ARCHIVE/"+State.PacketId+".summary.md，快照 "+State.Snapshot+"。")+
+                "经验有修正时，按修正后的记录核实，旧条目只作历史参考。"+
+                (String.IsNullOrEmpty(Active.PacketHash)?"":"核对 .workbench/RELAY_PACKET.md 的本轮重点、接手清单与冻结摘要 .workbench/ARCHIVE/"+State.PacketId+".summary.md，快照 "+State.Snapshot+"。摘录不完整时以项目原文为准。")+
                 "\n先抽查一项已完成的改动或核对初始项目，说明验证依据或差异。等我在工作台确认后再改文件。遇到冲突先问我。停工前更新交接单。";
         }
     }
