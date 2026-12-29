@@ -114,6 +114,26 @@ class Deploy {
             return 0;
         } catch { return 3; }
     }
+    // Explorer or a scanner can still hold a fresh executable after the application exits.
+    // One deadline for the entire preflight. Never force an unlock or replace a live file.
+    static void VerifyExisting(string path, string expected, System.Diagnostics.Stopwatch waiting) {
+        while (true) {
+            Check(path);
+            try {
+                using (var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                using (var sha = SHA256.Create()) {
+                    Require(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() == expected);
+                }
+                return;
+            } catch (IOException e) {
+                int code = e.HResult & 0xffff;
+                if ((code != 32 && code != 33) || waiting.ElapsedMilliseconds >= 20000) throw;
+                waiting.Start();
+                System.Threading.Thread.Sleep(250);
+                waiting.Stop();
+            }
+        }
+    }
     static void Run(bool install) {
         var payload = Manifest(Read("payload").Split('\n'));
         var names = payload.Keys.Concat(new string[]{Un}).ToArray();
@@ -142,13 +162,13 @@ class Deploy {
             using (var key = Registry.CurrentUser.OpenSubKey(Key))
                 Require(key == null || Same((string)key.GetValue("InstallLocation"),root));
         // Refuse a live install, modified binaries or collisions before any writes.
+        var waiting = new System.Diagnostics.Stopwatch();
         foreach (var name in names) {
             var path = Target(name);
             Require(!Directory.Exists(path));
             if (!File.Exists(path)) continue;
             Require(previous.ContainsKey(name));
-            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)) {}
-            Require(Hash(path) == previous[name]);
+            VerifyExisting(path, previous[name], waiting);
         }
         Directory.CreateDirectory(root);
         string stage = Target(".xiyu-" + Guid.NewGuid().ToString("N"));

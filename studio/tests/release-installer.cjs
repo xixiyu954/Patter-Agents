@@ -3,7 +3,7 @@
 // Uses the actual setup offline. Isolated mode redirects both
 // shell links into the test folder and bypasses the user's uninstall registry.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-const {spawnSync,execFileSync}=require('node:child_process')
+const {spawn,spawnSync,execFileSync}=require('node:child_process')
 const {locations,sha,files}=require('../tools/release-installer.cjs')
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 async function verify(slot,version,priorSlot,priorVersion){
@@ -56,7 +56,17 @@ async function verify(slot,version,priorSlot,priorVersion){
     fs.mkdirSync(profile)
     const seed=path.join(profile,'既有资料.txt')
     fs.writeFileSync(seed,'已有资料不应被安装器覆盖')
+    // Hold the existing test executable for the beginning of a real upgrade.
+    // The installer must wait for exclusive access, without removing the live-app guard.
+    const reader=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+      "$f=[IO.File]::Open((Join-Path $env:PATTER_SETUP_TEST_ROOT 'Patter-Studio.exe'),'Open','Read','Read'); try { if(!$f){exit 1}; [Console]::WriteLine('locked'); Start-Sleep -Seconds 12 } finally { if($f){$f.Dispose()} }"
+    ],{env,cwd:test,windowsHide:true,stdio:['ignore','pipe','ignore']})
+    const ended=new Promise((resolve,reject)=>{reader.once('error',reject);reader.once('close',resolve)})
+    const ready=await Promise.race([new Promise(resolve=>reader.stdout.once('data',b=>resolve(b.toString().trim()))),ended])
+    assert.equal(ready,'locked')
     install()
+    assert.equal(await ended,0)
+    report.transientReaderReleased=true
     assert.equal(fs.readFileSync(seed,'utf8'),'已有资料不应被安装器覆盖')
     report.upgradedFrom={priorSlot,priorVersion,preserved:true}
     console.log('PASS cross-version upgrade',priorVersion,'->',version)
