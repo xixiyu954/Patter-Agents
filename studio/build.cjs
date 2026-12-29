@@ -46,7 +46,7 @@ async function assemble(root,stage){
  else fs.cpSync('build/pristine',stage,{recursive:true})
  const meta=JSON.parse(fs.readFileSync(stage+'/package.json','utf8'))
  assert.equal(meta.version,'6.2.1-beta.2')
- fs.writeFileSync(stage+'/package.json',JSON.stringify({...meta,name:'patter-studio',productName:'Patter 淅语',version:'9.4.1',description:'Patter 淅语 · 创作工作室与智能体舰队',patterPreview:true}))
+ fs.writeFileSync(stage+'/package.json',JSON.stringify({...meta,name:'patter-studio',productName:'Patter 淅语',version:require('./package.json').version,description:'Patter 淅语 · 创作工作室与智能体舰队',patterPreview:true}))
  for (const folder of ['brand','licenses','builtin-skills'])fs.cpSync(stage+'/resources/'+folder,resources+'/'+folder,{recursive:true})
  const renderer=stage+'/out/renderer-v55'
  const index=renderer+'/index.html'
@@ -57,7 +57,7 @@ async function assemble(root,stage){
   const props=Object.entries({...palette.common,...set}).map(([id,v])=>'--'+id+':'+v).join(';')
   return '.p6-shell[data-studio=active][data-studio-skin='+key+'],.p6-shell[data-studio=active] :is(.br,.ps).'+key+'{'+props+'}'
  }).join('\n')
-  fs.writeFileSync(renderer+'/assets/home.css',theme+'\n'+['workbench-base','studio-base','studio','desk','live','bridge','fleet','preferences','surfaces','board','catalog','treasury','operations','polish','hub','apple','cabin','starters','workspace','desktop','manuscript','inspector','routing','brands','applications','qyin/glass','material','handoff','video-compare','parallel','appearance','channel-status','composer','attachments','tidal','weather','alma-branch','alma-artifacts','pocket','workspace-r2','connections','cockpit-accounts','access','agent-hud','workbench','shoreline','planning'].map(k=>fs.readFileSync('src/'+k+'.css','utf8')).join('\n'))
+  fs.writeFileSync(renderer+'/assets/home.css',theme+'\n'+['workbench-base','studio-base','studio','desk','live','bridge','fleet','preferences','surfaces','board','catalog','treasury','operations','polish','hub','apple','cabin','starters','workspace','desktop','manuscript','inspector','routing','brands','applications','qyin/glass','material','handoff','video-compare','parallel','appearance','channel-status','composer','attachments','tidal','weather','alma-branch','alma-artifacts','pocket','workspace-r2','connections','cockpit-accounts','access','agent-hud','workbench','shoreline','planning','upgrade942','usage24','sync942','jobs942'].map(k=>fs.readFileSync('src/'+k+'.css','utf8')).join('\n'))
  const assets=renderer+'/assets'
  if(!portable)for(const retired of ['sky.png','sky-worker.js','ocean-waves-real.webm','ocean-waves.webm','shore.webm','rain.png','tide.jpg','ridge.jpg','city.jpg','snow.jpg','lake-day.svg','lake-night.svg','credits.json']){
   fs.rmSync(path.join(assets,retired),{force:true})
@@ -92,7 +92,7 @@ async function assemble(root,stage){
    ...['condensation.js',...scenes].map(file=>'out/renderer-v55/assets/'+file),
    ...transfer.files,...Object.keys(require('./src/install.cjs').additions())]
  for(const name of paths)files[name]=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(stage,name))).digest('hex')
- fs.writeFileSync(path.join(stage,'studio-integrity.json'),JSON.stringify({version:'9.4.1',files}))
+ fs.writeFileSync(path.join(stage,'studio-integrity.json'),JSON.stringify({version:require('./package.json').version,files}))
  if(portable){
    require('./src/brand.cjs')(exe,resources+'/brand/patter.ico')
    fs.copyFileSync('LICENSE',root+'/LICENSE-Patter.txt')

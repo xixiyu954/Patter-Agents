@@ -19,7 +19,9 @@ for(const f of ['RelayHost.exe','LibGit2Sharp.dll','git2-5853918.dll']){
  assert.ok(mainEntry.toLowerCase().includes(JSON.stringify(f.toLowerCase())+':'+JSON.stringify(pin)),f)
 }
 assert.equal(meta.patterPreview,true)
-assert.equal(meta.version,'9.4.1')
+assert.equal(meta.version,'9.4.2')
+assert.equal(meta.version,require('../package.json').version)
+assert.equal(meta.version,JSON.parse(extract(pack,'studio-integrity.json')).version)
 assert.ok(!fs.existsSync(root+'/resources/app'))
 const getFiles=archive=>asar.listPackage(archive).map(f=>f.slice(1)).filter(f=>!asar.statFile(archive,f).files)
 // Real workstation migrations must remain operational alongside new plans.

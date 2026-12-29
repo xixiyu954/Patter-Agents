@@ -1,6 +1,6 @@
 'use strict'
 const {pathKey,labels}=require('./view-model.cjs')
-const {triage}=require('./desk.cjs')
+const {triage,openSteps,items}=require('./desk.cjs')
 const states={
  running:['执行中','live'],completed:['已交付','ok'],failed:['失败','bad'],disconnected:['断联','bad'],offline:['离线','warn'],
  awaiting_review:['待审阅','warn'],waiting_user:['待确认','warn'],blocked:['阻塞','bad'],queued:['排队中','idle'],
@@ -51,6 +51,32 @@ function groupRows(rows,data){
  for(const {session,workers} of rows)add(session.repoRoot,false,'unknown:'+session.fleetId).rows.push({session,workers})
  return Array.from(groups.values())
 }
+// Show facts belonging to this node only. A later branch can reuse its
+// parent without having received the parent's handoff packet.
+function branchNotes(data,n,children){
+ const notes=[]
+ const add=(label,text,alert=false)=>notes.push({label,text:text?.trim()||'未知',alert})
+ const active=n.Id===data.active?.Id
+ const next=Array.isArray(n.NextSteps)?n.NextSteps.join('\n'):''
+ if(n.Status==='blocked')add('卡点',n.Blocker,true)
+ else if(n.Blocker)add(n.Status==='queued'?'带入卡点':'原卡点',n.Blocker)
+ if(active&&data.phase==='working'){
+  if(data.handoffReady&&data.handoff){
+   const remaining=openSteps(data.handoff)
+   add('下一步',remaining||(items(data.handoff).length?'清单已全部勾选':''))
+  }else if(next)add('接手项',next)
+  else if(n.Status==='blocked')add('下一步','')
+  else if(n.Summary)add('进展',n.Summary)
+ }else if(n.Status==='queued')add('接手项',next)
+ else if(n.Status==='passed'||n.Status==='handoff_wait'){
+  const matches=children.filter(c=>c.Status!=='cancelled'&&c.NextSteps?.length)
+  const target=matches.length===1?matches[0]:null
+  add(n.Status==='passed'?'已交给':'待交给',target?.Agent?target.Agent+' · '+target.Id:'')
+  if(!target&&n.Summary)add('交接',n.Summary)
+ }else if(n.Status==='done'&&n.Evidence?.length)add('验收',n.Evidence.join('\n'))
+ else if(n.Summary)add('进展',n.Summary)
+ return notes
+}
 function projectTree(data,{folded=new Set(),term='',filter='all',focus,pathOnly=false}={}){
  const nodes=data?.nodes||[],byId=new Map(nodes.map(n=>[n.Id,n])),children=new Map(),roots=[]
  const active=data?.active?.Id
@@ -74,6 +100,7 @@ function projectTree(data,{folded=new Set(),term='',filter='all',focus,pathOnly=
  const path=pathTo(active),onPath=new Set(path.map(n=>n.Id)),detail=pathTo(focus||active)
  const scoped=pathOnly?new Set(detail.map(n=>n.Id)):null
  const q=term.trim().toLowerCase(),filtered=q||filter!=='all'||pathOnly,keep=new Set(),matches=new Set()
+ const notes=new Map(nodes.map(n=>[n.Id,branchNotes(data,n,children.get(n.Id)||[])]))
  const needed=new Set((data?triage(data):[]).map(n=>n.Id))
  const state=n=>n.Id===active&&data.phase==='review'?'review':n.Status
  for(const n of nodes){
@@ -81,7 +108,7 @@ function projectTree(data,{folded=new Set(),term='',filter='all',focus,pathOnly=
   const s=state(n)
   const done=['done','passed','checkpoint','cancelled'].includes(s)
   if(filter==='review'&&!needed.has(n.Id)||filter==='active'&&done||filter==='done'&&!done)continue
-  if(q&&![data.root,data.branch,n.Title,n.Summary,n.Blocker,n.Id,n.Agent,labels[s]].some(x=>x?.toLowerCase().includes(q)))continue
+  if(q&&![data.root,data.branch,n.Title,n.Summary,n.Blocker,n.Id,n.Agent,labels[s],...notes.get(n.Id).map(r=>r.text)].some(x=>x?.toLowerCase().includes(q)))continue
   matches.add(n.Id)
   for(const p of pathTo(n.Id))keep.add(p.Id)
  }
@@ -92,7 +119,8 @@ function projectTree(data,{folded=new Set(),term='',filter='all',focus,pathOnly=
   if(!keep.has(n.Id))return 0
   const nested=(children.get(n.Id)||[]).filter(c=>keep.has(c.Id)&&!seen.has(c.Id))
   const s=state(n),closed=!filtered&&folded.has(n.Id)
-  const row={node:n,depth,last,lines,onPath:onPath.has(n.Id),active:n.Id===active,closed,match:matches.has(n.Id),missing:!!n.ParentId&&!byId.has(n.ParentId),
+  const progress=Number.isInteger(n.Progress)&&n.Progress>=0&&n.Progress<=100?n.Progress:null
+  const row={node:n,progress,notes:notes.get(n.Id),depth,last,lines,onPath:onPath.has(n.Id),active:n.Id===active,closed,match:matches.has(n.Id),missing:!!n.ParentId&&!byId.has(n.ParentId),
    pending:data.pendingByNode?.[n.Id]||0,hidesActive:closed&&onPath.has(n.Id)&&n.Id!==active,hiddenPending:0,
    state:s,label:labels[s]||'待确认',tone:['done','passed','checkpoint'].includes(s)?'ok':s==='blocked'?'bad':s==='working'?'live':s==='cancelled'?'idle':'warn'}
   if(!hidden)rows.push(row)

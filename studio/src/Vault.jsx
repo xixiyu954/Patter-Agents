@@ -241,9 +241,12 @@ module.exports=React=>{
    </Review>}
   </>
  }
+ const SyncKit=require('./SyncKit.jsx')(React)
  function Tools(props){
   const [tab,show]=state('mcp')
-  return <><Tabs items={[['mcp','MCP 服务'],['skills','技能库']]} current={tab} select={show}/>{tab==='mcp'?<Mcp key={props.repo||''} {...props}/>:<Skills {...props}/>}</>
+  return <><Tabs items={[['mcp','MCP 服务'],['skills','技能库'],['sync','技能与 MCP 同步']]} current={tab} select={show}/>
+   {tab==='sync'?<SyncKit {...props}/>:tab==='mcp'?<Mcp key={props.repo||''} {...props}/>:<Skills {...props}/>}
+  </>
  }
 
  function Plugin({plugin,run,insert}){

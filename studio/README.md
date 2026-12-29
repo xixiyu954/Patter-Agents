@@ -1,8 +1,8 @@
-# Patter 淅语 9.4.1
+# Patter 淅语 9.4.2
 
 ## Windows x64 工作室
 
-[下载安装包](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.1/Patter-Studio-9.4.1-Setup-x64.exe) · [项目接力操作指南](docs/relay-workbench.md)
+[下载安装包](https://github.com/xixiyu954/Patter-Agents/releases/download/v9.4.2/Patter-Studio-9.4.2-Setup-x64.exe) · [项目接力操作指南](docs/relay-workbench.md) · [时间轴与文件批注](docs/942-project-review.md)
 
 按 Ctrl + 3 打开「舰队」，Ctrl + 6 直达项目接力，Alt + ← 返回。用任务关系图核对交接路径和成员依赖，按来源回复传话并筛选随包摘录。首次使用可选择「试用三人接力示例」。手动固定的常用目录仅在本机保存。
 
@@ -205,7 +205,7 @@ node tests/bridge-bench.cjs surfaces1 $env:PATTER_TEST_ROOT
 
 在 Windows x64 安装 .NET Framework 4.8 和 NSIS 3，按上文生成未启动的便携包，设置 MAKENSIS 为 makensis.exe 的绝对路径。然后在 studio 目录执行下面的命令。
 
-    node tools/release-installer.cjs $env:PATTER_PORTABLE_SLOT 9.4.1
-    node tests/release-installer.cjs $env:PATTER_PORTABLE_SLOT 9.4.1
+    node tools/release-installer.cjs $env:PATTER_PORTABLE_SLOT 9.4.2
+    node tests/release-installer.cjs $env:PATTER_PORTABLE_SLOT 9.4.2
 
 安装验收使用临时目录，快捷方式写入隔离位置，跳过系统卸载注册表。

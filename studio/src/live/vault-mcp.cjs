@@ -121,7 +121,9 @@ function session(url,signal,agent){
  return {discover,call:(name,args)=>send('tools/call',{name,arguments:args})}
 }
 
-function createMcp({db,engine,sha,confirm,importText,preview,consume,live}){
+function createMcp(env){
+ const {db,engine,sha,confirm,importText,preview,consume,live}=env
+ let sync
  const guard=engine('mcpRegistryGuard720'),skills=engine('skillEvolution720')
  db.exec('CREATE TABLE IF NOT EXISTS vault_mcp(id TEXT PRIMARY KEY,url TEXT UNIQUE NOT NULL,enabled INT NOT NULL,tools TEXT NOT NULL,pin TEXT NOT NULL);'+
   'CREATE TABLE IF NOT EXISTS vault_skills(name TEXT PRIMARY KEY,description TEXT NOT NULL,md TEXT NOT NULL,at INTEGER NOT NULL)')
@@ -261,6 +263,7 @@ function createMcp({db,engine,sha,confirm,importText,preview,consume,live}){
    op.controller.abort()
    return {stopped:true}
   }
+  if(p.action.startsWith('sync'))return (sync||=require('./sync-kit.cjs').createSyncKit({...env,endpoint,parse:skills.parseSkillMarkdown,checkSkill}))(p)
   if(p.action.startsWith('skill'))return manageSkill(p)
   if(p.action==='add'){
    const url=endpoint(p.url),id=randomUUID()

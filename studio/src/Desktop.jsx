@@ -22,6 +22,7 @@ function settle(el,from,ms=180) {
  moving.set(el,animation)
 }
 const symbols={
+ activity:'M2 12h5l3-8 4 16 3-8h5',
  home:'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9h18M9 9v11',
  compass:'M20.5 11.6a8.5 8.5 0 0 1-8.5 8.2c-1 0-2-.13-2.9-.37L4 21l.93-4.6a8 8 0 0 1-1.43-4.8 8.5 8.5 0 0 1 17 0ZM8.1 11.8h.1m3.75 0h.1m3.75 0h.1',
  ship:'M3 14l9-3.6 9 3.6-2 4M3 14l2 4M6 12.5V7h12v5.5M10 7V4h4v3M12 11v6M2.5 20Q5 18 7.3 20T12 20q2.4-2 4.8 0t4.7 0',
@@ -63,6 +64,30 @@ exports.kit=function kit(React){
  }
  function Toolbar({className='',children,...props}){
   return <header className={className} data-control="toolbar" data-crystal="toolbar" {...props}>{children}</header>
+ }
+ function WorkActions({p,Icon,access,openCommand,hudOpen,showHud,studio=false,editing=false}){
+  const route=require('./features/workbench/fleet-route.cjs')
+  const task=!editing&&(studio||p.route==='cockpit')&&route.attention(p.workspaceSlot,p.repo)
+  const prefix=studio?'studio-':'br-'
+  const pending=p.ready&&Number.isSafeInteger(p.pending)&&p.pending>=0?p.pending:null
+  const approval=pending?'待审批 '+pending:'审批'
+  return <div className="sk-commands" role="group" aria-label="工作台操作">
+   {!editing&&<>
+    {task&&<button data-testid="project-attention" className="sk-attention" aria-label={task.title} title={task.title}
+     onClick={()=>{route.request(p.workspaceSlot,true,task.pins);p.navigate('ops')}}><Icon n="ship"/><span>{task.demo?'示例 · ':''}{task.label}</span></button>}
+    {access.button}
+    <button data-testid="agent-hud-open" aria-haspopup="dialog" aria-expanded={!!hudOpen} onClick={showHud} title="查看项目接力、智能体状态、额度和请求" aria-label="Agent HUD">
+     <Icon n="activity"/><span>Agent HUD</span></button>
+    <button className={studio?'ps-search':''} data-testid={prefix+'command'} onClick={openCommand} aria-label="快速操作" aria-keyshortcuts="Control+k" aria-haspopup="dialog" title="快速操作 · Ctrl K">
+     <Icon n="search"/><span>快速操作</span><kbd>Ctrl K</kbd></button>
+   </>}
+   {!studio&&p.streaming&&p.route!=='cockpit'&&<button onClick={p.cockpit} aria-label="返回正在回复的会话" title="返回正在回复的会话"><Icon n="compass"/><span>正在回复</span></button>}
+   <button className={studio?'ps-ready':''} data-testid={prefix+'approvals'} data-ready={p.ready?'yes':'no'} onClick={p.approvals}
+    data-pending={!!pending} aria-label={approval} title={pending===null?'查看审批队列':pending?'有 '+pending+' 项待审批，点击查看':'暂无待审批事项，点击查看记录'}>
+    <Icon n="shield"/><span>{pending?'待审批':'审批'}</span>{!!pending&&<b className="sk-count">{pending}</b>}</button>
+   <button className={studio?'ps-icon':''} data-testid={prefix+'theme'} aria-label="切换主题" title={p.night?'切换浅色':'切换深色'} aria-pressed={!!p.night} onClick={p.toggleTheme}>
+    <Icon n={p.night?'sun':'moon'}/></button>
+  </div>
  }
  function Segmented({name,options,value,change,id,disabled,className='',buttonClass='',format=String}){
   const i=Math.max(0,options.findIndex(([k])=>k===value))
@@ -168,7 +193,7 @@ exports.kit=function kit(React){
    settle(node,{opacity:Math.min(.85,Number(value.opacity)),transform:'translateY('+(m.m42||4)+'px)'})
   },[which])
  }
- const items={Seal,Button,Toolbar,Segmented,Disclosure,Divider,useRail,useEntry}
+ const items={Seal,Button,Toolbar,WorkActions,Segmented,Disclosure,Divider,useRail,useEntry}
  registry.set(React,items)
  return items
 }

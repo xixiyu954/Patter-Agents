@@ -1,6 +1,6 @@
 'use strict'
 const path=require('node:path')
-const groups=new Map([[4,'vault'],[8,'vault'],[18,'vault'],[20,'vault'],[11,'relay'],[14,'relay'],[15,'relay'],[19,'relay'],[7,'media'],[10,'media'],[17,'media'],[9,'insights'],[12,'insights'],[16,'insights'],[21,'insights'],[22,'insights'],[23,'polish'],[24,'polish'],[25,'polish'],[26,'polish'],[27,'hub'],[28,'cabin']])
+const groups=new Map([[4,'vault'],[8,'vault'],[18,'vault'],[20,'vault'],[11,'relay'],[14,'relay'],[15,'relay'],[19,'relay'],[7,'media'],[10,'media'],[17,'media'],[9,'insights'],[12,'insights'],[16,'insights'],[21,'insights'],[22,'insights'],[23,'polish'],[24,'polish'],[25,'polish'],[26,'polish'],[27,'hub'],[28,'cabin'],[30,'jobs']])
 async function permitAudio(win,dialog,allowed,wc,permission,details){
  const valid=()=>win&&!win.isDestroyed()&&win.isVisible()&&wc===win.webContents&&permission==='media'
   &&details?.isMainFrame===true&&details.mediaTypes?.length===1&&details.mediaTypes[0]==='audio'
@@ -27,6 +27,7 @@ function createLive(env,overrides={}){
  const factories={
   cabin:ctx=>require('./cabin.cjs').createCabin(ctx),
   hub:ctx=>require('./hub.cjs').createHub({...ctx,model:p=>run({...p,round:17})}),
+  jobs:ctx=>require('./job-host.cjs').createJobs(ctx),
   polish:ctx=>require('./polish.cjs').createPolish(ctx),
   vault:ctx=>require('./vault.cjs').createVault(ctx),media:ctx=>require('./media.cjs').createMedia(ctx),
   relay:ctx=>require('./relay.cjs').createRelay(ctx),insights:ctx=>require('./insights.cjs').createInsights(ctx)
@@ -75,11 +76,11 @@ function createLive(env,overrides={}){
  }
  return {run,start,dispose}
 }
-function expose(electron,db,window,network){
+function expose(electron,db,window,network,reader){
  let service,stopped=false
  function get(){
   if(stopped||db.p621SchemaError)throw Error('数据库未就绪，请检查独立资料目录')
-  return service||=createLive({db:db.getRawDb(),owner:db,network,home:electron.app.getPath('userData'),electron,window})
+  return service||=createLive({db:db.getRawDb(),owner:db,network,home:electron.app.getPath('userData'),electron,window,reader})
  }
  const init=setTimeout(()=>{try{get().start()}catch{console.warn('工作室服务未启动，可稍后重试')}},1200)
  init.unref()

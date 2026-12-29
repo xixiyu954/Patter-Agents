@@ -38,6 +38,16 @@ internal static class RegressionTests
 
     internal static void Run()
     {
+        // A valid archive path must not fail because of its temporary file's suffix.
+        string deep = Path.GetFullPath("relay-long-" + Guid.NewGuid().ToString("N"));
+        if (deep.Length < 170) deep = deep.PadRight(170, 'x');
+        Directory.CreateDirectory(deep);
+        File.WriteAllText(Path.Combine(deep, "source.txt"), "原始现场");
+        StartHandoff(Project.Open(deep));
+        var reopened = Project.Existing(deep);
+        Expect(reopened.State.Owner == "Codex" && reopened.Docs[0] == Handoff, "深目录交接及重开");
+        Console.WriteLine("PASS long project path handoff and reopen");
+
         var release = NewProject("release");
         release.Begin("Codex", "源文件冻结", "");
         File.WriteAllText(Path.Combine(release.Root, "source.txt"), "未冻结的改动");

@@ -6,7 +6,7 @@ const groups=[
  [10,'语音工作间','voice','离线听写、朗读与打断','media'],
  [17,'本地模型','chip','发现本机服务，选择模型并提问','media'],
  [7,'网页动作','browser','在独立窗口录制并回放操作','media'],
- [8,'工具与技能','plug','连接 MCP 服务，选择工具和参数','vault'],
+ [8,'工具与技能','plug','同步技能与 MCP、核对差异、备份和恢复','vault'],
  [4,'工作区工具','folder','为本次任务划定可操作的目录','vault']]],
  ['协作与交付',[
  [19,'协作黑板','group','记录进度并交给下一位协作者','relay'],
@@ -16,7 +16,8 @@ const groups=[
  [25,'合并副本','merge','比较两份离线资料，另存为新目录','polish'],
  [18,'工作区快照','snapshot','保存文件状态，核对差异后恢复','vault']]],
  ['质量与运行',[
- [9,'用量与预算','coins','核对本月费用与本地推理用量','insights'],
+ [30,'终端与进程','process','本机诊断、取消与恢复','jobs'],
+ [9,'用量与预算','coins','核对近 24 小时用量、缓存命中与本月预算','insights'],
  [12,'结果对照','compare','文字逐项核对，或并排盲评两个本地视频','insights'],
  [23,'健康与恢复','health','检查上次退出、历史记录和本次内存变化','polish'],
  [16,'运行状态','pulse','查看本机服务与资料库的实际状态','insights'],
@@ -34,10 +35,11 @@ const routes=[
  ['离线资料核对','检查启动记录，预览差异，把旧资料另存为新副本。',[23,25,24]],
  ['交付前复核','留存工作区，比较两版结果，核对本机构建。',[18,12,22]]
 ]
-const aliases={4:'整理 去重 清理 文档',7:'html 浏览器 回放',8:'mcp skill 工具调用',9:'费用 账单 token',10:'录音 听写 麦克风 tts asr',11:'分享 文件夹',12:'评测 比较 评估 视频 盲评 A/B 运动 一致性',14:'闹钟 日程',15:'消息 复核',16:'诊断 健康',17:'ollama qwen openai 大模型 推理',18:'备份 恢复 还原',19:'看板 转交',20:'签名 扩展',21:'rss 压测 性能',22:'验收 版本 发布',23:'崩溃 重启 修复 健康 SQLite',24:'引用 证据 来源 页码 搜索 表格 TSV',25:'冲突 迁移 预检 升级 导出',26:'版本 签名 核验 更新 安装'}
+const aliases={30:'进程 终端 采样 恢复 取消 PID 资源 内存',4:'整理 去重 清理 文档',7:'html 浏览器 回放',8:'mcp skill 工具调用',9:'费用 账单 token',10:'录音 听写 麦克风 tts asr',11:'分享 文件夹',12:'评测 比较 评估 视频 盲评 A/B 运动 一致性',14:'闹钟 日程',15:'消息 复核',16:'诊断 健康',17:'ollama qwen openai 大模型 推理',18:'备份 恢复 还原',19:'看板 转交',20:'签名 扩展',21:'rss 压测 性能',22:'验收 版本 发布',23:'崩溃 重启 修复 健康 SQLite',24:'引用 证据 来源 页码 搜索 表格 TSV',25:'冲突 迁移 预检 升级 导出',26:'版本 签名 核验 更新 安装'}
 exports.matches=(item,query)=>[String(item[0]).padStart(2,'0'),item[1],item[3],aliases[item[0]]].join(' ').toLowerCase().includes(query.trim().toLowerCase())
 exports.items=items
 exports.icons={
+ process:'M3 4h18v16H3z M6 9l3 3-3 3 M12 15h5',
  health:'M20 11a8 8 0 1 1-4-7M20 3v6h-6M6 12h3l2-4 2 8 2-4h3',
  cite:'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4',
  merge:'M3 4h6v5H3zM15 4h6v5h-6zM6 9v3h12V9m-6 3v4m-4 0h8v5H8z',
@@ -68,7 +70,7 @@ exports.createTools=function(React,Icon){
    <p className="lv-guide"><Icon n="pin"/>打开工具后，点击右上角的图钉。最多可以固定四项。</p>
   </div>
  }
- const views={overview:Overview,polish:require('./Polish.jsx')(React,Icon),
+ const views={overview:Overview,jobs:require('./Jobs.jsx')(React,Icon),polish:require('./Polish.jsx')(React,Icon),
   insights:require('./Insights.jsx')(React),relay:require('./Relay.jsx')(React),
   media:require('./Media.jsx')(React),vault:require('./Vault.jsx')(React)
  }

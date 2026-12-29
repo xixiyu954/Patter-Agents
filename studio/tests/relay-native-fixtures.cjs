@@ -1,6 +1,6 @@
 'use strict'
 // Explicit Windows UI regression only. These are offline WinForms stand-ins, never installed clients.
-// From the studio directory run node tests/relay-native-fixtures.cjs --offline-fixtures <outside-repo-evidence>
+// From the studio directory run node tests/relay-native-fixtures.cjs --offline-fixtures <outside-repo-evidence> [--check-focus]
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {spawn,execFileSync}=require('node:child_process'),{randomUUID}=require('node:crypto')
 const {setTimeout:delay}=require('node:timers/promises')
@@ -13,10 +13,12 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 class Sample : Form {
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  protected override bool ShowWithoutActivation {get{return true;}}
  [STAThread] public static void Main(string[] args) {
   SetThreadDpiAwarenessContext(new IntPtr(-4));
   var f=new Sample { Text=args[0],StartPosition=FormStartPosition.Manual,ShowInTaskbar=false };
+  if(args[1]=="tool")f.FormBorderStyle=FormBorderStyle.FixedToolWindow;
   var work=Screen.PrimaryScreen.WorkingArea;
   bool owner=args[1]=="owner";
   int minimum=owner?work.Width/2+16:(args[1]=="oversize"?work.Width/2+60:360);
@@ -27,6 +29,7 @@ class Sample : Form {
   string last="";
   timer.Tick+=(sender,e)=>{
     if(File.Exists(args[2]+".stop")){f.Close();return;}
+    if(GetForegroundWindow()==f.Handle&&!File.Exists(args[2]+".active")) File.WriteAllText(args[2]+".active","yes");
     var r=f.Bounds;
     string s=String.Join(",",f.Handle.ToInt64(),r.Left,r.Top,r.Right,r.Bottom,f.Visible?1:0,work.Width,work.Right);
     if(s!=last){last=s;File.WriteAllText(args[2],s);}
@@ -78,22 +81,41 @@ async function main(){
    assert.ok(hwnd&&width>=1100)
    return {hwnd,bounds:[left,top,right,bottom],visible,width,edge}
   }
-  return {read,caption,stop}
+  return {read,caption,stop,activated:()=>fs.existsSync(state+'.active')}
  }
  try{
   const owner=await start('owner/Fixture.exe','owner')
-  for(const [agent,file,role] of [['Antigravity','Antigravity/Antigravity.exe','normal'],['Claude Code','Claude/app-1/Claude.exe','normal'],['Claude Code','Claude/app-2/Claude.exe','oversize']]){
+  for(const [agent,file,role] of [['Antigravity','Antigravity/Antigravity.exe','normal'],['Claude Code','Claude/app-1/Claude.exe','normal'],['Codex','WindowsApps/OpenAI.Codex_fixture/Codex.exe','normal'],
+     ['Claude Code','AnthropicClaude/app/Claude.exe','normal'],['Claude Code','Claude/app-2/Claude.exe','oversize'],
+     ['Claude Code','AnthropicClaude/palette/Claude.exe','tool']]){
    const sample=await start(file,role)
    const get=()=>[owner.read(),sample.read()].map(({bounds,visible})=>({bounds,visible}))
    const before=get()
    const args={agent,revision,client:sample.read().hwnd,caption:sample.caption,owner:owner.read().hwnd,minWidth:Math.floor(owner.read().width/2)}
-   assert.ok(invoke({action:'windows',revision,agent}).windows.some(w=>w.client===args.client&&w.caption===args.caption))
-   const row={fixturePath:file,role,before,matched:true}
+   const matched=invoke({action:'windows',revision,agent}).windows.some(w=>w.client===args.client&&w.caption===args.caption)
+   assert.equal(matched,role!=='tool')
+   const row={fixturePath:file,role,before,matched}
    report.cases.push(row)
-   if(role==='oversize'){
+   assert.throws(()=>invoke({...args,caption:sample.caption+' stale',action:'focus'}),/窗口已变化/)
+   if(role==='tool'){
+    assert.throws(()=>invoke({...args,action:'dock'}),/窗口已变化/)
+    row.rejected=true
+   }else if(role==='oversize'){
     assert.throws(()=>invoke({...args,action:'dock'}),/无法在当前屏幕内并排/)
     row.rejected=true
    }else{
+    if(process.argv.includes('--check-focus')){
+     // Never force foreground activation if Windows rejects the normal request.
+     const already=sample.activated()
+     try {
+      invoke({...args,action:'focus'})
+      for(let i=0;i<12&&!sample.activated();i++)await delay(50)
+      row.focus=already?'already active':sample.activated()?'observed':'not observed'
+     } catch(e) {
+      if(!/系统未切换窗口/.test(e.message))throw e
+      row.focus='not permitted'
+     }
+    }
     const {placement}=invoke({...args,action:'dock'})
     await delay(180)
     row.dock=get()

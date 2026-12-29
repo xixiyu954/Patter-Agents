@@ -94,8 +94,17 @@ namespace Relay
         public static Project Open(string folder) { return new Project(folder,true); }
         public static Project Existing(string folder) { return new Project(folder,false); }
         private IDisposable Guard() {
-            try { return new FileStream(Local(".LOCK.guard"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
-            catch(IOException) { throw new InvalidOperationException("另一个窗口正在保存，请稍后刷新。"); }
+            // Polling a second window can hold this file briefly. Retry acquisition only,
+            // before reading the current revision or performing any writes.
+            for (int attempt=0;;attempt++) {
+                try { return new FileStream(Local(".LOCK.guard"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
+                catch(IOException error) {
+                    const int SharingViolation=32;
+                    if ((error.HResult & 0xffff)!=SharingViolation || attempt>=5)
+                        throw new InvalidOperationException("另一个窗口正在保存，请稍后刷新。",error);
+                    System.Threading.Thread.Sleep(20 << attempt);
+                }
+            }
         }
         internal static void Require(bool condition,string message) { if(!condition)throw new InvalidOperationException(message); }
         private static string Now() { return DateTimeOffset.Now.ToString("o"); }
@@ -138,13 +147,16 @@ namespace Relay
         private static void Atomic(string path,byte[] bytes) {
             Snapshot.SafePath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            string temp=path+".tmp-"+NewId();
+            // Keep the atomic rename on the same volume without appending a GUID
+            // to the already long ARCHIVE/<packet>.confirmed.json path.
+            string temp=Path.Combine(Path.GetDirectoryName(path),".tmp-"+NewId());
+            bool created=false;
             try {
                 using(var stream=new FileStream(temp, FileMode.CreateNew,FileAccess.Write, FileShare.None)) {
-                    stream.Write(bytes,0,bytes.Length); stream.Flush(true);
+                    created=true; stream.Write(bytes,0,bytes.Length); stream.Flush(true);
                 }
                 if(File.Exists(path)) File.Replace(temp,path,null); else File.Move(temp,path);
-            } finally { if(File.Exists(temp))File.Delete(temp); }
+            } finally { if(created && File.Exists(temp))File.Delete(temp); }
         }
         private void Commit() {
             CheckDoc(1,docs[1]);

@@ -1,0 +1,31 @@
+html .p6-shell[data-studio=active] :is(dialog[open],section[data-page]):is(#agent-hud-surface,#fleet-shared-surface).pp-sheet.agent-hud .rw{
+& .rw-journal,& .rw-file-choices,& .rw-diff-review,& .rw-note-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere}
+& .rw-journal{border-top:1px solid var(--pw-line);padding-top:15px;margin-top:6px}
+& .rw-journal-filters,& .rw-file-select{display:grid;grid-template-columns:minmax(0,1fr) minmax(116px,26%);gap:8px;align-items:center}
+& .rw-file-select{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) max-content}
+& .rw-journal ol{list-style:none;padding:0 0 0 6px;margin:0}
+& .rw-journal li{display:grid;gap:5px;position:relative;grid-template-columns:minmax(0,1fr);padding:7px 0 16px 17px;border-left:1px solid var(--pw-line)}
+& .rw-journal li::before{content:"";position:absolute;inset:14px auto auto -4.5px;width:8px;height:8px;background:var(--pw-muted);border-radius:50%}
+& .rw-journal li:is([data-group=handoff],[data-group=snapshot])::before{background:var(--pw-accent)}
+& .rw-journal li:is([data-group=evidence],[data-group=approval])::before{background:var(--rw-success)}
+& .rw-journal p,& .rw-diff-note p{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin:0}
+& .rw-files>div{flex-wrap:wrap}
+& .rw-files code{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+& .rw-handoff-digest{padding-block:6px;border-block:1px solid var(--pw-line)}
+& .rw-handoff-digest pre.rw-digest-body{font:inherit;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
+& .rw-handoff-digest .rw-actions{margin:8px 0}
+& .rw-utility .rw-pin-item .rw-path{display:grid;gap:2px;white-space:normal;overflow-wrap:anywhere}
+& .rw-file-choices{padding-bottom:10px;border-bottom:1px solid var(--pw-line)}
+& .rw-file-select :is(input,select),& .rw-journal-filters :is(input,select){min-width:0;width:100%}
+& .rw-diff-rows{max-height:34vh;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;border-radius:9px}
+& .rw-diff-rows button[data-sign]{display:grid;width:100%;height:auto;min-height:30px;grid-template-columns:74px minmax(0,1fr);align-items:baseline;padding:5px 9px;gap:10px;text-align:left;border:none;border-radius:0;box-shadow:none;line-height:1.6;background:color-mix(in srgb,var(--row) 10%,transparent);color:var(--pw-text);transition:background-color .12s ease}
+& .rw-diff-rows button[data-sign="+"]{--row:var(--rw-success)}
+& .rw-diff-rows button[data-sign="-"]{--row:color-mix(in srgb,var(--pw-text) 38%,#e84a57)}
+& .rw-diff-rows span{font:12px/1.6 Consolas,monospace;text-align:right;color:var(--row);white-space:pre}
+& .rw-diff-rows code{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 Consolas,"Microsoft YaHei UI",monospace;user-select:text}
+& .rw-diff-rows button[data-sign]:is(:hover,:focus-visible,[aria-pressed=true]){background:color-mix(in srgb,var(--row) 21%,transparent);box-shadow:inset 3px 0 var(--row);outline-offset:-2px}
+& .rw-diff-note{border-top:1px solid var(--pw-line);padding:8px 0;display:grid;gap:5px}
+& .rw-diff-note:not([data-location=exact]) small{color:var(--rw-alert)}
+@container(max-width:455px){& .rw-file-select,& .rw-journal-filters{grid-template-columns:minmax(0,1fr)}& .rw-diff-rows button[data-sign]{grid-template-columns:53px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){& .rw-diff-rows button[data-sign]{transition:none}}
+}

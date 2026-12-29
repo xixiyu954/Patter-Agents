@@ -210,3 +210,21 @@ html .p6-shell[data-studio=active] .ps.ps-stage {
 .p6-shell .br:has(.ps-review) .br-rail {position:relative;z-index:6;}
 .p6-shell .br:has(.ps-review) .ps.ps-stage {left:var(--railNow,176px);}
 .p6-shell .br:has(.br-rail[data-folded=true]) .ps.ps-stage {left:var(--railSlim,76px);}
+
+.p6-shell .ps.ps-stage #planning{
+ & .titlebar{flex-wrap:wrap;column-gap:14px;row-gap:6px}
+ & .titlebar #summary{display:block;order:4;flex:1 0 100%;width:100%;max-width:none;max-height:4.6em;min-height:0;height:auto;
+  text-align:left;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;line-height:1.55;padding:0 2px;font-size:13px}
+ & .titlebar #summary:hover{color:var(--accent)}
+ & .titlebar #summary:focus-visible{outline:2px solid var(--accent)}
+ & .work .node strong{white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:760px) or (max-height:600px){
+ .p6-shell .ps.ps-stage #planning{
+  & .titlebar #summary{max-height:3.1em}
+  & .titlebar h2{font-size:18px}
+  & .actions{gap:8px;padding-top:8px}
+  & .actions #plan-status{order:initial;flex:1 1 165px;font-size:12px}
+ }
+ .p6-shell .ps.ps-stage #ps-main .rail{margin-block:6px 8px}
+}

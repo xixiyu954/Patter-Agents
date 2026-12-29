@@ -401,6 +401,18 @@ namespace Relay
             Require(History().Any(h=>h.StartsWith(sha+" ")) && index>=0 && index<Names.Length,"无效的快照或文档。");
             return Snapshot.Read(root,sha,".workbench/"+Names[index]);
         }
+        internal object CompareSource(string sha,string file,string baseline) {
+            var list=History();
+            int index=Array.FindIndex(list,h=>h.StartsWith(sha+" ",StringComparison.Ordinal));
+            Require(sha!=null && sha.Length==40 && index>=0,"无效的快照。");
+            if(baseline!=null)Require(baseline.Length==40 && index+1<list.Length && list[index+1].StartsWith(baseline+" ",StringComparison.Ordinal),"请选择该项目相邻的快照。");
+            return Snapshot.CompareSource(root,sha,file,baseline,CheckFile);
+        }
+        public string[] ReadSnapshotDocs(string sha,out string[] history) {
+            history=History();
+            Require(history.Any(h=>h.StartsWith(sha+" ")),"无效的快照或文档。");
+            return Snapshot.ReadMany(root,sha,Names.Select(n=>".workbench/"+n).ToArray());
+        }
     }
     public sealed partial class Project {
         public string Guide(bool closing) {

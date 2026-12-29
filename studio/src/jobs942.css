@@ -1,0 +1,20 @@
+/* Inherit tool-sheet tokens and native keyboard focus in both themes. */
+.ps .live-pane .jobs942 {font-variant-numeric:tabular-nums;gap:20px}
+.ps .jobs942-process {display:grid;gap:10px;padding-block:14px;border-block:1px solid var(--line)}
+.ps .jobs942-process .lv-row {gap:6px 18px;color:var(--muted);font-size:13px}
+.ps .jobs942-count {margin-inline-start:auto}
+.ps .jobs942-process dl {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin:0}
+.ps .jobs942-process dt {font-size:13px;color:var(--muted)}
+.ps .jobs942-process dd {margin:0;font-size:21px;font-weight:580;line-height:1.45}
+.ps .jobs942-output {max-height:clamp(160px,29vh,300px);margin-top:8px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
+.ps .jobs942-output:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.ps .jobs942-output table {border-spacing:0;width:100%;text-align:end;font:13px/1.6 Consolas,monospace}
+.ps .jobs942-output :is(th,td) {padding:5px 8px;white-space:nowrap;border-bottom:1px solid var(--subtle)}
+.ps .jobs942-output th {position:sticky;top:0;background:var(--base);color:var(--muted);font:500 13px/1.6 var(--sans);text-align:inherit}
+.ps .jobs942-output :is(th,td):first-child {text-align:start}
+.ps .jobs942-output tbody tr:hover {background:var(--hover)}
+.ps .live-pane .jobs942-note {padding:10px 0}
+@container live (max-width:460px) {
+ .ps .jobs942>.lv-row>.lv-fill {flex-basis:100%}
+ .ps .jobs942-output :is(th,td) {padding-inline:5px}
+}

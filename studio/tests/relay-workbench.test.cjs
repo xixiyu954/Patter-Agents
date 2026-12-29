@@ -8,7 +8,7 @@ const files=bundle(temp)
 const dialog={showOpenDialog:async()=>({canceled:false,filePaths:[path.join(temp,'项目 A')]}),showMessageBox:async()=>({response:1})}
 const run=createWorkbench({app:{getPath:()=>temp},dialog},()=>({}),files,temp)
 const handoff="## 已完成\n建立目录\n## 改动文件\napp.js\n## 未解决\n无\n## 下一步\n跑测试"
-test.after(()=>{if(fs.realpathSync(temp)===path.resolve(temp)&&path.basename(temp).startsWith('RP-'))fs.rmSync(temp,{recursive:true,force:true})})
+test.after(()=>{run.disposeReader();if(fs.realpathSync(temp)===path.resolve(temp)&&path.basename(temp).startsWith('RP-'))fs.rmSync(temp,{recursive:true,force:true,maxRetries:5,retryDelay:100})})
 test('HUD registers a selectable local Relay panel',()=>assert.equal(require('../src/agent-hud-model.cjs').validTab('workbench'),'workbench'))
 test('the Patter package has one UI and no standalone Relay launcher',async()=>{
  assert.equal(fs.existsSync(path.join(temp,'relay','RelayWorkbench.exe')),false)
@@ -33,7 +33,7 @@ test('a source preview under Git keeps its demo out of the checkout',async()=>{
  const repo=path.join(temp,'source'),home=path.join(repo,'profile'),documents=path.join(temp,'docs')
  fs.mkdirSync(path.join(repo,'.git'),{recursive:true})
  const demo=createWorkbench({app:{getPath:key=>key==='userData'?home:documents},dialog},()=>({}),files,temp)
- const data=await demo({action:'demo'})
+ const data=await demo({action:'demo'}).finally(demo.disposeReader)
  assert.equal(path.dirname(data.root),fs.realpathSync.native(path.join(documents,'Patter','Relay Samples')))
  assert.equal(data.demo,true)
  assert.deepEqual(fs.readdirSync(repo),['.git'])
@@ -210,6 +210,9 @@ test('one actual Relay engine handles check, blocker, handoff review, human take
  assert.equal(fs.readFileSync(ledger,'utf8'),'{"bad":true}')
  fs.writeFileSync(ledger,previous)
  assert.equal((await run({action:'status'})).revision,r.revision)
+ const tight=createWorkbench({app:{getPath:()=>temp},dialog},()=>({}),files,temp,{timeoutMs:1})
+ await assert.rejects(tight({action:'demo'}),/超时/)
+ assert.equal(await tight({action:'status'}),null)
  fs.appendFileSync(path.join(temp,'relay','RelayHost.exe'),'invalid')
  await assert.rejects(run({action:'status'}),/校验/)
 })

@@ -79,7 +79,7 @@ function createInsights(ctx){
    add('SQLite 一致性',ok,ok?'快速检查正常':'存在异常，先备份独立资料')
   }catch{add('资料库访问',false,'数据库不可读，请检查资料目录')}
   const available=ctx.available?.()||[]
-  add('工具接线',available.length===7,available.length+' / 7 组服务可用')
+  add('工具接线',available.length===8,available.length+' / 8 组服务可用')
   try{await fs.access(ctx.home,require('node:fs').constants.W_OK);add('资料位置',true,'当前便携版独立目录可写')}catch{add('资料位置',false,'没有写入权限')}
   const version=app.getVersion()
   if(full){
@@ -88,7 +88,7 @@ function createInsights(ctx){
     const manifest=JSON.parse(await fs.readFile(path.join(root,'studio-integrity.json'),'utf8'))
     const scan=await verifyFiles(root,manifest.files)
     const paths=Object.keys(manifest.files)
-    const mandatory=['package.json','out/main/index.js','out/preload/index.js','out/renderer-v55/assets/extension-v55.js','out/renderer-v55/assets/home.css',...['index','media','vault','relay','insights','monitor','polish','polish-worker','hub','hub-core','cabin','loopback','transcript'].map(n=>'out/main/p621/live/'+n+'.cjs')]
+    const mandatory=['package.json','out/main/index.js','out/preload/index.js','out/renderer-v55/assets/extension-v55.js','out/renderer-v55/assets/home.css',...['index','media','vault','relay','insights','monitor','polish','polish-worker','hub','hub-core','cabin','loopback','transcript','job-host','job-worker','sync-kit','sync-project','relay-reader'].map(n=>'out/main/p621/live/'+n+'.cjs')]
     add('程序文件完整性',scan.ok&&manifest.version===version&&paths.length>=70&&mandatory.every(key=>paths.includes(key)),scan.checked+' / '+paths.length+' 个文件与打包清单相符')
     const meta=JSON.parse(await fs.readFile(path.join(root,'package.json'),'utf8'))
     add('独立构建',app.isPackaged&&meta.patterPreview===true&&meta.version===version,version+' · '+(meta.patterPreview?'独立资料':'检查更新设置'))

@@ -10,9 +10,13 @@ module.exports=function createTools(React,{Btn,Mark,Search,tid}){
     {data&&!data.demo&&!pinned&&!m.mismatch&&!m.stale&&<Btn id="pin" icon="folder" disabled={favorites.length>=6} onClick={()=>favorite()}>固定当前项目</Btn>}</div>
    {favorites.map((root,i)=>{
     const current=pathKey(data?.root)===pathKey(root)
-    return <div className="rw-line" key={root}>
-     <div className="rw-path"><b>{nameOf({root})}</b><small className="rw-path" title={root}>{root}</small></div>
+    const info=m.visits?.[pathKey(root)]
+    return <div className="rw-line rw-pin-item" key={root}>
+     <div className="rw-path"><b>{nameOf({root})}</b><small className="rw-path" title={root}>{root}</small>
+      {info&&!(current&&(m.stale||m.watchError))?<><span>{[info.branch,info.id,info.title,info.agent].filter(Boolean).join(' · ')}</span>
+       <small {...tid('pin-status-'+i)}>{[info.label,info.pending?info.pending+' 条传话待处理':''].filter(Boolean).join(' · ')||'未发现待办'}　·　上次核对 {new Date(info.checkedAt).toLocaleString('zh-CN')}</small></>:<small>待核对 · 选择目录后读取</small>}</div>
      <div className="rw-actions">{current?<small>当前项目</small>:<Btn id={'open-pin-'+i} disabled={!!data?.docked} onClick={()=>run('choose',{initial:root})}>选择</Btn>}
+      {info&&!current&&<Btn id={'refresh-pin-'+i} onClick={()=>m.refreshPin(root)}>重新核对</Btn>}
       <Btn id={'unpin-'+i} aria-label={'取消固定 '+nameOf({root})} onClick={()=>favorite(root)}>取消固定</Btn></div>
     </div>
    })}

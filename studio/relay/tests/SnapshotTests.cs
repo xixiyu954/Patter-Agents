@@ -100,6 +100,7 @@ namespace Relay
             Expect(Snapshot.Read(root, first, "src/样例.txt") == "第一版"
                 && Snapshot.Read(root, second, "src/样例.txt") == "第二版", "immutable history");
             Expect(Snapshot.Read(root, second, "missing.md") == "", "absent path");
+            Expect(Snapshot.ReadMany(root, first, new[] { doc, "src\\样例.txt", "missing.md" }).SequenceEqual(new[] { content, "第一版", "" }), "batch read matches single read");
             return first;
         }
 

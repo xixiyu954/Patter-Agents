@@ -45,7 +45,6 @@
  .ps main{padding-bottom:12px}
 }
 @media(max-width:920px){
- .ps .ps-search{display:none}
  .ps header{padding-right:148px}
  .ps .rail li+li:before{margin-inline:6px}
 }

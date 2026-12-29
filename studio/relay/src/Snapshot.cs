@@ -289,25 +289,103 @@ namespace Relay
             }
         }
 
+        private static byte[] TextBlob(Commit commit,string file,int limit)
+        {
+            if(commit==null)throw new InvalidOperationException("快照不可用。");
+            var entry=commit[file];
+            if(entry==null)return null;
+            var blob=entry.Target as Blob;
+            if(blob==null || blob.Size>limit || (entry.Mode!=Mode.NonExecutableFile && entry.Mode!=Mode.ExecutableFile))
+                throw new InvalidOperationException("仅支持 192 KiB 以内的普通文本文件。");
+            using(var stream=blob.GetContentStream())
+            using(var memory=new MemoryStream()) {stream.CopyTo(memory);return memory.ToArray();}
+        }
+        // Only offer text in the current project's own snapshot allow-list.
+        // Never pass a renderer-supplied relative path directly to the filesystem.
+        internal static object CompareSource(string root,string sha,string file,string baseline,Action<string,string> check)
+        {
+            CheckRoot(root);
+            const int limit=192*1024;
+            var extensions=new HashSet<string>(".txt .md .mdx .rst .js .jsx .cjs .mjs .ts .tsx .vue .css .scss .html .cs .cpp .h .c .rs .java .go .py .rb .sql .sh .ps1 .swift .kt .json .yaml .yml .toml".Split(' '),StringComparer.OrdinalIgnoreCase);
+            Func<string,bool> allowed=p=>!String.IsNullOrEmpty(p) && p.Length<=512 && !p.Any(Char.IsControl)
+                && p.IndexOfAny(new[]{':','\\'})<0 && !PrivateFolder(p)
+                && !p.Split('/').Any(t=>t.Length==0 || t.StartsWith(".",StringComparison.Ordinal) || PrivateFile(t))
+                && extensions.Contains(Path.GetExtension(p));
+            if(baseline!=null) {
+                using(var repo=new Repository(root)) {
+                    var previous=repo.Lookup<Commit>(new ObjectId(baseline));
+                    var current=repo.Lookup<Commit>(new ObjectId(sha));
+                    if(previous==null || current==null || current.Parents.FirstOrDefault()==null || current.Parents.First().Sha!=baseline)
+                        throw new InvalidOperationException("快照链已变动，请刷新。");
+                    var changed=repo.Diff.Compare<TreeChanges>(previous.Tree,current.Tree)
+                        .SelectMany(x=>new[]{x.Path,x.OldPath}).Where(allowed).Distinct(StringComparer.Ordinal).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
+                    if(String.IsNullOrEmpty(file))return new {files=changed.Take(2000).ToArray(),total=changed.Length};
+                    if(!changed.Contains(file,StringComparer.Ordinal))throw new InvalidOperationException("请选择这两次冻结之间改动的项目文本。");
+                    return TextPair(file,sha,baseline,TextBlob(previous,file,limit),TextBlob(current,file,limit),check);
+                }
+            }
+            var candidates=Files(root).Where(f=>extensions.Contains(Path.GetExtension(f)))
+                .Select(f=>new {full=f,rel=f.Substring(root.Length+1).Replace('\\','/')})
+                .Where(x=>allowed(x.rel)).ToArray();
+            if(String.IsNullOrEmpty(file)) {
+                return new {files=candidates.Select(x=>x.rel).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).Take(2000).ToArray(),total=candidates.Length};
+            }
+            var source=candidates.SingleOrDefault(x=>String.Equals(x.rel,file,StringComparison.Ordinal));
+            if(source==null)throw new InvalidOperationException("文件不存在或不属于可核对的项目文本。");
+            byte[] oldBytes;
+            using(var repo=new Repository(root))oldBytes=TextBlob(repo.Lookup<Commit>(new ObjectId(sha)),file,limit);
+            if(new FileInfo(source.full).Length>limit)throw new InvalidOperationException("当前文件超过 192 KiB。");
+            var live=ReadStable(source.full);
+            if(live.Length>limit)throw new InvalidOperationException("当前文件超过 192 KiB。");
+            return TextPair(file,sha,null,oldBytes,live,check);
+        }
+        private static object TextPair(string file,string sha,string baseline,byte[] oldBytes,byte[] live,Action<string,string> check)
+        {
+            bool added=oldBytes==null,deleted=live==null;
+            if(added)oldBytes=new byte[0];
+            if(deleted)live=new byte[0];
+            if(live.Contains((byte)0) || oldBytes.Contains((byte)0))
+                throw new InvalidOperationException("仅支持不含空字节的 UTF-8 文本。");
+            var utf8=new UTF8Encoding(false,true);
+            string before=utf8.GetString(oldBytes).TrimStart('\uFEFF'),after=utf8.GetString(live).TrimStart('\uFEFF');
+            check(file,before);
+            check(file,after);
+            return new {file,sha,baseline,before,after,added,deleted,version=sha+":"+(baseline??"work")+":"+Digest(oldBytes)+":"+Digest(live)};
+        }
+
+        private static string ReadBlob(Commit commit, string path)
+        {
+            if (commit == null || String.IsNullOrWhiteSpace(path)) return "";
+            TreeEntry entry = commit[path.Replace('\\', '/')];
+            Blob blob = entry == null ? null : entry.Target as Blob;
+            if (blob == null) return "";
+            using (var stream = blob.GetContentStream())
+            using (var memory = new MemoryStream())
+            {
+                stream.CopyTo(memory);
+                byte[] bytes = memory.ToArray();
+                if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf) bytes = bytes.Skip(3).ToArray();
+                return Encoding.UTF8.GetString(bytes);
+            }
+        }
+
         internal static string Read(string root, string sha, string path)
         {
             if (String.IsNullOrWhiteSpace(sha) || String.IsNullOrWhiteSpace(path)) return "";
             CheckRoot(root);
             using (var repo = new Repository(Full(root)))
+                return ReadBlob(repo.Lookup<Commit>(sha), path);
+        }
+
+        internal static string[] ReadMany(string root, string sha, string[] paths)
+        {
+            if (paths == null || paths.Length == 0) return new string[0];
+            if (String.IsNullOrWhiteSpace(sha)) return paths.Select(_ => "").ToArray();
+            CheckRoot(root);
+            using (var repo = new Repository(Full(root)))
             {
                 Commit commit = repo.Lookup<Commit>(sha);
-                if (commit == null) return "";
-                TreeEntry entry = commit[path.Replace('\\', '/')];
-                Blob blob = entry == null ? null : entry.Target as Blob;
-                if (blob == null) return "";
-                using (var stream = blob.GetContentStream())
-                using (var memory = new MemoryStream())
-                {
-                    stream.CopyTo(memory);
-                    byte[] bytes = memory.ToArray();
-                    if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf) bytes = bytes.Skip(3).ToArray();
-                    return Encoding.UTF8.GetString(bytes);
-                }
+                return paths.Select(path => ReadBlob(commit, path)).ToArray();
             }
         }
 

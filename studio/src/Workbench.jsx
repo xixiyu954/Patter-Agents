@@ -20,6 +20,7 @@ module.exports=function createWorkbenchPanel(React,Icon,BrandMark){
   return <section className="rw-section"><div className="rw-line"><h3>{title}</h3>{tag&&<small>{tag}</small>}</div>{children}</section>
  }
  const {Trace,Lanes,Checklist,Files,triage}=require('./RelayDesk.jsx')(React,{Btn,Section,Icon,Mark,tid})
+ const {Brief}=require('./RelayReview.jsx')(React,{Btn,tid})
  const Timeline=require('./RelayTimeline.jsx')(React,{tid,Btn,Mark})
  const {Archive,HandoffEditor,Search}=require('./RelayReaders.jsx')(React,{Btn,Section,Icon,Mark,tid,Checklist})
  const {Highlights,Inbox,Corrections,Quotation}=require('./RelayExchange.jsx')(React,{Btn,Section,Icon,Mark,tid,Search})
@@ -96,7 +97,7 @@ module.exports=function createWorkbenchPanel(React,Icon,BrandMark){
   </div>
   if(m.inFleet)return <div className="rw-stack ft-work">
    <div className="rw-line"><b>{node?'节点记录 · '+node.Id:board?'协作概览':'本轮工作'}</b>{filters}</div>
-   {view==='time'?<Timeline key={data.revision} data={data} nodes={rows} onPick={locate} selected={selected}/>:view==='lanes'?<Lanes m={m} rows={rows}/>:null}
+   {view==='time'?<Timeline m={m} key={data.revision} data={data} nodes={rows} onPick={locate} selected={selected}/>:view==='lanes'?<Lanes m={m} rows={rows}/>:null}
    {node?<Trace key={node.Id} m={m} node={node} subset={subset} onAll={()=>limit(null)}/>:!board?children:null}
   </div>
   return <div className={board?'rw-stack rw-board':children||node?'rw-pair rw-tasks':'rw-stack'}>
@@ -106,7 +107,7 @@ module.exports=function createWorkbenchPanel(React,Icon,BrandMark){
    {data.nodes.length>2&&<Search id="find-branch" label="查找任务、执行人或卡点" value={query} set={search}/>}
    {!rows.length&&<div className="rw-blank">{view==='pending'&&!query?'当前没有待审核、待接手、阻塞或待抽查的任务。':'没有匹配的分支'}<Btn id="reset-branches" onClick={()=>change('tree')}>清除筛选</Btn></div>}
    {view==='pending'&&rows.length>0&&<small>{m.review?'待你核对接力包':m.queued?'等待指定写者领取':m.blocked?'请处理阻塞，或将卡点随任务交给下一位':data.canFinish?'有 '+data.pendingCount+' 条传话待处理':'请先完成现场抽查'}</small>}
-   {view==='time'?<Timeline key={query+':'+data.revision} data={data} nodes={rows} onPick={locate} selected={selected}/>:board?<Lanes m={m} rows={rows}/>:<div className="rw-tree">
+   {view==='time'?<Timeline m={m} key={query+':'+data.revision} data={data} nodes={rows} onPick={locate} selected={selected}/>:board?<Lanes m={m} rows={rows}/>:<div className="rw-tree">
     {rows.map(n=>{
      let depth=0,parent=byId.get(n.ParentId)
      while(parent&&depth<4){depth++;parent=byId.get(parent.ParentId)}
@@ -169,8 +170,15 @@ module.exports=function createWorkbenchPanel(React,Icon,BrandMark){
   const [utility,openUtility]=React.useState('')
   const [noteQuery,findNote]=React.useState('')
   const utilityButton=React.useRef(null)
+  const openedPins=React.useRef(0)
   React.useLayoutEffect(()=>{openUtility('');findNote('')},[data?.key])
   React.useLayoutEffect(()=>{if(confirm||stale||mismatch||data?.docked)openUtility('')},[confirm,stale,mismatch,data?.docked])
+  React.useLayoutEffect(()=>{
+   if(m.pinRequest&&m.pinRequest!==openedPins.current){
+    openedPins.current=m.pinRequest
+    if(!confirm&&!stale&&!mismatch&&!data?.docked)openUtility('favorites')
+   }
+  },[m.pinRequest])
   const toggle=key=>e=>{utilityButton.current=e.currentTarget;openUtility(old=>old===key?'':key)}
   const field=(k,label,value='',max=1200,rows=2,placeholder='')=>{
    const props={...tid('input-'+k),maxLength:max,value:draft[k]??value,onChange:e=>edit(k,e.target.value),placeholder}
@@ -249,7 +257,8 @@ module.exports=function createWorkbenchPanel(React,Icon,BrandMark){
      <dt>验证证据</dt><dd>{active.Evidence?.join('\n')||'尚未验证，请先抽查。'}</dd>
     </dl>
     {active.Blocker&&<p className="rw-reason">保留阻塞　{active.Blocker}</p>}
-    <Files data={data}/>
+    <Files data={data} open={m.compareArtifact}/>
+    <Brief m={m}/>
     {data.reviewChanged?<p className="rw-reason" role="status">冻结后共享文档、快照或接力资料已变动。请核对原包，退回修订后重新冻结。</p>:
      review&&<label className="rw-tick"><input type="checkbox" {...tid('reviewed')} checked={approved} onChange={e=>approve(e.target.checked)}/>我已核对项目、变更、证据和{queued?'接手者':'快照'}</label>}
     <div className="rw-actions">
@@ -284,6 +293,7 @@ module.exports=function createWorkbenchPanel(React,Icon,BrandMark){
     </Section>
     <div className="rw-stack rw-full">
      <Highlights m={m}/>
+     <Brief m={m}/>
      {!ready&&<small>{changed?'请先保存上方交接单。':'请更新交接单，内容须与本轮开始时不同。'}</small>}
      <div className="rw-actions">
       <Btn id="transfer" primary disabled={!ready||!summary.trim()||!steps.trim()} onClick={()=>run('transfer',{agent,reason:draft.reason||'quota_reached',summary,steps,evidence})}>冻结并交给 {agent}</Btn>

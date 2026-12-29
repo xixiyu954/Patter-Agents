@@ -46,11 +46,19 @@ function derive(s){
  return {active,review,queued,working,blocked,agent,targetKey,different,mismatch,phase,pending,dirty:pending.size>0}
 }
 function createController(service=api){
- let s={favorites:service.favorites?.()||[],undo:null,data:null,draft:{},page:'flow',selected:'',notice:'',error:'',approved:false,confirm:'',stale:false,loading:true,busy:false,reading:false,workspace:'',allowed:null}
+ let s={visits:{},favorites:service.favorites?.()||[],undo:null,data:null,draft:{},page:'flow',selected:'',notice:'',error:'',approved:false,confirm:'',stale:false,loading:true,busy:false,reading:false,workspace:'',allowed:null}
  const listeners=new Set()
+ // Unsubmitted annotation text never goes to project files, storage or IPC.
+ const noteDrafts=new Map()
  let navigation=0
  const update=patch=>{
   const next={...s,...patch}
+  if(next.page!=='history'||patch.data&&!patch.focusFile)next.focusFile=null
+  if(patch.favorites||patch.data||patch.checkedAt){
+   const d=next.data,keep=new Set([...next.favorites.map(pathKey),pathKey(d?.root)])
+   next.visits=Object.fromEntries(Object.entries(next.visits).filter(([k])=>keep.has(k)))
+   if(d?.visit&&!d.demo&&(!patch.data||patch.checkedAt))next.visits[pathKey(d.root)]=require('./review942.cjs').pinSummary(d,next.checkedAt)
+  }
   if(next.selected!==s.selected||next.page!==s.page||next.data?.key!==s.data?.key||
      next.data?.revision!==s.data?.revision||Object.hasOwn(patch,'mailSource')){
    navigation++
@@ -204,6 +212,38 @@ function createController(service=api){
   }catch(e){error(e.message||'操作未完成，请刷新。')}
   finally{update({busy:false,reading:false,loading:false})}
  }
+ async function inspect(action,params){
+   if(!['source','snapshot','attention','journal'].includes(action))return null
+   const {data}=s
+   if(!data||s.busy||s.confirm||s.stale||derive(s).mismatch)return null
+   update({busy:true,reading:true,error:'',notice:''})
+   try{
+    if(watching&&!await waitForObservation(data))return null
+    if(derive(s).mismatch)return null
+    const result=await service.call(action,data,params)
+    return data===s.data&&!derive(s).mismatch?result:null
+   }catch(e){error(e.message||'没有取得可核对的版本。');return null}
+   finally{update({busy:false,reading:false})}
+ }
+ async function compareArtifact(file){
+  const {data}=s,sha=data?.snapshot,ticket=navigation
+  if(!sha||!data.artifacts?.includes(file)||s.page!=='handoff')return
+  const result=await inspect('snapshot',{sha})
+  if(!result?.archive||ticket!==navigation||result.archive.sha!==sha)return
+  const current=await inspect('source',{sha,file})
+  if(current&&ticket===navigation&&s.data===data&&current.sha===sha&&current.file===file)
+   update({...reset,page:'history',focusFile:current,data:{...data,archive:result.archive}})
+ }
+ async function refreshPin(root){
+  const k=pathKey(root),v=s.visits[k]
+  if(!v?.visit||s.busy||k===pathKey(s.data?.root)||!s.favorites.some(p=>pathKey(p)===k))return
+  const r=await inspect('attention',{refId:v.visit})
+  if(s.visits[k]!==v)return
+  const visits={...s.visits}
+  if(r?.visit===v.visit&&pathKey(r.root)===k)visits[k]=r
+  else delete visits[k]
+  update({visits})
+ }
  async function lookup(params){
    const {data}=s
    if(!data||s.busy||s.stale||derive(s).mismatch)return null
@@ -227,7 +267,7 @@ function createController(service=api){
   return true
  }
  const evidence=()=>s.tracePage?{...s.data,events:s.tracePage.rows}:s.data
- return {read:()=>s,favorite,confirmPicker:()=>s.confirm?run(s.confirm,s.confirmParams,true):undefined,subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},run,workspace,edit,copy,
+ return {read:()=>s,inspect,noteDrafts,compareArtifact,refreshPin,viewPins:()=>update({pinRequest:(s.pinRequest||0)+1}),favorite,confirmPicker:()=>s.confirm?run(s.confirm,s.confirmParams,true):undefined,subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},run,workspace,edit,copy,
   allowProject(){update({...reset,allowed:s.data?.key})},approve(approved){update({approved:!!approved})},
   observe,lookup,loadTrace,
   leaveTrace(){

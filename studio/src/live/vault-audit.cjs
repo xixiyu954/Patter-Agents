@@ -14,7 +14,7 @@ function createAudit({db,engine}){
   const prior=last.get()
   const prevHash=prior?.entry_hash||'0'.repeat(64),seq=(prior?.seq||0)+1
   const actor='studio',event=field(action),now=Date.now()
-  const json=JSON.stringify({round:Number.isInteger(round)&&round>=1&&round<=28?round:0,status:status==='ok'?'ok':'error'})
+  const json=JSON.stringify({round:Number.isInteger(round)&&round>=1&&round<=30?round:0,status:status==='ok'?'ok':'error'})
   const hash=createHash('sha256').update([prevHash,seq,event,actor,json,now].join('|')).digest('hex')
   insert.run(seq,event,actor,json,prevHash,hash,now)
  }
@@ -31,7 +31,7 @@ function createAudit({db,engine}){
    for(const row of rows){
     row.payload=JSON.parse(row.payloadJson)
     const {round,status}=row.payload
-    if(!Number.isInteger(round)||round<0||round>28||!['ok','error'].includes(status)||row.actorId!=='studio'||field(row.eventType)!==row.eventType||row.payloadJson!==JSON.stringify({round,status}))throw Error()
+    if(!Number.isInteger(round)||round<0||round>30||!['ok','error'].includes(status)||row.actorId!=='studio'||field(row.eventType)!==row.eventType||row.payloadJson!==JSON.stringify({round,status}))throw Error()
    }
    const verdict=engine('complianceExport840').createComplianceAuditLog().verifyChain(rows)
    const seq=db.prepare("SELECT seq FROM sqlite_sequence WHERE name='p840_compliance_audit_chain'").get()?.seq||0

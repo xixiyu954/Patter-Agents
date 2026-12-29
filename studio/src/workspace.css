@@ -192,6 +192,4 @@
  .p6-shell .ps #compose .tools button{padding-inline:7px}
  .p6-shell .ps #compose .tools #channel{max-width:148px}
 }
-@media(prefers-reduced-motion:no-preference){
- .p6-shell[data-studio=active]:not([data-reduced=yes]) :is(.ps,.br):not([data-reduced=yes]) .wk-command[open]{animation:wk-open 120ms var(--curve)}
-}
+/* Keyboard-invoked command palette opens instantaneously without entrance delay. */

@@ -119,7 +119,7 @@ module.exports=function(React,Icon){
   return {
    open:()=>setTab('connections'),
    openQuota:()=>setTab('accounts'),
-   button:<button type="button" className="ac-launch" ref={opener} data-testid="access-open" aria-label="账号与通道" aria-haspopup="dialog" aria-expanded={!!tab} title="本机直连、账号与额度池、MCP 和 CLI" onClick={()=>setTab('connections')}>
+   button:<button type="button" className="ac-launch" ref={opener} data-testid="access-open" aria-label="账号与通道" aria-haspopup="dialog" aria-expanded={!!tab} title={'账号与通道 · '+currentChannel+' · '+contextState+'。管理直连、额度池、MCP 和 CLI'} onClick={()=>setTab('connections')}>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><circle cx="12" cy="9" r="3.05"/><path d="M5.5 18.35a7.65 7.65 0 0 1 13 0"/></svg><span>账号与通道</span>
    </button>,
    panel:!!tab&&<dialog ref={modal} className="ac-center" aria-label="账号与通道" data-testid="access-center"

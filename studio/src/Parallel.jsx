@@ -104,7 +104,7 @@ module.exports=(React,Icon)=>{
   }
   return <section className="pa-picker" aria-label="选择并排会话" data-testid="parallel-picker">
    <div className="pa-picker-heading">
-    <Icon n="panes"/><h2>{mode==='new'?'新建独立会话':third?'再打开一个会话':'在右侧打开'}</h2>
+    <Icon n="panes"/><h2>{mode==='new'?'新建独立会话':third?'再打开一个会话':'选择并排会话'}</h2>
     {third&&<button aria-label="关闭选择器" onClick={done}><Icon n="close"/></button>}
    </div>
    <p className="pa-project"><Icon n="folder"/><span title={p.repo}>{project||'未绑定工作区'}</span></p>
@@ -169,7 +169,7 @@ module.exports=(React,Icon)=>{
    else if(addMore)more(false)
    else close()
   }
-  return <div className="pa-stage" ref={root} onKeyDown={leave} data-stack={stack} data-count={count}>
+  return <div className="pa-stage" data-adding={adding&&!zoomed} ref={root} onKeyDown={leave} data-stack={stack} data-count={count}>
    <div className="pa-top"><Icon n="panes"/><strong>分屏</strong><span className="pa-top-note">{opened.length?count+' 个会话 · 独立草稿':'选择或新建另一会话'}</span>
     <div className="pa-flex"/>
     {zoomed?<button onClick={()=>focus('')}>还原分屏</button>:count===2&&<button onClick={()=>more(v=>!v)} aria-expanded={addMore} data-testid="parallel-more"><Icon n="plus"/>添加会话</button>}

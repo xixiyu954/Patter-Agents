@@ -39,7 +39,7 @@ exports.createBridge=function createBridge(React,render){
  const TemplateButton=require('./StarterLibrary.jsx').forComposer(React,Icon)
  const {Handoff}=require('./Handoff.jsx')(React,Icon,BrandMark)
  const useWorkspace=require('./Workspace.jsx')(React,Icon)
- const {Seal,Button,Toolbar,Disclosure,Divider,useRail}=require('./Desktop.jsx').kit(React)
+ const {Seal,Button,Toolbar,WorkActions,Disclosure,Divider,useRail}=require('./Desktop.jsx').kit(React)
  const {useRelayStatus}=require('./features/relay/use-relay.cjs').createRelayHooks(React)
  function Rail({p}){
   const nav=useRef(),rain=useRef()
@@ -65,7 +65,7 @@ exports.createBridge=function createBridge(React,render){
   const link=(id,n,text,fn,tag=ids[id]||'br-'+id)=><Button kind="navigation" data-destination={id} data-testid={tag} aria-label={text} aria-current={id===(p.destination||p.route)?'page':undefined} aria-keyshortcuts={shortcuts[id]?'Control+'+shortcuts[id]:undefined} title={id==='cabin'&&relay?text+' · '+relay:text} onClick={()=>{p.track?.(id);fn()}}>{id===(p.destination||p.route)&&<i aria-hidden="true" data-cursor=""/>}<Icon n={n}/><span>{text}</span>{!folded&&shortcuts[id]&&<kbd aria-hidden="true" className="pp-key">Ctrl {shortcuts[id]}</kbd>}{id==='cabin'&&relay&&<i className="br-led" aria-label={relay} data-warning={relay==='有中断记录'?'yes':'no'}/>}</Button>
   return <nav ref={nav} className="br-rail" data-crystal="sidebar" data-folded={folded} aria-label="工作台导航">
    <i ref={rain} className="pt-condensation" aria-hidden="true"/>
-   <div className="br-brand" title="Patter 淅语 · 9.4.1"><Seal/><span>淅语</span>
+   <div className="br-brand" title="Patter 淅语 · 9.4.2"><Seal/><span>淅语</span>
     <Button data-testid="br-fold" data-destination="fold" title={(folded?'展开导航':'收起导航')+' · Ctrl B'} aria-label={folded?'展开导航':'收起导航'} aria-expanded={!folded} onClick={collapse}><Icon n="side"/></Button>
    </div>
    <div className="dt-category">创作</div>
@@ -308,11 +308,7 @@ exports.createBridge=function createBridge(React,render){
     <Toolbar className="br-header">
      <span className="br-trail"><b tabIndex="-1" ref={heading}>{labels[p.route]}</b></span>
      {ws.back}<div className="br-space"/>
-      <div className="sk-commands" role="group" aria-label="工作台操作">{access.button}<button data-testid="agent-hud-open" onClick={()=>setHudOpen(true)} title="打开 Agent HUD · 项目接力、运行状态、额度和请求"><Icon n="pulse"/>Agent HUD</button><button data-testid="br-command" onClick={ws.open} title="快速操作 Ctrl + K"><Icon n="search"/>快速操作<kbd>Ctrl K</kbd></button>
-     {p.streaming&&p.route!=='cockpit'&&<button onClick={p.cockpit}>正在回复</button>}
-     <button data-testid="br-approvals" onClick={p.approvals} data-pending={p.pending>0}><Icon n="shield"/>{p.pending?'待审批 '+p.pending:'审批'}</button>
-     <button data-testid="br-theme" aria-label="切换主题" title={p.night?'切换浅色':'切换深色'} onClick={p.toggleTheme}><Icon n={p.night?'sun':'moon'}/></button>
-     </div>
+     <WorkActions {...{p,Icon,access,hudOpen}} showHud={()=>setHudOpen(true)} openCommand={ws.open}/>
     </Toolbar>
      <div className="br-content" key={p.route}>{p.route==='cockpit'?<Cockpit p={p} toolsRef={toolsRef} openAccounts={access.open} openQuota={access.openQuota}/>:p.children}</div>
    </div>

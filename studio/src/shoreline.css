@@ -117,3 +117,122 @@ html[data-seascape=ocean] .p6-shell[data-studio=active] .br .bc-list{
 html[data-seascape=ocean] .p6-shell[data-studio=active] .br .bc-list .bc-row:nth-child(n+12){
  content-visibility:auto;contain-intrinsic-block-size:auto 52px
 }
+
+/* Harmonize Ocean workspace surfaces with the blue/amber system in DESIGN.md
+   so secondary views, primary buttons and swatches do not leak legacy violet. */
+html[data-seascape=ocean] .p6-shell[data-studio=active][data-studio-skin=day],
+html[data-seascape=ocean] .p6-shell[data-studio=active] :is(.br,.ps).day{
+ --accent:#075cae;--brand:#0866bd;--shade:#064d94;--on:#ffffff;
+ --fill:#0866bd;--highlight:#0657a1;
+ --tint:#e2effe;--select:#d8ebfe;--hover:#edf2f8;--violetWash:#d5e9fb
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active][data-studio-skin=night],
+html[data-seascape=ocean] .p6-shell[data-studio=active] :is(.br,.ps).night{
+ --accent:#8bcbff;--brand:#63b5ff;--shade:#a8daff;--on:#0d1b2a;
+ --fill:#146cbe;--highlight:#1876cc;
+ --tint:#1d3550;--select:#223e5e;--hover:#213247;--violetWash:#14304d
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .br .bp-root .bp-swatch.bp-paper .dt-theme{
+ --sample-paper:#ffffff;--sample-panel:#e4f0fb;--sample-brand:#0866bd;color:#152c43
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .br .bp-root .bp-swatch.bp-ink .dt-theme{
+ --sample-paper:#131e2d;--sample-panel:#1c324a;--sample-brand:#8bcbff;color:#eff6ff
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .br .bf-page .bf-rail .bf-filters button[aria-pressed=true]{
+ background:var(--pw-current);color:var(--pw-accent);font-weight:620
+}
+html[data-seascape=ocean] .p6-shell[data-studio=active] .br.night .br-rail .dt-seal{color:#3592e4}
+
+/* Keep the actions together inside the draggable title bar's usable width. */
+html .p6-shell[data-studio=active] :is(.ps,.br) [data-control=toolbar]:has(.sk-commands){
+ container:work-title / inline-size;
+ & .sk-commands{flex:none;display:flex;align-items:center;gap:3px;-webkit-app-region:no-drag}
+ & .sk-commands button{display:inline-flex;align-items:center;justify-content:center;flex:none}
+ & .sk-commands button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+ & .sk-commands .sk-count{min-width:18px;padding:0 4px;color:#fff;background:#a34c12;font:650 12px/18px var(--sans);border-radius:9px;font-variant-numeric:tabular-nums}
+ & .sk-commands :is([aria-expanded=true],[aria-pressed=true]){background-color:var(--tint)}
+ & .wk-back{min-width:32px}
+ & .sk-commands [data-testid=agent-hud-open] i{color:var(--accent)}
+}
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] :is(.ps[data-step="0"],.br[data-view=cockpit]) [data-crystal=toolbar] .sk-commands{
+ gap:2px;
+ & button:not(:disabled){padding-inline:9px;height:32px;min-height:32px}
+ & button:last-child{padding:0}
+ & button[aria-keyshortcuts]:not(:disabled){background:color-mix(in srgb,var(--ice-ink) 7%,transparent);font-weight:580}
+ & button[aria-keyshortcuts]:enabled:hover{background:color-mix(in srgb,var(--ice-ink) 14%,transparent)}
+}
+html .p6-shell[data-studio=active] :is(.ps,.br) [data-crystal=toolbar] .sk-commands button.sk-attention,
+html[data-glass=on][data-seascape] .p6-shell[data-studio=active] :is(.ps[data-step="0"],.br[data-view=cockpit]) [data-crystal=toolbar] .sk-commands button.sk-attention:enabled{
+ background:var(--sk-warning-fill,#fff1d5);color:var(--sk-warning-ink,#783900);font-weight:600;gap:5px;
+ &:hover{box-shadow:inset 0 0 0 1px currentColor}
+}
+.p6-shell[data-studio=active] :is(.ps,.br).night .sk-attention{
+ --sk-warning-fill:#513622;--sk-warning-ink:#ffdda6
+}
+@container work-title (max-width:870px){
+ .p6-shell[data-studio=active] :is(.ps,.br) .sk-commands:has(.sk-attention) :is(.ac-launch,[data-testid=agent-hud-open]) span{display:none}
+}
+@container work-title (min-width:740px){
+ .p6-shell[data-studio=active] :is(.ps,.br) .sk-commands .ac-launch span{display:inline}
+}
+@container work-title (max-width:799px){
+ .p6-shell[data-studio=active] :is(.ps,.br) [data-crystal=toolbar] .sk-commands kbd,
+ .p6-shell[data-studio=active] :is(.ps,.br) [data-crystal=toolbar] .wk-back span{display:none}
+}
+@container work-title (max-width:670px){
+ .p6-shell[data-studio=active] :is(.ps,.br) .sk-commands .ac-launch span,
+ .p6-shell[data-studio=active] :is(.ps,.br) .sk-commands [data-testid=agent-hud-open] span{display:none}
+}
+@container work-title (max-width:530px){
+ html .p6-shell[data-studio=active] :is(.ps,.br) .sk-commands button span{display:none}
+ html .p6-shell[data-studio=active] :is(.ps,.br) .sk-commands button:not([data-pending=true]){width:33px;min-width:33px;padding-inline:0;justify-content:center}
+ html .p6-shell[data-studio=active] .ps #folderName{max-width:65px}
+}
+@container work-title (max-width:400px){
+ .p6-shell[data-studio=active] .ps #folderName{display:none}
+ .p6-shell[data-studio=active] .ps #blank{font-size:0;gap:0}
+}
+@media(max-height:640px){
+ html[data-seascape=ocean] .p6-shell[data-studio=active] .ps #compose[data-expanded=false]{
+  padding-block:12px;
+  & .wk-write .pt-cover.dt-editor-title[data-photo=yes]{margin-bottom:12px;min-height:36px}
+  & .wk-write .paper[data-control=composer]{padding:14px 20px;flex-basis:280px}
+  & .wk-write .paper #goal.p6-composer-textarea{min-height:85px;height:clamp(85px,21vh,140px)}
+  & .wk-write .meta{margin-top:11px}
+ }
+}
+/* Below two readable columns, keep the conversation first and move the
+   account controls into a compact row in the same scrollable workspace. */
+.br[data-view=cockpit] .br-content{container:cockpit-body / inline-size}
+@container cockpit-body (max-width:845px){
+ html[data-seascape] .p6-shell[data-studio=active] .br .br-content>.br-cockpit{
+  flex-direction:column;overflow:auto;align-items:stretch;
+  & .dt-inspector-grip{display:none}
+  & .br-chat{flex:1 0 auto;padding:16px 18px;min-height:0}
+  & .br-chat[data-empty=true]{padding-top:clamp(10px,4vh,36px);overflow:visible}
+  & .br-chat[data-empty=false]{flex-basis:calc(100% - 4px)}
+  & .br-chat[data-empty=true] .pt-cover.br-heading[data-photo=yes]{margin:0 0 6px;flex-wrap:wrap;gap:9px}
+  & .br-chat .br-heading h1{min-width:100px;overflow-wrap:anywhere;white-space:normal}
+  & .br-chat .br-composer[data-control=composer]{padding:14px 18px}
+  & .br-chat .br-composer .br-actions{flex-wrap:wrap;gap:6px}
+  & .br-chat .br-composer .br-actions kbd{display:none}
+  & .sk-dock,&>.br-inspector[data-crystal]{flex:0 0 auto;width:auto;margin:0 18px 16px;padding:0}
+  & .sk-dock[data-open=true],&>.br-inspector[data-crystal]{min-height:270px;max-height:82vh;overflow:auto}
+  & .sk-dock .sk-brief-wrap{display:flex;flex-flow:row wrap;margin:0;width:100%;max-height:none;align-items:center;border-radius:16px}
+  & .sk-dock .sk-brief-wrap button.sk-brief{flex:1 1 270px;padding:10px 14px;gap:5px}
+  & .sk-dock .sk-brief-wrap .sk-foot{padding:8px 12px;flex:1 1 180px;max-width:260px}
+  & .sk-dock .sk-next{padding-top:4px}
+  @media(max-height:550px){
+   & .br-chat[data-empty=true]{padding-block:8px;gap:6px}
+   & .br-chat[data-empty=true] .br-composer[data-control=composer]{padding-block:9px}
+   & .br-chat[data-empty=true] .br-composer .p6-composer-textarea{min-height:66px;height:clamp(66px,15vh,85px)}
+   & .sk-dock{margin-bottom:8px}
+   & .sk-dock .sk-brief-wrap button.sk-brief{padding-block:7px;gap:2px}
+  }
+ }
+}
+html .p6-shell[data-studio=active] .br .pa-stage[data-stack=true][data-adding=true]{
+ & .pa-picker{order:-1;flex-basis:auto!important;min-height:290px;max-height:calc(100% - 6px);padding:14px 18px;gap:9px}
+ & .pa-nothing svg{height:45px}
+ & .pa-top-note{display:inline}
+}

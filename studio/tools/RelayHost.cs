@@ -22,6 +22,8 @@ internal sealed class Request {
     public string hash {get;set;}
     public string mailIds {get;set;}
     public string sha {get;set;}
+    public string baseline {get;set;}
+    public string file {get;set;}
     public string notePath {get;set;}
     public long client {get;set;}
     public string caption {get;set;}
@@ -40,7 +42,7 @@ internal static class RelayHost {
         return new {node.Id,node.ParentId,node.Agent,node.Title,node.Status,node.Progress,node.Blocker,node.Summary,node.UpdatedAt,
             node.PacketHash,node.Reason,node.IntakeVerified,node.NextSteps,node.Evidence};
     }
-    static object View(Project p,string guide,object archive=null,object windows=null,string placement=null,string excerpt=null) {
+    static object View(Project p,string guide,object archive=null,object windows=null,string placement=null,string excerpt=null,string[] preloadedHistory=null) {
         string[] docs=p.Docs;
         var review=p.State.Phase=="review";
         var diff=Enumerable.Range(0,3).Select(i=>review?String.Join("\n",p.Changes(i)):"").ToArray();
@@ -54,7 +56,7 @@ internal static class RelayHost {
             intakePacket=p.ReviewText(false,out packetChanged);
         }
         var counts=Project.Agents.ToDictionary(agent=>agent,agent=>mail.Count(m=>m.To==agent&&m.InBranch&&!m.Handled));
-        var history=p.History().Take(40).ToArray();
+        var history=(preloadedHistory??p.History()).Take(40).ToArray();
         bool incoming=review||(p.Active!=null && p.Active.Status=="queued");
         if(incoming){
             packet=p.ReviewText(false,out packetChanged);
@@ -132,9 +134,16 @@ internal static class RelayHost {
             case "lookup":return p.Lookup(a.scope,a.body,a.agent,a.offset,a.refId,a.hash,a.picks,a.mailIds);
             case "handle":case "reopen":p.Receipt(a.refId,a.action=="handle");break;
             case "index":p.Reindex();break;
+            case "journal":
+                var records=p.Events.Where(e=>e.Kind!="reply_link" && e.Kind!="memory_source").Reverse().ToArray();
+                if(a.offset<0 || a.offset>records.Length)throw new InvalidOperationException("记录范围已变化，请刷新。");
+                return new {total=records.Length,rows=records.Skip(a.offset).Take(120).Select(e=>new {e.Id,e.Kind,e.At,e.NodeId,e.From,e.To,e.Payload})};
+            case "source":return p.CompareSource(a.sha,a.file,a.baseline);
             case "snapshot":
                 if(String.IsNullOrEmpty(a.sha)||a.sha.Length!=40)throw new InvalidOperationException("请选择有效的快照。");
-                return View(p,null,new {sha=a.sha,docs=Enumerable.Range(0,3).Select(i=>p.ReadSnapshot(a.sha,i)).ToArray()});
+                string[] snapshotHistory;
+                var snapshotDocs=p.ReadSnapshotDocs(a.sha,out snapshotHistory);
+                return View(p,null,new {sha=a.sha,docs=snapshotDocs},preloadedHistory:snapshotHistory);
             case "note":
                 if(p.State.Phase!="working")throw new InvalidOperationException("请先领取任务。");
                 return View(p,null,excerpt:p.ImportMemory(a.notePath));
@@ -176,8 +185,30 @@ internal static class RelayHost {
         var utf8=new UTF8Encoding(false,true);
         using(var input=new StreamReader(Console.OpenStandardInput(),utf8))
         using(var output=new StreamWriter(Console.OpenStandardOutput(),utf8)){
+            LibGit2Sharp.GlobalSettings.NativeLibraryPath=AppDomain.CurrentDomain.BaseDirectory;
+            if(Environment.GetEnvironmentVariable("PATTER_RELAY_READER")=="1"){
+                // A pipe has exactly one initial operation. Thereafter only read
+                // snapshots of the exact original root, rechecking every revision.
+                string root=null, line;
+                while((line=input.ReadLine())!=null){
+                    try {
+                        var r=json.Deserialize<Request>(line);
+                        bool read=r.action=="snapshot" || r.action=="source" || r.action=="journal";
+                        if(String.IsNullOrEmpty(r.root) || (root==null
+                           ? !read && r.action!="init" && r.action!="demo" && r.action!="status"
+                           : !read || !String.Equals(root,r.root,StringComparison.Ordinal)))return;
+                        root=r.root;
+                        output.WriteLine(json.Serialize(new {ok=true,data=Invoke(r)}));
+                    } catch(InvalidOperationException e) {
+                        output.WriteLine(json.Serialize(new {ok=false,error=e.Message}));
+                    } catch(Exception) {
+                        output.WriteLine(json.Serialize(new {ok=false,error="读取失败，请核对项目文件及权限。"}));
+                    }
+                    output.Flush();
+                }
+                return;
+            }
             try {
-                LibGit2Sharp.GlobalSettings.NativeLibraryPath=AppDomain.CurrentDomain.BaseDirectory;
                 var request=json.Deserialize<Request>(input.ReadToEnd());
                 output.Write(json.Serialize(new {ok=true,data=Invoke(request)}));
             } catch(InvalidOperationException e) {

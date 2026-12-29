@@ -54,8 +54,9 @@ function attach(node){
  if(!node||!window.Worker||!HTMLCanvasElement.prototype.transferControlToOffscreen)return
  const root=document.documentElement,shell=node.closest('.p6-shell')
  const motion=matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)')
- let active=true,current=null,paused,layout=''
+ let active=true,current=null,paused,layout='',frame=0
  function detach(){
+  if(frame){cancelAnimationFrame(frame);frame=0}
   if(!current)return
   current.worker.postMessage({play:false});current.canvas.remove()
   current=null;paused=undefined;layout=''
@@ -70,18 +71,21 @@ function attach(node){
    try{current=pane||(pane=create())}catch{return}
   }
   const w=node.clientWidth,h=node.clientHeight
+  const folded=node.parentElement?.dataset.folded||'false'
   const signature=[w,h,devicePixelRatio].join('/')
   // The film is cropped to the whole viewport. A wider window can
   // move the surf behind the glass without changing the glass itself.
-  const next=[signature,innerWidth,innerHeight].join('/')
+  const next=[signature,folded,innerWidth,innerHeight].join('/')
   if(w&&h&&layout!==next){
    layout=next
    const box=node.getBoundingClientRect()
    const film=shell?.querySelector('.pt-ocean video')?.getBoundingClientRect()
-   const frame=film?.width&&film?.height?film:{width:innerWidth,height:innerHeight,left:0,top:0}
-   const viewport=[frame.width,frame.height,box.left-frame.left,box.top-frame.top,
-    box.width,box.height,node.parentElement.getBoundingClientRect().right-frame.left]
-   const message={viewport,quiet:quietZones(node,box)}
+   const frameRect=film?.width&&film?.height?film:{width:innerWidth,height:innerHeight,left:0,top:0}
+   const viewport=[frameRect.width,frameRect.height,box.left-frameRect.left,box.top-frameRect.top,
+    box.width,box.height,node.parentElement.getBoundingClientRect().right-frameRect.left]
+   const quietKey=[w,h,folded,innerWidth,innerHeight].join('/')
+   const quiet=current.quietKey===quietKey&&current.quiet?current.quiet:(current.quietKey=quietKey,current.quiet=quietZones(node,box))
+   const message={viewport,quiet}
    if(current.signature!==signature){
     current.signature=signature
     const ratio=Math.min(2,devicePixelRatio*1.75,Math.sqrt(780000/(w*h)))
@@ -113,14 +117,20 @@ function attach(node){
   if(current&&!paused)current.worker.postMessage({cell:e.detail})
  }
  document.addEventListener('patter:breaker',breaker)
+ const rail=node.parentElement
  const ro=new ResizeObserver(sync),mo=new MutationObserver(sync)
  ro.observe(node)
  mo.observe(root,{attributes:true,attributeFilter:['data-seascape','data-glass','data-optics','data-studio-window','data-sea-motion']})
  if(shell)mo.observe(shell,{attributes:true,attributeFilter:['data-reduced','data-studio-skin','data-studio']})
+ if(rail)mo.observe(rail,{attributes:true,attributeFilter:['data-folded']})
  const events=[[window,'focus'],[window,'blur'],[window,'resize'],[document,'visibilitychange'],[document,'patter-material'],[motion,'change']]
  for(const [target,name] of events)target.addEventListener(name,sync)
- sync()
- const rail=node.parentElement
+ if(pane&&root.dataset.seascape==='ocean'&&root.dataset.glass==='on'&&enabled()){
+  clearTimeout(retire)
+  current=pane
+  if(current.canvas.parentNode!==node)node.append(current.canvas)
+ }
+ frame=requestAnimationFrame(()=>{frame=0;sync()})
  rail.addEventListener('pointerdown',touch,{passive:true})
  return ()=>{
   active=false;ro.disconnect();mo.disconnect();detach()

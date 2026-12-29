@@ -26,9 +26,11 @@ namespace Relay
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
+        [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
+        [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
         [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
         private const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
-        private const int SW_RESTORE = 9;
+        private const int SW_RESTORE = 9, GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x00000080, DWMWA_CLOAKED = 14;
 
         private static string Normalize(string agent)
         {
@@ -57,14 +59,21 @@ namespace Relay
             string p=(path??"").ToLowerInvariant();
             if(agent=="Codex")return p.Contains(@"\windowsapps\openai.codex_") && (p.EndsWith(@"\codex.exe") || p.EndsWith(@"\chatgpt.exe"));
             if(agent=="Antigravity")return p.EndsWith(@"\antigravity\antigravity.exe") || p.EndsWith(@"\google antigravity\antigravity.exe");
-            return (p.Contains(@"\claude\") || p.Contains(@"\windowsapps\claude_") || p.Contains(@"\windowsapps\anthropic.claude_")) &&
+            return (p.Contains(@"\claude\") || p.Contains(@"\anthropicclaude\") || p.Contains(@"\windowsapps\claude_") || p.Contains(@"\windowsapps\anthropic.claude_")) &&
                 (p.EndsWith(@"\claude.exe") || p.EndsWith(@"\claude desktop.exe"));
+        }
+        private static bool VisibleAppWindow(IntPtr hwnd) {
+            if(!IsWindowVisible(hwnd))return false;
+            if((GetWindowLong(hwnd,GWL_EXSTYLE) & WS_EX_TOOLWINDOW)!=0)return false;
+            int cloaked=0;
+            if(DwmGetWindowAttribute(hwnd,DWMWA_CLOAKED,out cloaked,sizeof(int))==0 && cloaked!=0)return false;
+            return true;
         }
         internal static List<ClientWindow> Windows(string agent) {
             Normalize(agent);
             var result=new List<ClientWindow>();
             EnumWindows((hwnd,unused)=>{
-                if(!IsWindowVisible(hwnd) || !Matches(WindowPath(hwnd),agent))return true;
+                if(!VisibleAppWindow(hwnd) || !Matches(WindowPath(hwnd),agent))return true;
                 var title=new StringBuilder(512);
                 if(GetWindowText(hwnd,title,title.Capacity)>0)result.Add(new ClientWindow(hwnd,title.ToString(),agent));
                 return true;
@@ -72,7 +81,7 @@ namespace Relay
             return result;
         }
         private static bool Current(ClientWindow w) {
-            return w!=null && IsWindowVisible(w.Handle) && Matches(WindowPath(w.Handle),w.Agent);
+            return w!=null && VisibleAppWindow(w.Handle) && Matches(WindowPath(w.Handle),w.Agent);
         }
 
         internal static bool Focus(ClientWindow window)

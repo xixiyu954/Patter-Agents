@@ -1,5 +1,5 @@
 'use strict'
-// Windows resources only. This beta does not carry an Authenticode signature.
+// Windows resources only. This build does not carry an Authenticode signature.
 module.exports=function brand(file,icon,exeName='Patter-Studio.exe'){
  const fs=require('node:fs'),R=require('resedit')
  const exe=R.NtExecutable.from(fs.readFileSync(require('electron')),{ignoreCert:true})
@@ -7,11 +7,11 @@ module.exports=function brand(file,icon,exeName='Patter-Studio.exe'){
  const data=R.Data.IconFile.from(fs.readFileSync(icon))
  R.Resource.IconGroupEntry.replaceIconsForResource(resources.entries,1,1033,data.icons.map(i=>i.data))
  const vi=R.Resource.VersionInfo.fromEntries(resources.entries)[0]
- vi.setFileVersion(9,4,0,0,1033)
- vi.setProductVersion(9,4,0,0,1033)
+ vi.setFileVersion(9,4,2,0,1033)
+ vi.setProductVersion(9,4,2,0,1033)
  vi.setStringValues({lang:1033,codepage:1200},{
   CompanyName:'Patter',FileDescription:'Patter 淅语 · 工作室',ProductName:'Patter 淅语',
-  ProductVersion:'9.4.1',FileVersion:'9.4.1.0',OriginalFilename:exeName,InternalName:exeName
+  ProductVersion:'9.4.2',FileVersion:'9.4.2.0',OriginalFilename:exeName,InternalName:exeName
  })
  vi.outputToResourceEntries(resources.entries)
  resources.outputResource(exe)

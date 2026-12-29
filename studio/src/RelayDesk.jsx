@@ -123,10 +123,11 @@ module.exports=function desk(React,{Btn,Mark,Icon,Section,tid}){
    {m.draft.steps!==undefined&&<p>交给下一位的内容已单独编辑，将以该内容为准。</p>}
   </details>
  }
- function Files({data}){
+ function Files({data,open}){
   const paths=data.artifacts||[]
   return <div className="rw-files"><b>快照中找到的交接文件</b>
-   {paths.length?paths.map(f=><div key={f}><Icon n="notes"/><code>{f}</code></div>):<small>没有匹配的文件。可核对交接单中按行填写的项目相对路径。</small>}
+   {paths.length?paths.map((f,i)=><div key={f}><Icon n="notes"/><code>{f}</code>
+    <Btn id={'artifact-file-'+i} aria-label={'核对 '+f+' 与当前文件'} onClick={()=>open(f)}>查看差异</Btn></div>):<small>没有匹配的文件。可核对交接单中按行填写的项目相对路径。</small>}
    {data.unmatchedArtifacts>0&&<p className="rw-reason">有 {data.unmatchedArtifacts} 条未匹配。请对照接力包原文核对路径、删除项或忽略规则。</p>}
    <small>仅核对路径是否在本次快照中，内容仍需抽查。</small>
   </div>

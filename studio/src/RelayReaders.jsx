@@ -1,9 +1,10 @@
 'use strict'
-const {handoffSections,replaceSection,filterRows,compareDocs}=require('./features/workbench/reader.cjs')
+const {handoffSections,replaceSection,filterRows}=require('./features/workbench/reader.cjs')
 const documents=['交接单','决策','记忆']
 
 module.exports=function relayReaders(React,{Btn,Section,Icon,Mark,tid,Checklist}){
- const {useState,useRef,useMemo}=React
+ const {useState,useRef}=React
+ const {ReviewPane}=require('./RelayReview.jsx')(React,{Btn,tid})
  function Search({id,label,value,set}){
   return <div className="rw-search"><Icon n="search"/>
    <input type="search" maxLength={128} {...tid(id)} aria-label={label} placeholder={label} value={value}
@@ -47,23 +48,18 @@ module.exports=function relayReaders(React,{Btn,Section,Icon,Mark,tid,Checklist}
  }
  function Archive({m}){
   const {data,run}=m
-  const [query,search]=useState(''),[index,setIndex]=useState(0),[diff,setDiff]=useState(false),[limit,setLimit]=useState(80)
+  const [query,search]=useState(''),[index,setIndex]=useState(0),[diff,setDiff]=useState(false)
   const archive=data.archive,stored=archive?.docs[index]??'',live=[data.handoff,data.decisions,data.memory][index]??''
   const clipped=index>0&&live.length>=12000
   const rows=filterRows(data.history,query)
-  const changes=useMemo(()=>diff&&!clipped?compareDocs(stored,live):[],[stored,live,diff,clipped])
-  const pane=archive&&<Section title="只读预览" tag={archive.sha.slice(0,10)}>
-   <div className="pp-segment" aria-label="快照文件" role="group">
-    {documents.map((title,i)=><button {...tid('doc-'+i)} key={title} type="button" aria-pressed={index===i} onClick={()=>{setIndex(i);setLimit(80)}}>{title}</button>)}
-   </div>
-   <div className="rw-actions"><Btn id="compare" icon="branch" aria-pressed={diff} onClick={()=>{setDiff(!diff);setLimit(80)}}>{diff?'回看原文':'与当前版本比较'}</Btn>
-    <Btn id="copy-archive" disabled={!stored} icon="copy" onClick={()=>m.copy(stored,'快照原文已复制。')}>复制原文</Btn></div>
-   {!diff?<pre className="rw-archive">{stored||'此文档为空'}</pre>:clipped?<p>当前记录仅显示末尾，为避免误判，请先核对完整文件。</p>:
-    !changes.length?<p className="rw-success" {...tid('unchanged')}>与当前版本一致</p>:<>
-     <small>− 快照行　＋ 当前行　·　共 {changes.length} 行变化</small>
-     <pre className="rw-archive" {...tid('compare-result')}>{changes.slice(0,limit).map((row,i)=><span key={i} className={row.sign==='+'?'rw-add':'rw-del'}>{row.sign+' '+row.line+'  '+row.text+'\n'}</span>)}</pre>
-     {changes.length>limit&&<Btn id="more" onClick={()=>setLimit(limit+200)}>继续查看 · 剩余 {changes.length-limit} 行</Btn>}
-    </>}
+  const pane=archive&&<Section title="快照对照" tag={archive.sha.slice(0,10)}>
+   <ReviewPane key={data.key+archive.sha} m={m} sha={archive.sha} {...{index,stored,live,diff,clipped}}>
+    <div className="pp-segment" aria-label="快照文件" role="group">
+     {documents.map((title,i)=><button {...tid('doc-'+i)} key={title} type="button" aria-pressed={index===i} onClick={()=>setIndex(i)}>{title}</button>)}
+    </div>
+    <div className="rw-actions"><Btn id="compare" icon="branch" aria-pressed={diff} onClick={()=>setDiff(!diff)}>{diff?'回看原文':'与当前版本比较'}</Btn>
+     <Btn id="copy-archive" disabled={!stored} icon="copy" onClick={()=>m.copy(stored,'快照原文已复制。')}>复制原文</Btn></div>
+   </ReviewPane>
   </Section>
   return <div className="rw-pair rw-history">
    <Section title="本地快照" tag={data.history.length+' / 40'}>
@@ -72,12 +68,12 @@ module.exports=function relayReaders(React,{Btn,Section,Icon,Mark,tid,Checklist}
     <div className="rw-archive-list">{rows.map(h=>{
      const i=data.history.indexOf(h)
      return <button key={h.sha} type="button" aria-pressed={archive?.sha===h.sha} {...tid('archive-'+i)} className="rw-archive-choice"
-      onClick={()=>{setLimit(80);run('snapshot',{sha:h.sha})}}>
+      onClick={()=>{run('snapshot',{sha:h.sha})}}>
       <Mark agent={h.name} size={22}/><span><b>{h.name}</b><small>{h.sha.slice(0,10)}</small></span><Icon n="small"/>
      </button>
     })}</div>
    </Section>
-   {pane||<div className="rw-blank"><Icon n="history"/><b>选择快照查看历史内容</b><p>可以对照当前项目的三个文档，不会改写文件。</p></div>}
+   {pane||<div className="rw-blank"><Icon n="history"/><b>选择快照查看历史内容</b><p>对照工作文档或项目文件，按变更行留下本机批注。</p></div>}
   </div>
  }
  return {Archive,HandoffEditor,Search}

@@ -6,13 +6,13 @@ const {randomUUID,createHash}=require('node:crypto')
 
 const commands={
  status:[],choose:['initial'],demo:[],start:['agent','body','parent'],pass:['body'],fail:['body'],
- index:[],snapshot:['sha'],note:[],windows:['agent'],focus:['windowId'],dock:['windowId'],restore:[],
+ index:[],snapshot:['sha'],source:['sha','file','baseline'],attention:['refId'],journal:['offset'],note:[],windows:['agent'],focus:['windowId'],dock:['windowId'],restore:[],
  progress:['percent','body'],block:['body'],resolve:[],message:['agent','body','refId'],decision:['body'],memory:['body','refId'],
  handoff:['body','expected'],transfer:['agent','reason','summary','steps','evidence','picks','mailIds'],finish:['evidence','picks'],freeze:['picks'],
  lookup:['scope','body','offset','agent','hash','refId','picks','mailIds'],handle:['refId'],reopen:['refId'],correct:['hash','body'],
  release:[],revise:[],verify:[],guide:[],stop:[],confirm:['hash']
 }
-const limit={initial:1024,agent:24,parent:32,reason:100,body:4000,expected:16000,steps:3000,summary:1500,evidence:4000,hash:64,sha:40,windowId:36,scope:16,refId:32,picks:259,mailIds:263}
+const limit={baseline:40,file:800,initial:1024,agent:24,parent:32,reason:100,body:4000,expected:16000,steps:3000,summary:1500,evidence:4000,hash:64,sha:40,windowId:36,scope:16,refId:32,picks:259,mailIds:263}
 const components=['LibGit2Sharp.dll','git2-5853918.dll','RelayHost.exe']
 async function validate(dir,pins){
  for(const name of components) {
@@ -36,7 +36,7 @@ function request(input){
   packet[field]=v
  }
  for(const k of allowed){
-  if(['initial','picks','mailIds'].includes(k)||action==='lookup'&&['agent','hash','refId'].includes(k)||k==='refId'&&['message','memory'].includes(action)||k==='evidence'&&action==='transfer'||action==='start'&&['parent','body'].includes(k))continue
+  if(['initial','picks','mailIds','baseline'].includes(k)||action==='lookup'&&['agent','hash','refId'].includes(k)||k==='refId'&&['message','memory'].includes(action)||k==='evidence'&&action==='transfer'||action==='start'&&['parent','body'].includes(k))continue
   if(!Object.hasOwn(packet,k))throw Error('请填写完整内容。')
  }
  // A bookmark can preselect a local folder, never grant access or become an operation root.
@@ -53,7 +53,8 @@ function request(input){
  if(action==='correct'&&!/^[a-f0-9]{64}$/.test(packet.hash))throw Error('请重新选择要修正的经验。')
  if(packet.refId!==undefined&&!/^[a-f0-9]{32}$/.test(packet.refId))throw Error('传话编号无效。')
  if(packet.picks!==undefined&&!/^[a-f0-9]{64}(,[a-f0-9]{64}){0,3}$/.test(packet.picks))throw Error('本轮重点无效。')
- if(action==='snapshot'&&!/^[a-f0-9]{40}$/.test(packet.sha))throw Error('请选择有效的快照。')
+ if((action==='snapshot'||action==='source')&&!/^[a-f0-9]{40}$/.test(packet.sha))throw Error('请选择有效的快照。')
+ if(packet.baseline!==undefined&&!/^[a-f0-9]{40}$/.test(packet.baseline))throw Error('请选择相邻的快照。')
  if(action==='transfer'&&!['quota_reached','switch','stage'].includes(packet.reason))throw Error('请选择切换原因。')
  if(action==='confirm'&&!/^[a-f0-9]{64}$/.test(packet.hash))throw Error('请重新核对接力包。')
  if(!['choose','demo','status'].includes(action)){
@@ -68,12 +69,19 @@ function environment(){
  for(const key of ['SystemRoot','windir','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','ProgramData','ProgramFiles','ProgramFiles(x86)','HOMEPATH','HOMEDRIVE','USERNAME','COMPUTERNAME','USERDOMAIN','SystemDrive'])if(process.env[key])env[key]=process.env[key]
  return env
 }
-function invoke(dir,packet){
+const readActions=new Set(['source','journal','attention','status','snapshot','lookup','windows','guide','stop','verify'])
+const defaultTimeout=action=>readActions.has(action)?20000:45000
+function invoke(dir,packet,timeoutMs=defaultTimeout(packet.action)){
  return new Promise((resolve,reject)=>{
   const child=spawn(path.join(dir,'RelayHost.exe'),[],{windowsHide:true,stdio:['pipe','pipe','ignore'],shell:false,cwd:dir,env:environment()})
-  let size=0
+  let size=0,settled=false
   const chunks=[]
-  const fail=()=>reject(Error('接力工具未返回结果，请刷新核对现场后重试。'))
+  const finish=(fn,val)=>{if(settled)return;settled=true;clearTimeout(timer);fn(val)}
+  const fail=()=>finish(reject,Error('接力工具未返回结果，请刷新核对现场后重试。'))
+  const timer=timeoutMs>0?setTimeout(()=>{
+   try{child.kill()}catch{}
+   finish(reject,Error('本地接力工具响应超时，请刷新核对现场后重试。'))
+  },timeoutMs):null
   child.once('error',fail)
   child.stdin.on('error',()=>{})
   child.stdout.on('data',chunk=>{size+=chunk.length;if(size<=8*1024*1024)chunks.push(chunk)})
@@ -81,8 +89,8 @@ function invoke(dir,packet){
    if(code!==0||size>8*1024*1024)return fail()
    try{
     const reply=JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    if(reply.ok&&reply.data)return resolve(reply.data)
-    reject(Error(reply.error||'项目读取失败。'))
+    if(reply.ok&&reply.data)return finish(resolve,reply.data)
+    finish(reject,Error(reply.error||'项目读取失败。'))
    }catch{fail()}
   })
   child.stdin.end(JSON.stringify(packet),'utf8')
@@ -117,11 +125,14 @@ async function demoRoot(app){
  }
  return path.join(home,'Relay Samples',name)
 }
-function createWorkbench({app,dialog},getWindow,pins,resources=process.resourcesPath){
+function createWorkbench({app,dialog},getWindow,pins,resources=process.resourcesPath,options={}){
  const dir=path.resolve(resources,'relay')
+ const timeoutFor=action=>Number.isFinite(options?.timeoutMs)&&options.timeoutMs>0?options.timeoutMs:defaultTimeout(action)
  let selected=null,busy=false,pair=null
- const windows=new Map()
- return async input=>{
+ const windows=new Map(),visits=new Map()
+ const reader=require('./relay-reader.cjs').createReader(dir,environment,options)
+ app.once?.('will-quit',reader.close)
+ const handle=async input=>{
   const packet=request(input)
   if(busy)throw Error('上一个操作仍在进行，请稍后刷新。')
   busy=true
@@ -132,13 +143,31 @@ function createWorkbench({app,dialog},getWindow,pins,resources=process.resources
     if(pair)throw Error('请先还原并排窗口，再切换项目。')
     const choice=packet.action==='choose'?await pick(dialog,getWindow(),packet.initial):{action:'demo',root:await demoRoot(app)}
     if(!choice)return {canceled:true}
-    const result=await invoke(dir,choice)
+    reader.close()
+    let result
+    try{result=await reader.request(choice,timeoutFor(choice.action))}
+    catch(e){reader.close();throw e}
+    if(!result.history?.length)reader.close()
     windows.clear()
     selected={root:choice.root,key:randomUUID()}
-    return {...result,key:selected.key}
+    if(!result.demo){
+     for(const [key,value] of visits)if(value.root===choice.root)visits.delete(key)
+     selected.visit=randomUUID().replaceAll('-','')
+     visits.set(selected.visit,{root:choice.root,identity:await folderId(choice.root)})
+     if(visits.size>12)visits.delete(visits.keys().next().value)
+    }
+    return {...result,key:selected.key,visit:selected.visit}
    }
    if(packet.action!=='status' && input.key!==selected?.key)throw Error('项目已切换，请刷新。')
    if(!selected)throw Error('请先选择项目。')
+   if(packet.action==='attention'){
+    const target=visits.get(packet.refId)
+    if(!target||!target.identity||target.identity!==await folderId(target.root))throw Error('需要再次确认项目目录。')
+    const result=await invoke(dir,{root:target.root,action:'status'},timeoutFor('status'))
+    const label=result.phase==='review'?'待审核':result.active?.Status==='queued'?'待接手':result.active?.Status==='blocked'?'接力阻塞':result.needsIntake?'待抽查':''
+    return {root:result.root,branch:result.branch,label,visit:packet.refId,checkedAt:Date.now(),
+     id:result.active?.Id,title:result.active?.Title,agent:result.active?.Agent,pending:result.pendingCount}
+   }
    if(packet.action==='note'){
     const pick=await dialog.showOpenDialog(getWindow(),{title:'选择要预览的本机笔记',properties:['openFile'],filters:[{name:'Markdown',extensions:['md']}]})
     if(pick.canceled||pick.filePaths.length!==1)return {canceled:true}
@@ -160,7 +189,10 @@ function createWorkbench({app,dialog},getWindow,pins,resources=process.resources
     if(action==='restore')packet.placement=pair.placement
     delete packet.windowId
    }
-   const response=await invoke(dir,{...packet,root:selected.root})
+   const scoped={...packet,root:selected.root}
+   const response=['snapshot','source','journal'].includes(packet.action)?
+    await reader.request(scoped,timeoutFor(packet.action)):await invoke(dir,scoped,timeoutFor(packet.action))
+   if(packet.action==='source'||packet.action==='journal')return response
    if(packet.action==='windows'){
     windows.clear()
     response.windowsFor=packet.agent
@@ -173,8 +205,17 @@ function createWorkbench({app,dialog},getWindow,pins,resources=process.resources
    if(packet.action==='dock')pair={agent:packet.agent,client:packet.client,owner:packet.owner,placement:response.placement}
    if(packet.action==='restore')pair=null
    delete response.placement
-   return {...response,key:selected.key,docked:pair?.agent||''}
+   return {...response,key:selected.key,visit:selected.visit,docked:pair?.agent||''}
   }finally{busy=false}
  }
+ handle.readerService=reader.service
+ handle.disposeReader=reader.close
+ return handle
+}
+async function folderId(root){
+ try{
+  const stat=await fs.lstat(root,{bigint:true})
+  return stat.isDirectory()&&!stat.isSymbolicLink()?String(stat.dev)+'/'+stat.ino:null
+ }catch{return null}
 }
 module.exports={createWorkbench}

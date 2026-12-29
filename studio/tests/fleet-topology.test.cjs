@@ -63,3 +63,56 @@ test('frozen snapshots are attributed to the author and distinguished from the r
  assert.equal(snapshotsFor(d,'b').length,0)
  assert.equal(snapshotsFor({...d,history:[]},'c').length,0)
 })
+
+test('workbench attention uses only the last matching window and never opens or polls a client',()=>{
+ const {forSlot,attention}=require('../src/features/workbench/fleet-route.cjs')
+ const slot={},state={data,workspace:'d:\\a\\atlas',checkedAt:1000}
+ const vm={read:()=>state}
+ assert.equal(attention(slot,data.root),null)
+ forSlot(slot).cache.current.vm=vm
+ assert.equal(attention({},data.root),null)
+ assert.equal(attention(slot,'D:/elsewhere'),null)
+ assert.equal(attention(slot,'D:/a/atlas/').label,'接力阻塞')
+ for(const k of ['busy','error','stale','watchError','confirm']){
+  state[k]=true;assert.equal(attention(slot,data.root),null);state[k]=false
+ }
+ state.data={...data,phase:'review'}
+ assert.equal(attention(slot,data.root).label,'待审核')
+ state.data={...data,active:{...data.active,Status:'queued'}}
+ assert.equal(attention(slot,data.root).label,'待接手')
+ state.data={...data,active:{...data.active,Status:'working'}}
+ assert.equal(attention(slot,data.root),null)
+ state.workspace=''
+ assert.equal(attention(slot,data.root),null)
+})
+
+test('briefs keep names, handoff destinations, blockers and actual work separate',()=>{
+ const parent={...nodes[0],Agent:'Antigravity',Summary:'导出字段',Title:'批量导出'}
+ const done={...nodes[1],Progress:100,NextSteps:['核对字段'],Evidence:['已比对']}
+ const now={...nodes[3],ParentId:'a',Blocker:'需要样本',NextSteps:[],Progress:0}
+ const d={...data,nodes:[parent,done,now],active:now,handoffReady:true,
+  handoff:'## 已完成\n校验\n## 改动文件\nREADME\n## 未解决\n阻塞\n## 下一步\n- [x] 已完成步骤\n- [ ] 补充十万行样本'}
+ const [a,b,c]=projectTree(d).rows
+ assert.equal(a.notes[0].text,'Codex · b')
+ const old={...done,Id:'old',Agent:'Claude Code',Status:'cancelled'}
+ assert.equal(projectTree({...d,nodes:[parent,old,done,now]}).rows[0].notes[0].text,'Codex · b')
+ assert.equal(projectTree({...d,nodes:[parent,old]}).rows[0].notes[0].text,'未知')
+ assert.equal(projectTree({...d,nodes:[parent,done,{...done,Id:'other'}]}).rows[0].notes[0].text,'未知')
+ assert.equal(b.notes[0].text,'已比对')
+ assert.equal(c.progress,0)
+ assert.deepEqual(c.notes.map(n=>n.text),['需要样本','补充十万行样本'])
+ const finished={...d,handoff:d.handoff.replace('[ ]','[x]')}
+ assert.equal(projectTree(finished).rows[2].notes[1].text,'清单已全部勾选')
+ assert.deepEqual([...projectTree(d,{term:'十万行'}).matches],['d'])
+ assert.deepEqual([...projectTree(d,{term:'已完成步骤'}).matches],[])
+ assert.equal(projectTree({...d,handoffReady:false}).rows[2].notes[1].text,'未知')
+})
+test('no imaginary progress and no borrowing the previous assignment on approval',()=>{
+ for(const Progress of [undefined,null,'42',Infinity,-1,101]){
+  const n={...nodes[0],Progress,Status:'queued',NextSteps:['先核实原文']}
+  const row=projectTree({...data,active:n,nodes:[n],phase:'review',handoffReady:true}).rows[0]
+  assert.equal(row.progress,null)
+  assert.equal(row.label,'待审核')
+  assert.equal(row.notes[0].text,'先核实原文')
+ }
+})

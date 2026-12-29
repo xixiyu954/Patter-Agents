@@ -35,7 +35,7 @@ function install(stage,once,relayPins={}){
  const before='handleIpc(IPC_CHANNELS.BOOTSTRAP, () => buildBootstrap());'
  const registration=String.raw`let desk860, handoff932;
  const relayWorkbench=require("./p621/live/workbench.cjs").createWorkbench(electron,()=>mainWindow,${JSON.stringify(relayPins)});
- const live860=require("./p621/live/index.cjs").expose(electron,db,()=>mainWindow,networkProxyService);
+ const live860=require("./p621/live/index.cjs").expose(electron,db,()=>mainWindow,networkProxyService,relayWorkbench.readerService);
  handleIpc("patter:studio:desk", async (event,packet)=>{
    assertTrustedSender(event,p621SenderDeps,"patter:studio:desk");
    try{

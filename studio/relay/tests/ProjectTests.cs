@@ -17,6 +17,18 @@ internal static class ProjectTests {
     Expect(File.ReadAllText(a).StartsWith("保留原话")&&File.ReadAllText(c).StartsWith("原规则")&&File.ReadAllText(c).Split('@').Length==2,"规则增补");
     Expect(p.State.Phase=="ready"&&p.State.Owner=="","初态");
     Fail(()=>p.Start("unknown"),"非法名称");
+    // A second editor may read while the foreground refresh briefly owns the lock.
+    var guard=Path.Combine(root,".workbench",".LOCK.guard");
+    var before=p.ViewRevision;
+    using(var held=new FileStream(guard,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
+      var release=Task.Run(()=>{Thread.Sleep(120);held.Dispose();});
+      try { Expect(Project.Existing(root).ViewRevision==before,"短暂占用后只读刷新"); }
+      finally {release.Wait();}
+    }
+    using(var held=new FileStream(guard,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
+      Fail(()=>p.Start("Codex"),"持续占用期间禁止领取");
+    }
+    Expect(Project.Existing(root).ViewRevision==before,"持续占用没有写入");
     p.Start("Codex"); Fail(()=>second.Start("Claude Code"),"过期并发");
     Expect(Project.Open(root).State.Owner=="Codex","持久化");
     Fail(()=>p.Freeze(),"未更新交接单");
